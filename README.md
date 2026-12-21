@@ -9,10 +9,10 @@
 
 [Git](https://git-scm.com/downloads)과 [Node.js 24](https://nodejs.org/en/download)만 설치하면 동봉된 화면과 원본 PDF를 확인할 수 있습니다. macOS·Linux는 터미널, Windows는 PowerShell에서 아래 명령을 실행하세요. Windows에서 실행 정책 오류가 나면 `npm.cmd`를 사용하세요.
 
-**이번 검증본은 `feat/verified-copilot` 브랜치입니다.** GitHub 기본 브랜치는 `main`이므로 아래 명령으로 받으세요. 저장소와 폴더 이름은 `erp-copliot`입니다. 병합 후 검증 브랜치가 정리됐다면 아래 첫 줄의 브랜치 이름을 `dev`로 바꿔 실행하세요.
+**팀 개발 기준은 `dev` 브랜치입니다.** 아래 명령으로 `dev`를 바로 받으세요. 저장소와 폴더 이름은 `erp-copliot`입니다. 이미 코드를 받은 팀원은 [기존 작업 사본 갱신](CONTRIBUTING.md)을 참고하세요.
 
 ```sh
-git clone --branch feat/verified-copilot https://github.com/importyuminasyum/erp-copliot.git
+git clone --branch dev https://github.com/importyuminasyum/erp-copliot.git
 cd erp-copliot
 cd frontend
 npm ci
@@ -132,14 +132,7 @@ ollama list
 
 [이번 변경과 회귀 테스트](docs/erp-regression-eac1249.md)에서 판정 보류, 거래 연결, ECN 대조와 승인 전 재확인 절차를 볼 수 있습니다. 스캔까지 시험하려면 macOS에서 의존성 설치 후 프로젝트 루트에서 `sh scripts/build_ocr.sh`를 한 번 실행합니다.
 
-이번 검증본이 `dev`에 병합되기 전에 바로 수정하려면 1절에서 받은 저장소의 루트에서 아래처럼 자기 브랜치를 만듭니다. 작업 중인 파일이 있다면 [기존 작업 사본 갱신](CONTRIBUTING.md)을 먼저 읽으세요.
-
-```sh
-git fetch origin
-git switch --no-track -c feat/my-lot-filter origin/feat/verified-copilot
-```
-
-병합 후에는 아래처럼 팀 개발 기준인 `dev`에서 시작합니다. 두 방법 중 하나만 사용하고 브랜치 이름은 팀원과 겹치지 않게 바꾸세요. 일반 작업의 PR 대상은 `dev`입니다.
+저장소 루트에서 최신 `dev`를 받은 뒤 개인 작업 브랜치를 만드세요. 아래 예시 이름은 작업 내용에 맞게 바꾸세요. 작업 중인 파일이 있다면 [기존 작업 사본 갱신](CONTRIBUTING.md)을 먼저 읽으세요. 일반 작업의 PR 대상은 `dev`입니다.
 
 ```sh
 git switch dev
