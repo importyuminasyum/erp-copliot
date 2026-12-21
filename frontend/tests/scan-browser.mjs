@@ -23,7 +23,7 @@ async function submit(file) {
  await p.locator('.scan-upload input').setInputFiles(file)
  const r=await promise
  const data=await r.json()
- if(!r.ok) throw Error(data.detail)
+ if(!r.ok()) throw Error('OCR 요청 실패 (' + r.status() + ') ' + data.detail)
  console.log(r.status(),data.kind,data.pages[0].lines.length)
  await p.locator('.scan-sheet img').waitFor()
 }
@@ -53,12 +53,17 @@ await textarea.fill('품목 코드 RD-80\n문서 번호 QC-2612-810\nLOT 번호 
 await check.check()
 await button('확인한 문장으로 기준 비교').click()
 await p.getByText(/백래시 0.81.*합격/).first().waitFor({timeout:5000})
+await textarea.fill('품목 코드 RD-80\n백래시 0.8 arcmin (기준 1.0 이하) 불합격')
+await check.check()
+await button('확인한 문장으로 기준 비교').click()
+await p.getByText(/사람 확인 필요/).first().waitFor()
+assert.doesNotMatch(await p.locator('.compare-body').innerText(),/→ 합격/)
 for (const width of [390,320,1024]) {
  await p.setViewportSize({width,height:860})
  await p.waitForTimeout(250)
  assert.equal(await p.evaluate(()=>document.body.scrollWidth-innerWidth),0)
 }
 assert.deepEqual(errors,[])
-assert.deepEqual(requests,['/agent/scan','/agent/scan/review','/agent/scan','/agent/scan','/agent/scan/review'])
+assert.deepEqual(requests,['/agent/scan','/agent/scan/review','/agent/scan','/agent/scan','/agent/scan/review','/agent/scan/review'])
 console.log('Scan PDF, PNG, edit/reset/review, no mutations OK')
 }finally{await b.close()}

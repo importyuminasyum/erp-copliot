@@ -140,11 +140,11 @@ export type Recent = { run_id: string; file: string; created_at: string; expires
 export const recent = () => call<Recent[]>('/agent/recent')
 export const deletePdf = (id: string) => call('/agent/runs/' + id + '/document', { method: 'DELETE' })
 
-export const decide = (id: number, approve: boolean, by: string, reason: string, recover = false) =>
+export const decide = (id: number, approve: boolean, by: string, reason: string, recover = false, reviewVersion = 0) =>
   REPLAY ? R.decide(id, approve, by, reason) : call<ChangeRequest>(`/change-requests/${id}/${recover ? 'recover' : approve ? 'approve' : 'reject'}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: `Bearer ${session.token}` } : {}) },
-    body: JSON.stringify({ by, reason }),
+    body: JSON.stringify({ by, reason, review_version: reviewVersion }),
   }).catch((e: Error) => {
     if (/로그인/.test(e.message)) saveSession(null)  // 만료·서버 재시작 → 다시 로그인
     throw e

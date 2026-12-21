@@ -73,7 +73,9 @@ function snapshot({flow,doc,node,number}:Props, question:string):ChatEvent {
       if (e.source===r.id && trace.nodes.some(n=>n.id===e.target && n.kind==='customer' && n.label===r.shipped?.customer)) sent.add(e.target)
     }
   }
-  return {source,answer_nodes:[node.id,...sent],references:refs((records??[]).map(r=>r.shipped?.delivery_note)),text:records?.map(n=>[n.label,n.shipped?.customer,n.shipped?.delivery_note].join(' · ')).join('\n') || '출하 기록 미확인 · 실물 위치는 별도 확인하세요.'}
+  const lines = (records ?? []).map(n=>[n.label,n.shipped?.customer,n.shipped?.delivery_note].join(' · '))
+  if (trace?.nodes.some(n => reachable.has(n.id) && n.shipping_status === 'restricted')) lines.push('출하 조회 제한 · 현재 계정에서 확인할 수 없는 기록이 있습니다.')
+  return {source,answer_nodes:[node.id,...sent],references:refs((records??[]).map(r=>r.shipped?.delivery_note)),text:lines.join('\n') || '출하 기록 없음 · 실물 위치는 별도 확인하세요.'}
 }
 
 export default function FlowQuestion(props:Props) {

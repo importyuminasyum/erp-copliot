@@ -143,7 +143,8 @@ def answer(graph, focus, number, question, classify):
                 lines.append("ERP 사용 중지" if graph["lot_blocked"] else "ERP 중지 설정 없음")
             for key,label in [("received_qty","입고량"),("stock_qty","재고")]:
                 if graph.get(key) is not None:
-                    lines.append(f"{label} · {graph[key]}개")
+                    uom = (graph.get("received_uom") or "개") if key == "received_qty" else "개"
+                    lines.append(f"{label} · {graph[key]}{uom}")
 
     if kind == "quality" and node:
         checks = [d for d in docs.values() if d.get("kind") in ("incoming_inspection","recheck_report")]
@@ -183,7 +184,11 @@ def answer(graph, focus, number, question, classify):
     if kind == "shipment" or (not doc and kind in ("summary","links")):
         shipments = []
         sent = []
+        restricted = []
         for n in units + downstream:
+            if n.get("shipping_status") == "restricted":
+                restricted.append(n["id"])
+                continue
             shipped = n.get("shipped")
             if not shipped:
                 continue
@@ -201,9 +206,12 @@ def answer(graph, focus, number, question, classify):
             mark_customers(trace, nodes, sent, marked)
             lines.append("출하 기록 · 시리얼 " + str(len(shipments)) + "개")
             lines.extend(shipments)
+        if restricted:
+            marked.update(restricted)
+            lines.append(f"출하 조회 제한 · 시리얼 {len(restricted)}개는 출하 여부 확인 불가")
         elif not roots:
             lines.append("이 문서와 직접 연결된 출하 시리얼을 확인할 수 없습니다. LOT 전체로 확대 해석하지 마세요.")
-        else:
+        elif not shipments:
             marked.update(n["id"] for n in units)
             lines.append("연결된 출하 기록 미확인 · 실물 위치는 별도 확인하세요.")
     if kind=="production" and not any(n.get("made_by") for n in (units or downstream)):

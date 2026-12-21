@@ -19,6 +19,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "material_request": ("구매 요청", PURCHASE),
     "purchase_order": ("발주서", PURCHASE),
     "receipt": ("입고", MATERIAL),
+    "inspection_attachment": ("검사 첨부", QUALITY),
     "supplier_cert": ("공급사 성적서", PURCHASE),
     "inspection_standard": ("검사 기준", QUALITY),
     "incoming_inspection": ("입고 검사", QUALITY),
@@ -35,7 +36,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "maintenance_visit": ("현장 점검", SERVICE),
 }
 
-# LOT 하나에 보통 있어야 하는 서류 (없으면 '빠진 서류'로 표시)
+# 단계와 전표별 적용 여부를 확인한 뒤 빠진 연결을 보여 주는 순서
 EXPECTED = ["drawing", "material_request", "purchase_order", "receipt", "supplier_cert", "inspection_standard",
             "incoming_inspection", "work_order", "production", "sales_order", "delivery"]
 
@@ -70,3 +71,15 @@ def doc(kind: str, stage: str, number: str, *, date=None, status=None, where="er
 def link(source: str, target: str, via: str) -> dict:
     label, strength = VIA[via]
     return {"source": source, "target": target, "via": via, "via_label": label, "strength": strength}
+
+
+def quantity(rows: list[dict]) -> tuple[float | None, str | None]:
+    """같은 단위로 수량을 모두 확인한 행만 합산한다."""
+    units = {r.get("uom") for r in rows}
+    if len(units) != 1 or any(r.get("qty") is None for r in rows):
+        return None, None
+    return sum(r["qty"] for r in rows), units.pop()
+
+
+def display_unit(unit: str | None) -> str:
+    return "개" if not unit or unit == "Nos" else unit

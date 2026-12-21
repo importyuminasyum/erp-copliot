@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import main
@@ -199,6 +200,27 @@ def test_with_docs_seed():
 def test_missing_doctype_is_reported_not_crashing():
     facts = adapter.collect(FakeERP(no_nc=True), LOT)
     assert facts["unsupported"] == ["nonconformance"] and facts["nonconformances"] == []
+
+
+@pytest.mark.parametrize("hidden", ["parent", "specification", "reading_1"])
+def test_partial_inspection_reading_keeps_flow(monkeypatch, hidden):
+    class LimitedERP(FakeERP):
+        def get_list(self, doctype, **kwargs):
+            rows = super().get_list(doctype, **kwargs)
+            if doctype == "Quality Inspection Reading":
+                rows[0].pop(hidden)
+            return rows
+
+    monkeypatch.setattr(main, "get_erp", lambda: LimitedERP(extra=True))
+    response = TestClient(main.app).get(f"/batches/{LOT}/flow")
+    assert response.status_code == 200
+    flow = response.json()
+    docs = kinds(flow)
+    assert docs["incoming_inspection"]["status"] == "합격"
+    assert docs["incoming_inspection"]["value"] is None
+    assert {"receipt", "supplier_cert", "delivery"} <= docs.keys()
+    assert "incoming_inspection" in {r["kind"] for r in flow["unavailable"]}
+    assert "incoming_inspection" not in {r["kind"] for r in flow["missing"]}
 
 
 def test_unavailable_is_not_missing():

@@ -22,7 +22,8 @@ function Card({ data }: NodeProps<Node<Data>>) {
         <span className="kind">{n.kind === 'lot' ? `LOT · ${n.item_code}` : n.kind === 'customer' ? '출하 고객' : n.item_code}</span>
         {n.kind === 'lot' && <span className={`pill ${disabled ? 'red' : 'amber'}`}>{lotStatus(disabled)}</span>}
         {n.shipped && <span className="pill red">출하됨</span>}
-        {n.kind === 'unit' && !n.shipped && n.level >= 2 && <span className="pill gray">{n.warehouse ? '창고 기록 있음' : '출하 미확인'}</span>}
+        {n.shipping_status === 'restricted' && <span className="pill amber">출하 조회 제한</span>}
+        {n.kind === 'unit' && !n.shipped && n.shipping_status !== 'restricted' && n.level >= 2 && <span className="pill gray">{n.warehouse ? '창고 기록 있음' : '출하 미확인'}</span>}
       </div>
       <div className="card-label">{n.label}</div>
       <Handle type="source" position={Position.Right} />
@@ -135,6 +136,7 @@ export default function ImpactView({ batch, initialNode, onBatch, onSource }: { 
             <span className="chip">로봇 <b>{g.summary.finished}대</b></span>
             <span aria-hidden="true">→</span>
             <span className="chip warn">출하 <b>{g.summary.shipped}대</b></span>
+            {!!g.summary.shipping_restricted && <span className="chip">출하 조회 제한 {g.summary.shipping_restricted}건</span>}
             <span aria-hidden="true">→</span>
             <span className="chip">고객사 <b>{g.summary.customers}곳</b></span>
           </div>
@@ -193,7 +195,8 @@ export default function ImpactView({ batch, initialNode, onBatch, onSource }: { 
                   {selected.made_at && (<><dt>생산 일시</dt><dd>{selected.made_at.slice(0, 16)}</dd></>)}
                   {selected.made_by && (<><dt>생산 기록</dt><dd className="mono">{selected.made_by}</dd></>)}
                   {selected.warehouse && !selected.shipped && (<><dt>위치</dt><dd>{selected.warehouse}</dd></>)}
-                  {selected.shipped && (<><dt>출하</dt><dd>{selected.shipped.customer}<br /><span className="mono">{selected.shipped.delivery_note}</span> · {selected.shipped.date.slice(0, 10)}</dd></>)}
+                  {selected.shipping_status === 'restricted' && <><dt>출하</dt><dd>출하 조회 제한</dd></>}
+                  {selected.shipped && (<><dt>출하</dt><dd>{selected.shipped.customer}<br /><span className="mono">{selected.shipped.delivery_note}</span> · {selected.shipped.date?.slice(0, 10)}</dd></>)}
                   {connections('target', '이전 단계')}
                   {connections('source', '다음 단계')}
                 </dl>

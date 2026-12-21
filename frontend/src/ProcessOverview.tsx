@@ -101,10 +101,13 @@ export default function ProcessOverview(props: Props) {
   const selection = pinnedPath ?? (clearedTarget === target ? null : inferredPath)
   const results = flow.outputs ?? []
   const sent = results.filter(r => r.delivery || r.customer)
+  const restricted = results.filter(r => r.shipping_status === 'restricted').length
   const pendingCount = pending.length
   const failed = flow.docs.filter(d =>
     ['incoming_inspection', 'recheck_report'].includes(d.kind) && d.status === '불합격')
   const failure = failed.sort((a,b) => (b.date ?? '').localeCompare(a.date ?? ''))[0]
+  const shippedEarlier = failure?.kind === 'recheck_report' && failure.date && flow.trace?.nodes.some(n =>
+    n.shipped?.date && n.shipped.date.slice(0, 10) < failure.date!.slice(0, 10))
   const notice = failure ?? flow.docs.find(d => d.kind === 'nonconformance' && d.status === 'Open')
     ?? flow.docs.find(d => d.kind === 'customer_claim' && d.status === 'Open')
   const unit = outputUnit(flow)
@@ -138,12 +141,13 @@ export default function ProcessOverview(props: Props) {
       </header>
       {notice && !props.departments && <div className={'trace-alert' + (failure ? ' fault' : '')}>
         <button data-answer={marks?.ids.has(notice.id)||undefined} onClick={() => onDoc(notice.id)}>
-          <strong>{issue}</strong>
+          <strong>{issue}{shippedEarlier && ' · 출하 후 발견'}</strong>
           <span>{notice.value || notice.note}</span>
           <small>{[notice.date, notice.number].filter(Boolean).join(' · ')} · 근거 보기 ›</small>
         </button>
         {failed.length > 1 && <button onClick={() => onStage('material')}>불합격 문서 {failed.length}건 보기 ›</button>}
-        {results.length > 0 && <b>{failure ? '확인 대상' : '연결 제품'} {results.length}{unit} · 출하 {sent.length}{unit}</b>}
+        {results.length > 0 && <b>{failure ? '확인 대상' : '연결 제품'} {results.length}{unit} · {restricted ? '출하 확인 ' : '출하 '}{sent.length}{unit}
+          {restricted > 0 && ' · 조회 제한 ' + restricted + unit}</b>}
       </div>}
       {marks && <div className="answer-strip" role="region" aria-label="답변 근거" data-path-only="">
         <strong>✦ 답변 근거</strong>

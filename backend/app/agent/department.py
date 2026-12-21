@@ -109,7 +109,9 @@ def explain(flow, scope):
         return
     limited = {u["kind"]: u["label"] for u in flow.get("unavailable", [])
                if u["kind"] in KINDS and KINDS[u["kind"]][1] in selected}
-    gaps = [g for g in flow["missing"] if g["dept"] in selected and g["kind"] not in limited]
+    # 한 전표의 조회 제한이 다른 전표에서 확인된 참조 누락을 가리지 않는다.
+    gaps = [g for g in flow["missing"] if g["dept"] in selected
+            and (g["kind"] not in limited or g.get("documents"))]
     tasks = [f"{a['owner']} · {a['what']}" for a in sorted(flow["actions"], key=lambda a: a["priority"])
              if selected.intersection(owner.strip() for owner in a["owner"].split("·"))]
     for g in sorted(gaps, key=lambda g: g["kind"] != "purchase_order"):

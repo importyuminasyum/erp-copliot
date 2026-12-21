@@ -26,7 +26,8 @@ def recommend(lot: str, item: str, stock_qty, supplier: str, impact: dict,
         recs.append({
             "priority": 2, "owner": "생산",
             "what": f"{r['serial']} 출하 전표와 실물 위치 확인 후 필요 시 출하 보류·재검사",
-            "why": "조회된 출하 기록 없음 · 실제 재고 여부 미확인",
+            "why": ("출하 조회 제한 · 출하 여부 확인 불가" if r.get("shipping_status") == "restricted"
+                    else "조회된 출하 기록 없음 · 실제 재고 여부 미확인"),
         })
     for m in impact.get("loose_modules", []):
         recs.append({

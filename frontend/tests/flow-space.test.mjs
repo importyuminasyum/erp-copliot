@@ -215,3 +215,25 @@ test('요약에서 고정한 완제품의 실제 연결만 강조', () => {
   assert.ok(!unshipped.paths.has('product:delivery') && !unshipped.areas.has('delivery'))
   assert.equal(groupImpact(model, undefined, null).steps.length,0)
 })
+
+test('중간 단계 직접 출하와 조회 제한을 3D에서도 구별하고 고객별 연결 경로를 보존', () => {
+  const flow = fixture('R-2411-07')
+  const limited = flow.trace.nodes.find(n => n.label === 'RA6-26-0279')
+  limited.shipping_status = 'restricted'
+  const direct = { kind:'unit', id:'unit:A', level:1, label:'A', item_code:'JM-3', shipping_status:'shipped',
+    shipped:{delivery_note:'DN-2',customer:'고객2',date:'2026-11-21'} }
+  flow.trace.nodes.push(direct, {kind:'customer',id:'customer:고객2',level:3,label:'고객2'})
+  flow.trace.edges.push({source:'lot:'+flow.lot,target:direct.id},{source:direct.id,target:'customer:고객2'})
+  const model = buildSpace(flow)
+  const issue = flow.docs.find(d=>d.kind==='recheck_report').id
+  const plan = impactStages(model,issue)
+  const {items} = positionImpact(plan,1120,600,home)
+  assert.equal(model.byId.get(limited.id).detail, '출하 조회 제한')
+  assert.equal(items.get(limited.id).status, '출하 조회 제한')
+  assert.equal(items.get(direct.id).status, '출하 완료')
+  assert.equal(groupImpact(model,issue,null).shipped,2)
+  const path = groupImpact(model,issue,'customer:고객2')
+  assert.equal(path.shipped,1)
+  assert.ok(path.steps.some(s=>s.ids.includes('unit:A')))
+  assert.ok(!path.steps.some(s=>s.ids.includes('unit:RA6-26-0278')))
+})

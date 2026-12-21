@@ -8,7 +8,8 @@ export type ImpactNode = {
   made_by?: string
   warehouse?: string
   level: number
-  shipped?: { delivery_note: string; date: string; customer: string }
+  shipping_status?: 'shipped' | 'none' | 'restricted'
+  shipped?: { delivery_note: string; date: string | null; customer: string }
 }
 
 export type Impact = {
@@ -17,7 +18,7 @@ export type Impact = {
   batch_disabled: boolean
   nodes: ImpactNode[]
   edges: { source: string; target: string }[]
-  summary: { intermediate: number; finished: number; shipped: number; customers: number }
+  summary: { intermediate: number; finished: number; shipped: number; customers: number; shipping_restricted?: number }
 }
 
 export type BomNode = {
@@ -49,6 +50,7 @@ export type Extraction = {
   }
   evidence: Record<string, Quote> & { measurements: Quote[] }
 }
+type Shipment = { serial: string; customer: string; delivery_note: string; date?: string | null }
 export type Run = {
   run_id: string
   file_name: string
@@ -56,7 +58,7 @@ export type Run = {
   extraction?: Extraction
   judgment?: { verdict: string; checks: Check[]; failed: Check[]; doc_overall: string; agrees_with_doc: boolean | null }
   erp?: { found: boolean; batch_no?: string; item_code?: string; disabled?: boolean; qty?: number; item_matches?: boolean }
-  impact?: { summary: Impact['summary']; robots: { serial: string; shipped_to: string | null; modules: string[] }[]; loose_modules: string[] }
+  impact?: { summary: Impact['summary']; shipments?: Shipment[]; robots: { serial: string; shipped_to: string | null; modules: string[] }[]; loose_modules: string[] }
   change_request_id?: number
   existing_request_id?: number
   outcome?: string
@@ -73,6 +75,13 @@ export type ChangeRequest = {
     impact: Run['impact']
     extracted_by: string
     recommendations?: Recommendation[]
+    stock_qty?: number | null
+    checked_at?: string
+    review?: {
+      version: number; previous_qty: number | null; previous_at: string
+      added_paths?: string[]; removed_paths?: string[]
+      before: { summary: Impact['summary']; shipments?: Shipment[] | null }
+    }
   }
   actions: { type: string; label: string }[]
   status: '대기' | '승인·반영' | '거절' | '반영 실패' | '부분 반영' | '반영 확인 필요'

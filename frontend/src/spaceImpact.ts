@@ -106,8 +106,9 @@ export function positionImpact(plan: Impact, width: number, height: number, view
       const side = Math.min(pitch*.26, short ? 21 : 35, many ? step*.48 : 40) * zoom
       const point = { x, y, depth:0 }
       const node = nodes.get(b.id)
-      const sub = b.doc?.number ?? (b.kind === 'supplier' ? '공급사' : b.id === lotId ? node?.item_code ?? '' : '')
-      const status = b.area === 'product' ? node?.shipped ? '출하 완료' : '출하 기록 없음' : b.id === issue?.source ? '불합격' : ''
+      const sub = b.kind === 'unit' && b.status === 'issue' ? 'ECN 미적용 영향' : b.doc?.number ?? (b.kind === 'supplier' ? '공급사' : b.id === lotId ? node?.item_code ?? '' : '')
+      const status = node?.shipping_status === 'restricted' ? '출하 조회 제한' :
+        node?.shipped ? '출하 완료' : b.area === 'product' ? '출하 기록 없음' : b.id === issue?.source ? '불합격' : ''
       items.set(b.id, { point, side, width:Math.min(pitch*zoom-4, pitch*1.4), labelY:y+side*1.08+5, sub, status })
     })
     return { name:s.name, x }

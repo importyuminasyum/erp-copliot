@@ -148,9 +148,13 @@ export default function ScanView() {
         <p>성적서 {result.report.doc_no || '번호 미확인'} · 품목 {result.report.item_code || '미확인'} · LOT {result.report.lot_no || '미확인'}</p>
         {result.report.lot_no && <a href={'#/flow?lot='+encodeURIComponent(result.report.lot_no)}>LOT 연결 확인 →</a>}
         {result.missing.length > 0 && <p>누락 항목 · {result.missing.join(', ')}</p>}
-        {result.warnings.map((v,i)=><p key={i}>{v}</p>)}
+        {result.warnings.length > 0 && <div role="alert" className="error">
+          <strong>사람 확인 필요 · 아래 수치는 참고용입니다</strong>
+          {result.warnings.map((v,i)=><p key={i}>{v}</p>)}
+        </div>}
         {!result.checks.length && <p>수치 비교에 필요한 항목과 기준이 없습니다.</p>}
-        {result.checks.map((c,i) => <p key={i}><b>{c.grounded ? c.reason : c.name+' · 근거 확인 필요'}</b>
+        {result.checks.map((c,i) => <p key={i}><b>{!c.grounded ? c.name+' · 근거 확인 필요' : result.warnings.length && c.pass
+          ? c.reason.replace(/→ 합격$/, '→ 수치 기준 이내') : c.reason}</b>
           {c.evidence && <small>{c.evidence.page}쪽 교정문 · {c.evidence.quote}</small>}</p>)}
         <p>OCR 검토는 정식 검사나 승인으로 연결되지 않습니다.</p>
       </>}

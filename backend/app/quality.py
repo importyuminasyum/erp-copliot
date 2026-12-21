@@ -1,7 +1,7 @@
 """품질 이력: ERPNext 입고 검사(Quality Inspection)를 공급사·품목·LOT 단위로 정리한다."""
 import re
 
-from .erp import ERPClient
+from .erp import ERPClient, ERPError
 
 RESULT = {"Accepted": "합격", "Rejected": "불합격"}
 
@@ -13,23 +13,45 @@ def _num(v) -> float | None:
         return None
 
 
+def _pages(erp, doctype, *, fields, filters, parent=None):
+    """서버가 요청한 크기보다 적게 줄 수도 있어 빈 페이지까지 읽는다."""
+    seen = set()
+    while True:
+        page = erp.get_list(doctype, filters=filters, fields=fields, parent=parent, limit=1000, start=len(seen))
+        if not page:
+            return
+        for row in page:
+            name = row["name"]
+            if name in seen:
+                raise ERPError("입고 검사 이력의 중복을 감지해 집계를 보류했습니다.")
+            seen.add(name)
+            yield row
+
+
+def _related(erp, doctype, key, names, fields, parent=None):
+    # GET 쿼리의 in 목록은 문서 수에 따라 길어지므로 나눠서 조회한다.
+    for i in range(0, len(names), 50):
+        yield from _pages(erp, doctype, fields=fields, filters=[[key, "in", names[i:i+50]]], parent=parent)
+
+
 def inspections(erp: ERPClient) -> list[dict]:
-    qis = erp.get_list("Quality Inspection", filters=[["docstatus", "=", 1], ["inspection_type", "=", "Incoming"]],
-                       fields=["name", "report_date", "item_code", "batch_no", "status", "reference_name", "remarks"],
-                       limit=1000)
+    qis = list(_pages(erp, "Quality Inspection",
+                      filters=[["docstatus", "=", 1], ["inspection_type", "=", "Incoming"]],
+                      fields=["name", "report_date", "item_code", "batch_no", "status", "reference_name", "remarks"]))
     if not qis:
         return []
     names = [q["name"] for q in qis]
-    readings = erp.get_list("Quality Inspection Reading", parent="Quality Inspection",
-                            filters=[["parent", "in", names]],
-                            fields=["parent", "specification", "reading_1", "max_value", "min_value"], limit=5000)
+    readings = _related(erp, "Quality Inspection Reading", "parent", names,
+                        ["name", "parent", "idx", "specification", "reading_1", "max_value", "min_value"],
+                        parent="Quality Inspection")
     first = {}
     for r in readings:
-        first.setdefault(r["parent"], r)
+        if r["parent"] not in first or r["idx"] < first[r["parent"]]["idx"]:
+            first[r["parent"]] = r
     refs = sorted({q["reference_name"] for q in qis if q.get("reference_name")})
-    receipts = {p["name"]: p for p in erp.get_list("Purchase Receipt", filters=[["name", "in", refs]],
-                                                    fields=["name", "supplier", "docstatus", "posting_date"], limit=1000)} if refs else {}
-    disabled = {b["name"] for b in erp.get_list("Batch", filters=[["disabled", "=", 1]], fields=["name"], limit=1000)}
+    receipts = {p["name"]: p for p in _related(erp, "Purchase Receipt", "name", refs,
+                                                ["name", "supplier", "docstatus", "posting_date"])}
+    disabled = {b["name"] for b in _pages(erp, "Batch", filters=[["disabled", "=", 1]], fields=["name"])}
 
     out = []
     for q in qis:

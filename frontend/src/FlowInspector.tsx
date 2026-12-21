@@ -1,3 +1,4 @@
+import { ecnImpacts } from './traceLayout'
 import { lotStatus } from './lotStatus'
 import FlowQuestion from './FlowQuestion'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -48,6 +49,7 @@ function NodeInfo({ node, flow, source, onOpen }: Pick<Props, 'flow' | 'source' 
   const { nodes, edges } = flow.trace!
   const before = nodes.filter(n => edges.some(e => e.source === n.id && e.target === node.id))
   const after = nodes.filter(n => edges.some(e => e.target === n.id && e.source === node.id))
+  const ecn = node.kind === 'unit' ? ecnImpacts(flow).get(node.label) : undefined
   const linked = node.kind === 'customer' ? before : [node]
   const docs = flow.docs.filter(d => node.kind === 'lot' ? d.stage === 'material' :
     linked.some(n => d.serial === n.label ||
@@ -62,17 +64,24 @@ function NodeInfo({ node, flow, source, onOpen }: Pick<Props, 'flow' | 'source' 
       <h3>{node.label}</h3>
       <span>{node.item_name || node.item_code || '출하 고객'}</span>
     </div>
+    {ecn?.map(({item,proof}) => <div key={proof.order} className="inspect-gap">
+      <strong>ECN 미적용 영향 · {item}</strong>
+      <p>{proof.order} · 생산 당시 기준 {proof.expected} · 실제 적용 {proof.applied}</p>
+      <small>배포 {proof.sent_at} → 생산 시작 {proof.started_at}</small>
+    </div>)}
     <FlowQuestion flow={flow} source={source} node={node}
       onDoc={(id,number)=>onOpen({type:'doc',id,number})} />
     <dl className="inspect-values">
       {node.kind === 'lot' && <>
         <dt>ERP 상태</dt><dd>{lotStatus(flow.lot_blocked)}</dd>
-        {flow.received_qty != null && <><dt>입고량</dt><dd>{flow.received_qty}개</dd></>}
+        {flow.received_qty != null && <><dt>입고량</dt><dd>{flow.received_qty}{flow.received_uom || '개'}</dd></>}
         {flow.stock_qty != null && <><dt>재고</dt><dd>{flow.stock_qty}개</dd></>}
       </>}
       {node.made_at && <><dt>생산 일시</dt><dd>{node.made_at.slice(0,16)}</dd></>}
       {node.made_by && <><dt>생산 전표</dt><dd>{node.made_by}</dd></>}
-      {node.shipped ? <>
+      {node.shipping_status === 'restricted' ? <>
+        <dt>출하</dt><dd>출하 조회 제한 · 현재 계정으로 확인할 수 없습니다</dd>
+      </> : node.shipped ? <>
         <dt>출하 고객</dt><dd>{node.shipped.customer}</dd>
         {node.shipped.date && <><dt>출하일</dt><dd>{node.shipped.date.slice(0,10)}</dd></>}
         <dt>출하 전표</dt><dd>{node.shipped.delivery_note}</dd>
@@ -108,7 +117,7 @@ function Checkpoints({ flow, notice, issue, onProduct, onOpen }: Pick<Props, 'fl
       {(expanded ? ordered : ordered.slice(0, 3)).map(item =>
         <button key={item.id} className="check-product" onClick={() => onProduct(item.id)}>
           <b>{item.serial}</b>
-          <span>{item.customer ? '→ ' + item.customer : item.delivery ? '출하 전표 있음 · 고객 미확인' : '출하 기록 미확인'}</span>
+          <span>{item.shipping_status === 'restricted' ? '출하 조회 제한' : item.customer ? '→ ' + item.customer : item.delivery ? '출하 전표 있음 · 고객 미확인' : '출하 기록 없음'}</span>
           <Icon name="arrow" size={16} />
         </button>)}
       {ordered.length > 3 && <button className="check-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -169,8 +178,14 @@ export default function FlowInspector({ flow, notice, issue, onProduct, source, 
       {list && <>
         {stage && <div className="inspect-identity"><h3>{stage.label}</h3>
           <span>{stage.items.join(' · ') || '연결 기록 없음'}</span></div>}
-        {gaps.map(gap => <div key={gap.kind} className="inspect-gap">
+        {gaps.map(gap => <div key={gap.kind + ":" + gap.why} className="inspect-gap">
           <strong>{gap.label} · 누락</strong><small>{gap.dept}</small><p>{gap.why}</p>
+          {gap.documents?.map(number => {
+            const record = flow.docs.find(d => d.numbers.includes(number))
+            return record && <button key={number} className="link" onClick={() => onOpen({type:'doc',id:record.id,number})}>
+              {record.label} {number} 확인 ›
+            </button>
+          })}
         </div>)}
         <DocumentRows docs={docs} onOpen={onOpen} />
         {!docs.length && !gaps.length && <p>{list.mode === 'missing' ? '누락된 문서가 없습니다.' : '연결된 문서가 없습니다.'}</p>}

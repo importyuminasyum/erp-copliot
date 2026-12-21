@@ -161,7 +161,7 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
                         <td>{c.name}</td>
                         <td className={`num ${c.pass ? '' : 'neg'}`}>{c.measured} {c.unit}</td>
                         <td className="num">{c.spec_label || [c.limit, c.op].join(" ")}</td>
-                        <td>{!c.grounded ? '판정 제외' : c.pass ? <span className="pill green">합격</span> : <span className="pill red">불합격</span>}</td>
+                        <td>{!c.grounded ? '판정 제외' : held && c.pass ? <span className="pill amber">수치 기준 이내</span> : c.pass ? <span className="pill green">합격</span> : <span className="pill red">불합격</span>}</td>
                         <td className="quote">
                           {quote
                             ? <button className="quote-link" title="원본 문서에서 보기" onClick={() => setDocPage(quote.page)}>p.{quote.page} “{quote.quote}”</button>

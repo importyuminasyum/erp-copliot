@@ -2,6 +2,7 @@
 import re
 
 from .measurement import TOKEN, UNITS, interval, measurement, number, unit as normalize_unit, units_in
+from .rules import VERDICT
 
 
 def _spec(spec: str) -> tuple[str, float] | None:
@@ -39,10 +40,50 @@ def norm(name: str) -> str:
     return ALIASES.get(k, k)
 
 
+def _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict):
+    """계산에서 제외된 행도 문서에 불합격으로 표시돼 있으면 사람이 확인한다."""
+    reasons = []
+
+    def add(reason, source):
+        if source and source.get("page"):
+            reason += f" ({source['page']}쪽 · {source['quote']})"
+        reasons.append(reason)
+
+    unmatched = evidence.get("unmatched_verdicts", [])
+    locations = dict(enumerate(evidence.get("measurements", [])))
+    row_sources = {}
+    for i, row in enumerate(fields.get("measurements", [])):
+        name = row["name"]
+        recorded = VERDICT.get((row.get("doc_verdict") or "").strip().lower())
+        result = results.get(i)
+        source = locations.get(i) or evidence.get("unverified_rows", {}).get(name)
+        row_sources[norm(name)] = source
+        if i in unit_conflicts:
+            add(f"{name} 측정값과 기준의 단위를 확인하세요.", source)
+        elif result:
+            calculated = "합격" if result["pass"] else "불합격"
+            if recorded and recorded != calculated:
+                add(f"{name} 항목 판정({recorded})과 수치 판정({calculated})이 다릅니다.", source)
+        elif recorded in ("불합격", "보류") and source not in unmatched:
+            add(f"{name} 항목 판정({recorded})을 수치로 확인할 수 없습니다.", source)
+    for source in unmatched:
+        add("수치로 확인할 수 없는 불합격 표시가 있습니다.", source)
+    for name in missing:
+        if any(norm(name) == norm(k) for k in unit_conflicts.values()):
+            continue
+        source = row_sources.get(norm(name))
+        add(f"필수 검사 항목 {name}의 측정값과 기준을 확인하세요.", source or evidence.get("item_code"))
+    overall = fields.get("doc_overall", "")
+    if overall and verdict in ("합격", "불합격") and overall != verdict:
+        add(f"문서 종합 판정({overall})과 수치 판정({verdict})이 다릅니다.", evidence.get("doc_overall"))
+    return reasons
+
+
 def judge(fields: dict, evidence: dict) -> dict:
     checks = []
-    unit_conflicts = []
-    for m, ev in zip(fields.get("measurements", []), evidence.get("measurements", [])):
+    results = {}
+    unit_conflicts = {}
+    for i, (m, ev) in enumerate(zip(fields.get("measurements", []), evidence.get("measurements", []))):
         rule = _spec(m.get("spec", ""))
         band = re.fullmatch(r"([+-]?\d+(?:[.,]\d+)?) 이상 ([+-]?\d+(?:[.,]\d+)?) 이하", m.get("spec", ""))
         if band and m.get("structure") == "한계표":
@@ -74,7 +115,7 @@ def judge(fields: dict, evidence: dict) -> dict:
         unit, su = next(iter(actual_units), ""), next(iter(limit_units), "")
         if (len(actual_units) > 1 or len(limit_units) > 1
                 or (unit and su and unit != su and {unit, su} != {"arcmin", "arcsec"})):
-            unit_conflicts.append(m["name"])
+            unit_conflicts[i] = m["name"]
             continue
         raw = value
         if unit != su and {unit, su} == {"arcmin", "arcsec"}:  # 측정 단위와 기준 단위가 다르면 기준 단위로 환산
@@ -96,6 +137,8 @@ def judge(fields: dict, evidence: dict) -> dict:
             "reason": f"{m['name']} {value:g} {su}" + (f" (문서 {original} {unit})" if bounds or samples or raw != value else "")
                       + f" — 기준 {spec_label} → {'합격' if ok else '불합격'}",
         })
+        if ev is not None:
+            results[i] = checks[-1]
     grounded = [c for c in checks if c["grounded"]]  # 문서에서 확인된 값만 판정에 사용
     have = {norm(c["name"]) for c in grounded}
     missing = [r for r in REQUIRED.get(fields.get("item_code", ""), []) if norm(r) not in have]
@@ -107,12 +150,14 @@ def judge(fields: dict, evidence: dict) -> dict:
     else:
         verdict = "합격"
     doc_overall = fields.get("doc_overall", "")
+    review_reasons = _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict)
     return {
-        "verdict": verdict,
+        "verdict": "확인 필요" if review_reasons and verdict == "합격" else verdict,
+        "review_reasons": review_reasons,
         "checks": checks,
         "failed": [c for c in grounded if not c["pass"]],
         "missing_required": missing,
-        "unit_conflicts": unit_conflicts,
+        "unit_conflicts": list(unit_conflicts.values()),
         "doc_overall": doc_overall,
         "agrees_with_doc": (doc_overall == verdict) if doc_overall else None,
     }
@@ -137,6 +182,11 @@ def cross_check(j: dict, fields: dict, j_rules: dict, rules_fields: dict) -> dic
     for k in sorted(set(va) & set(vb)):
         if abs(va[k] - vb[k]) > 1e-9:
             conflicts.append(f"{k} 값: AI {va[k]:g} / 규칙 {vb[k]:g}")
+    units_a = {norm(c["name"]): c["unit"] for c in j["checks"] if c["grounded"] and c.get("unit")}
+    units_b = {norm(c["name"]): c["unit"] for c in j_rules["checks"] if c["grounded"] and c.get("unit")}
+    for k in sorted(set(units_a) & set(units_b)):
+        if units_a[k] != units_b[k]:
+            conflicts.append(f"{k} 비교 단위: AI {units_a[k]} / 규칙 {units_b[k]}")
     specs_a = {norm(c["name"]): (c["op"], c["limit"]) for c in j["checks"] if c["grounded"]}
     specs_b = {norm(c["name"]): (c["op"], c["limit"]) for c in j_rules["checks"] if c["grounded"]}
     for k in sorted(set(specs_a) & set(specs_b)):
@@ -157,6 +207,7 @@ def cross_check(j: dict, fields: dict, j_rules: dict, rules_fields: dict) -> dic
             out["verdict"] = "확인 필요"
     if conflicts and out["verdict"] == "합격":
         out["verdict"] = "확인 필요"
+    out["review_reasons"] = list(dict.fromkeys(j.get("review_reasons", []) + j_rules.get("review_reasons", [])))
     out["cross_check"] = {"agree": not conflicts, "conflicts": conflicts, "rules_verdict": j_rules["verdict"],
                           "ai_verdict": j["verdict"]}
     if fields.get("aligned"):

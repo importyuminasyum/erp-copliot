@@ -44,7 +44,7 @@ try {
   const checks = page.locator('#flow-inspector .checkpoints')
   assert.match(await checks.innerText(), /불합격.*사용 중지가 설정되지 않았습니다/)
   assert.match(await checks.locator('.check-product').filter({ hasText: 'RA6-26-0278' }).innerText(), /세종오토부품/)
-  assert.match(await checks.locator('.check-product').filter({ hasText: 'RA6-26-0279' }).innerText(), /출하 기록 미확인/)
+  assert.match(await checks.locator('.check-product').filter({ hasText: 'RA6-26-0279' }).innerText(), /출하 기록 없음/)
   await checks.locator('.check-issue').click()
   await button('원본 보기').waitFor()
   await button('상세 정보 닫기').click()

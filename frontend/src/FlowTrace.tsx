@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Flow } from './FlowView'
 import type { AnswerMarks } from './answerMarks'
 import type { ImpactNode } from './types'
-import { traceLayout, withSuppliers, type Trace } from './traceLayout'
+import { ecnImpacts, traceLayout, withSuppliers, type Trace } from './traceLayout'
 import './flow-trace.css'
 
 type Stage = Flow['stages'][number]
@@ -84,6 +84,7 @@ type PortNode = ImpactNode | { kind: 'supplier'; id: string; label: string }
 export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStage, selection, selectedStage, onNode, onReset, pinned, onPin }: TraceProps) {
   const { suppliers, trace } = useMemo(() => withSuppliers(flow), [flow])
   const { map, wires } = useWires(trace)
+  const ecn = useMemo(() => ecnImpacts(flow), [flow])
   // 경로를 미리 보는 동안에도 오른쪽 패널이 가리키는 선택은 유지한다.
   const [peekId, setPeekId] = useState<string | null>(null)
   const focusId = pinned ?? (marks ? null : peekId)
@@ -93,7 +94,9 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
   const levels = flow.stages.filter(s => s.id.startsWith('level'))
   const last = levels[levels.length - 1]
   const units = trace.nodes.filter(n => n.kind === 'unit')
-  const outputs = units.filter(n => last?.id === 'level' + n.level)
+  const outputIds = new Set(flow.outputs?.map(row => row.id))
+  const outputs = units.filter(n => n.shipped || n.shipping_status === 'restricted' ||
+    (flow.outputs ? outputIds.has(n.id) : last?.id === 'level' + n.level))
   const openClaims = flow.docs.filter(d => d.kind === 'customer_claim' && d.status === 'Open')
   const supplierPath = peek?.kind === 'supplier'
   const customers = supplierPath ? trace.nodes.filter(n => n.kind === 'customer' && related.has(n.id)) : []
@@ -104,6 +107,7 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
     if (n.kind === 'supplier') return ''
     if (n.kind === 'lot') return failure ? (failure.kind === 'recheck_report' ? '재검사 불합격' : '입고 검사 불합격') : flow.lot_blocked ? '사용 중지' : '자재 LOT'
     if (n.kind === 'customer') return '출하 고객'
+    if (n.shipping_status === 'restricted') return '출하 조회 제한'
     if (n.shipped) return claim(n) ? '출하 · 클레임 접수' : '출하됨'
     if (outputs.includes(n)) return '출하 기록 없음'
     return ''
@@ -126,7 +130,8 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
   }
 
   const port = (n: PortNode) => {
-    const cls = n.kind === 'supplier' ? 'supplier' :
+    const affected = n.kind === 'unit' && ecn.has(n.label)
+    const cls = affected ? 'fault' : n.kind === 'supplier' ? 'supplier' :
       n.kind === 'lot' ? failure ? 'fault' : '' : shippedPath.has(n.id) ? 'sent' : ''
     const label = badge(n)
     const isPinned = pinned === n.id
@@ -144,7 +149,7 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
         else if (n.kind === 'supplier') onStage('supplier')
         else onNode(n.id)
       }}>
-      {label && <small>{label}</small>}<b>{n.label}</b>
+      {affected && <small>ECN 미적용 영향</small>}{label && <small>{label}</small>}<b>{n.label}</b>
       {n.kind === 'lot' && failure?.kind === 'recheck_report' && failure.date && <time>{failure.date}</time>}
     </button>
   }
@@ -166,14 +171,15 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
       groups.get(key)!.push(n)
     }
     const quantities = [
-      flow.received_qty != null ? '입고 ' + flow.received_qty.toLocaleString('ko-KR') + '개' : '',
+      flow.received_qty != null ? '입고 ' + flow.received_qty.toLocaleString('ko-KR') + (flow.received_uom || '개') : '',
       flow.stock_qty != null ? '재고 ' + flow.stock_qty.toLocaleString('ko-KR') + '개' : '',
     ].filter(Boolean)
     const shipped = outputs.filter(n => n.shipped).length
+    const restricted = outputs.some(n => n.shipping_status === 'restricted')
     const count = s.items.length
     const fact = type === 'supplier' ? (count ? '공급사 ' + count + '곳' : '공급사 미확인') :
       type === 'material' ? quantities.join(' · ') || s.detail || '' :
-      type === 'customer' ? (shipped ? '출하 ' + shipped + (levels.length > 1 ? '대' : '개') : '출하 기록 미확인') :
+      type === 'customer' ? (restricted ? '출하 조회 제한' : shipped ? '출하 ' + shipped + (levels.length > 1 ? '대' : '개') : '출하 기록 미확인') :
       count ? count + (type === 'product' ? '대' : '개') + ' 생산' : '생산 기록 미확인'
     const title = type === 'material' ? flow.item_code : ['module','product'].includes(type) && count ? s.label : null
     const unknown = !count && !docs

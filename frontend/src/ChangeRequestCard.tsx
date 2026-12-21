@@ -14,6 +14,10 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
     try { return localStorage.getItem('approver') ?? '' } catch { return '' }
   })
   const [reason, setReason] = useState('')
+  const [confirmed, setConfirmed] = useState('')
+  const review = cr.evidence?.review
+  const reviewKey = cr.id + '/' + review?.version
+  const needsCheck = cr.status === '대기' && review && confirmed !== reviewKey
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [mode, setMode] = useState<{ mode: 'off' | 'erpnext'; roles: string[] } | null>(null)
@@ -40,7 +44,7 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
     setBusy(true)
     try {
       if (!needLogin) try { localStorage.setItem('approver', by) } catch { /* 저장 안 돼도 무방 */ }
-      onDecided(await decide(cr.id, approve, by, reason, recovery))
+      onDecided(await decide(cr.id, approve, by, reason, recovery, review?.version))
     } catch (e) {
       setErr((e as Error).message)
       setUser(currentUser())
@@ -56,6 +60,29 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
         <strong>{cr.title}</strong>
         <span className={`pill ${cr.status === '대기' ? 'amber' : cr.status === '승인·반영' ? 'green' : 'gray'}`}>{cr.status}</span>
       </div>
+      {review && cr.evidence.impact && (
+        <section className="cr-review" aria-labelledby={'review-' + cr.id}>
+          <strong role="status" id={'review-' + cr.id}>{cr.status === '대기'
+            ? '재고 또는 영향 경로가 바뀌어 ERP에 반영하지 않았습니다.'
+            : '승인 검토 중 변경된 영향 범위'}</strong>
+          <p>재고 {review.previous_qty ?? '미확인'} → {cr.evidence.stock_qty ?? '미확인'}
+            {' · '}출하 제품 {review.before.summary.shipped} → {cr.evidence.impact.summary.shipped}
+            {' · '}고객 {review.before.summary.customers} → {cr.evidence.impact.summary.customers}곳</p>
+          {[review.before, cr.evidence.impact].map((snapshot, i) =>
+            <div key={i}>
+              <b>{i ? '재조회' : '이전'} · {fmtTime(i ? cr.evidence.checked_at ?? null : review.previous_at)}</b>
+              {snapshot.shipments?.length ? snapshot.shipments.map(s =>
+                <div key={s.serial}>{s.serial} → {s.customer} · {s.delivery_note}{s.date && ' · ' + s.date}</div>)
+                : <div>{snapshot.summary.shipped ? '이전 출하 상세 미기록' : '출하 기록 없음'}</div>}
+            </div>)}
+          {review.removed_paths?.map(path => <div key={'old'+path}>이전 경로에서 제외 · {path}</div>)}
+          {review.added_paths?.map(path => <div key={'new'+path}>새로 연결 · {path}</div>)}
+          {cr.status === '대기' && <label>
+            <input type="checkbox" checked={!needsCheck} onChange={e => setConfirmed(e.target.checked ? reviewKey : '')} />
+            변경된 영향 범위와 권장 조치를 확인했습니다
+          </label>}
+        </section>
+      )}
       <p className="cr-summary">{cr.summary}</p>
 
       {cr.evidence?.recommendations && cr.evidence?.recommendations.length > 0 && (
@@ -109,7 +136,7 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
             <input placeholder="승인자 (예: 품질팀 홍길동)" value={by} onChange={(e) => setBy(e.target.value)} />
           )}
           <input placeholder={recovery ? "재처리 사유" : "메모 / 거절 사유"} value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className="primary" disabled={disabled} onClick={() => submit(true)}>{busy ? '반영 중…' : recovery ? 'ERP 확인 후 누락 기록만 반영' : '승인하고 ERP 반영'}</button>
+          <button className="primary" disabled={disabled || needsCheck} onClick={() => submit(true)}>{busy ? '반영 중…' : recovery ? 'ERP 확인 후 누락 기록만 반영' : review ? '변경 확인 후 승인하고 ERP 반영' : '승인하고 ERP 반영'}</button>
           {!recovery && <button disabled={disabled} onClick={() => submit(false)}>거절</button>}
           {err && <span className="error">{err}</span>}
         </div>

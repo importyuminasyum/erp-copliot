@@ -24,7 +24,7 @@ from . import settings, auth, access, changes  # noqa: E402
 from .agent import chat, engineering_intent, graph, llm, purchase, scans  # noqa: E402
 from .bom import build_bom_tree  # noqa: E402
 from .db import log, now, RunAccess, DATA_DIR, AuditLog, ChangeRequest, SessionLocal, init_db  # noqa: E402
-from .erp import ERPError, get_erp  # noqa: E402
+from .erp import ERPError, ERPPermissionError, ERPSessionExpired, get_erp  # noqa: E402
 from .trace import TraceConflict, build_impact  # noqa: E402
 
 init_db()
@@ -34,6 +34,16 @@ UPLOADS.mkdir(mode=0o700, exist_ok=True)
 
 app = FastAPI(title="ERP Copilot API", version="0.3.0", lifespan=access.lifespan)
 app.middleware("http")(access.protect)
+
+
+@app.exception_handler(ERPSessionExpired)
+async def erp_session_ended(request, exc):
+    return JSONResponse({"detail": "ERP 세션이 종료됐습니다. 다시 로그인해 주세요."}, 401)
+
+
+@app.exception_handler(ERPPermissionError)
+async def erp_forbidden(request, exc):
+    return JSONResponse({"detail": "현재 ERP 계정에 이 작업의 권한이 없습니다."}, 403)
 
 
 @app.exception_handler(ERPError)
@@ -62,6 +72,8 @@ def _erp_call(fn):
         raise HTTPException(409, str(e))
     except KeyError:
         raise HTTPException(404, "ERPNext에 없는 항목입니다")
+    except (ERPPermissionError, ERPSessionExpired):
+        raise
     except ERPError as e:
         raise HTTPException(502, "ERP 조회 권한과 연결 상태를 확인하세요." if settings.PRODUCTION else str(e))
 
@@ -102,6 +114,9 @@ def get_batch_impact(batch_no: str) -> dict:
         b = erp.get_doc("Batch", batch_no)
         rows = erp.trace_forward(b["item"], batch_no)
         g = build_impact(rows, batch_no, b["item"])
+        if settings.PRODUCTION:
+            from .flow.erpnext import visible_deliveries
+            visible_deliveries(erp, g)
         g["batch_disabled"] = bool(b.get("disabled"))
         return g
     return _erp_call(run)
@@ -381,6 +396,7 @@ def recent():
 # ---------------- 변경 요청 (사람의 승인) ----------------
 
 class Decision(BaseModel):
+    review_version: int = 0
     by: str = ""  # AUTH_MODE=off 일 때만 씀. 켜져 있으면 로그인한 ERPNext 사용자 이름
     reason: str = ""
 
@@ -454,6 +470,9 @@ def _decide_once(cr_id: int, approved: bool, d: Decision, authorization: str | N
         if cr.status != "대기":
             raise HTTPException(409, f"이미 처리된 요청이에요 ({cr.status})")
         if approved and cr.kind == "lot_block":
+            version = (cr.evidence or {}).get("review", {}).get("version", 0)
+            if version != d.review_version:
+                raise HTTPException(409, "다른 화면에서 영향 범위를 갱신했습니다. 새로고침 후 다시 확인하세요.")
             doc_no = ((cr.evidence or {}).get("document") or {}).get("doc_no")
             if doc_no:
                 applied = db.query(ChangeRequest).filter_by(target=cr.target, kind=cr.kind).filter(

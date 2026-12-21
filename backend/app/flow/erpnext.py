@@ -7,8 +7,11 @@ import io
 import re
 from urllib.parse import quote
 
-from ..erp import ERPClient
+import httpx
+
+from ..erp import ERPClient, ERPError
 from .. import settings
+from .model import display_unit, quantity
 from .engineering import REF, identity
 from .release_log import read_log
 from ..trace import build_impact
@@ -17,6 +20,7 @@ RESULT = {"Accepted": "합격", "Rejected": "불합격"}
 # 공통 서류 종류가 ERPNext 어디에 올라가나 (화면에 보여 줄 메뉴 경로) — 부서마다 올리는 곳이 다르다는 걸 보이게
 PLACES = {
     "material_request": "구매 › 구매 요청", "purchase_order": "구매 › 발주서", "receipt": "재고 › 입고",
+    "inspection_attachment": "입고 검사 서류에 첨부",
     "supplier_cert": "입고 검사 서류에 첨부", "inspection_standard": "품질 › 검사 기준 템플릿",
     "incoming_inspection": "품질 › 품질 검사", "nonconformance": "품질 › 부적합", "corrective_action": "품질 › 품질 조치",
     "work_order": "제조 › 작업 지시", "production": "재고 › 재고 이동(생산)", "sales_order": "판매 › 수주",
@@ -56,6 +60,132 @@ def _mentions(erp: ERPClient, file_url: str | None) -> list[str]:
     return sorted(set(NUMBER.findall(text)) | {n.upper() for n in REF.findall(text)})
 
 
+def visible_deliveries(erp: ERPClient, impact: dict) -> list[dict]:
+    """추적 리포트 중 현재 계정으로 전표를 대조할 수 있는 출하만 남긴다."""
+    shipments = [n for n in impact["nodes"] if n.get("shipped")]
+    names = sorted({n["shipped"]["delivery_note"] for n in shipments})
+    if not names:
+        return []
+    try:
+        docs = erp.get_list("Delivery Note", filters=[["name", "in", names]],
+                            fields=["name", "posting_date", "customer", "docstatus", "is_return"], limit=len(names))
+    except (KeyError, ERPError, httpx.HTTPError, PermissionError):
+        docs = []
+    visible = {d["name"]: d for d in docs if d["name"] in names
+               and d.get("docstatus", 1) == 1 and not d.get("is_return")}
+    allowed = set()
+    for n in shipments:
+        shipped = n["shipped"]
+        doc = visible.get(shipped["delivery_note"])
+        if not doc or doc.get("customer") != shipped["customer"]:
+            n.pop("shipped")
+            n["shipping_status"] = "restricted"
+        else:
+            allowed.add((n["id"], "customer:" + shipped["customer"]))
+    customers = {target for _, target in allowed}
+    impact["nodes"] = [n for n in impact["nodes"] if n["kind"] != "customer" or n["id"] in customers]
+    impact["edges"] = [e for e in impact["edges"] if not e["target"].startswith("customer:")
+                       or (e["source"], e["target"]) in allowed]
+    impact["summary"].update(customers=len(customers), shipped=len(allowed))
+    if len(allowed) < len(shipments):
+        impact["summary"]["shipping_restricted"] = len(shipments) - len(allowed)
+    return [visible[name] for name in sorted({n["shipped"]["delivery_note"] for n in shipments if n.get("shipped")})]
+
+
+def _purchases(erp, lot, item, qis, optional, unsupported):
+    """입고 행에서 시작해 발주·구매 요청의 실제 참조 행만 거슬러 올라간다."""
+    def read(kind, doctype, filters, fields, parent=None):
+        rows = optional(kind, lambda: erp.get_list(doctype, filters=filters, fields=fields, parent=parent,
+                                                   limit=501), [])
+        if len(rows) > 500:
+            unsupported.append(kind)
+            return []  # 일부 행만으로 전체 수량을 표시하지 않는다.
+        return rows
+
+    def document(doctype, header, rows, verb):
+        qty, uom = quantity(rows)
+        if qty is not None:
+            value = f"{item} {qty:g}{display_unit(uom)} {verb}"
+        else:
+            value = f"{item} 단위·수량 확인 필요" if rows else None
+        return {"number": header["name"], "date": header.get("posting_date") or header.get("transaction_date"),
+                "status": STATUS.get(header.get("docstatus")), "url": _url(erp, doctype, header["name"]),
+                "qty": qty, "uom": uom, "value": value, "rows": rows}
+
+    def row_data(row, header):
+        return {"number": row["parent"], "row_id": row.get("name"), "item_code": item, "lot": lot,
+                "qty": row.get("qty"), "uom": row.get("uom"), "status": STATUS.get(header.get("docstatus"))}
+
+    def resolve(rows, key, kind, doctype, extra):
+        names = sorted({r[key + "_number"] for r in rows if r.get(key + "_number")})
+        if not names:
+            return {}
+        headers = {h["name"]: h for h in read(kind, doctype, [["name", "in", names]],
+                                               ["name", "transaction_date", "docstatus"])
+                   if h["name"] in names and h.get("docstatus", 1) == 1}
+        candidates = read(kind, doctype + " Item", [["parent", "in", sorted(headers)], ["item_code", "=", item]],
+                          ["name", "parent", "item_code", "qty", "uom", *extra], doctype) if headers else []
+        selected = {}
+        for row in rows:
+            name, ref = row.get(key + "_number"), row.get(key + "_row_id")
+            if not name:
+                continue
+            matches = [r for r in candidates if r["parent"] == name and r.get("item_code", item) == item
+                       and (not ref or ref == r.get("name"))]
+            if name not in headers or len(matches) != 1:
+                # 품목만 같고 행을 특정하지 못하면 다른 요청으로 이어 붙이지 않는다.
+                unsupported.append(kind)
+                row[key + "_number"] = row[key + "_row_id"] = None
+                row[key + "_restricted"] = True
+                continue
+            match = matches[0]
+            row[key + "_row_id"] = match.get("name")
+            linked = row_data(match, headers[name])
+            if extra:
+                linked.update(request_number=match.get("material_request"),
+                              request_row_id=match.get("material_request_item"))
+            selected.setdefault(name, {})[match.get("name")] = linked
+        return {name: document(doctype, headers[name], list(lines.values()), "발주" if key == "order" else "요청")
+                for name, lines in selected.items()}
+
+    items = read("receipt", "Purchase Receipt Item", [["batch_no", "=", lot], ["item_code", "=", item]],
+                 ["name", "parent", "item_code", "batch_no", "purchase_order", "purchase_order_item", "qty", "uom"],
+                 "Purchase Receipt")
+    items = [r for r in items if r.get("batch_no", lot) == lot and r.get("item_code", item) == item]
+    names = {r["parent"] for r in items} | {q["reference_name"] for q in qis
+            if q.get("reference_type") == "Purchase Receipt" and q.get("reference_name")}
+    headers = read("receipt", "Purchase Receipt", [["name", "in", sorted(names)]],
+                   ["name", "posting_date", "supplier", "docstatus", "is_return"]) if names else []
+    if names - {h["name"] for h in headers}:
+        unsupported.append("receipt")
+    receipts, excluded = [], []
+    for h in headers:
+        if h["name"] not in names:
+            continue
+        lines = [r for r in items if r["parent"] == h["name"]]
+        if h.get("docstatus") != 1 or h.get("is_return"):
+            for line in lines:
+                row = row_data(line, h)
+                if h.get("is_return"):
+                    row["status"] = "반품"
+                excluded.append(row)
+            continue
+        rows = [dict(row_data(r, h), order_number=r.get("purchase_order"),
+                     order_row_id=r.get("purchase_order_item")) for r in lines]
+        receipts.append(dict(document("Purchase Receipt", h, rows, "입고"), supplier=h.get("supplier")))
+    orders = resolve([r for d in receipts for r in d["rows"]], "order", "purchase_order", "Purchase Order",
+                     ["material_request", "material_request_item"])
+    requests = resolve([r for d in orders.values() for r in d["rows"]], "request", "material_request",
+                       "Material Request", [])
+    for documents, key, lookup in ((orders.values(), "request", requests), (receipts, "order", orders)):
+        for doc in documents:
+            refs = dict.fromkeys(r[key + "_number"] for r in doc["rows"] if r.get(key + "_number"))
+            linked = [lookup[ref] for ref in refs]
+            doc[key + "s"] = linked
+            doc[key] = linked[0] if len(linked) == 1 else None
+    return receipts, excluded
+
+
 def collect(erp: ERPClient, lot: str) -> dict:
     unsupported: list[str] = []
 
@@ -73,67 +203,31 @@ def collect(erp: ERPClient, lot: str) -> dict:
                    "lot": {"id": lot, "item_code": item, "disabled": bool(b.get("disabled")), "qty": b.get("batch_qty")}}
 
     # 입고 검사 (LOT 칸)
-    qis = erp.get_list("Quality Inspection", filters=[["batch_no", "=", lot], ["docstatus", "=", 1]],
-                       fields=["name", "report_date", "status", "reference_type", "reference_name", "quality_inspection_template"],
-                       limit=100)
+    qis = optional("incoming_inspection", lambda: erp.get_list(
+        "Quality Inspection", filters=[["batch_no", "=", lot], ["docstatus", "=", 1],
+                                       ["item_code", "=", item], ["inspection_type", "=", "Incoming"]],
+        fields=["name", "report_date", "status", "reference_type", "reference_name", "quality_inspection_template"],
+        limit=501), [])
+    if len(qis) > 500:
+        unsupported.append("incoming_inspection")
     files = optional("supplier_cert", lambda: erp.get_list(
         "File", filters=[["attached_to_doctype", "=", "Quality Inspection"],
                          ["attached_to_name", "in", [q["name"] for q in qis] or ["-"]]],
-        fields=["file_name", "file_url", "attached_to_name"], limit=100), [])
+        fields=["file_name", "file_url", "attached_to_name"], limit=501), []) if qis else []
+    if len(files) > 500:
+        unsupported.append("supplier_cert")
 
-    # 입고: 품목 줄의 LOT 칸 + 입고 검사가 가리키는 입고
-    lines = erp.get_list("Purchase Receipt Item", parent="Purchase Receipt", filters=[["batch_no", "=", lot]],
-                         fields=["parent", "purchase_order", "qty"], limit=100)
-    pr_names = sorted({l["parent"] for l in lines} |
-                      {q["reference_name"] for q in qis if q.get("reference_type") == "Purchase Receipt"})
-    prs = erp.get_list("Purchase Receipt", filters=[["name", "in", pr_names]],
-                       fields=["name", "posting_date", "supplier", "docstatus"], limit=100) if pr_names else []
-    po_of = {l["parent"]: l["purchase_order"] for l in lines if l.get("purchase_order")}
-    po_names = sorted(set(po_of.values()))
-    pos = {p["name"]: p for p in optional("purchase_order", lambda: erp.get_list(
-        "Purchase Order", filters=[["name", "in", po_names]], fields=["name", "transaction_date"], limit=100), [])} if po_names else {}
-    po_lines = optional("material_request", lambda: erp.get_list(
-        "Purchase Order Item", parent="Purchase Order", filters=[["parent", "in", po_names]],
-        fields=["parent", "material_request", "qty"], limit=500), []) if po_names else []
-    mr_of = {l["parent"]: l["material_request"] for l in po_lines if l.get("material_request")}
-    po_qty: dict[str, float] = {}
-    for l in po_lines:
-        po_qty[l["parent"]] = po_qty.get(l["parent"], 0) + (l.get("qty") or 0)
-    mrs = {m["name"]: m for m in optional("material_request", lambda: erp.get_list(
-        "Material Request", filters=[["name", "in", sorted(set(mr_of.values()))]],
-        fields=["name", "transaction_date"], limit=100), [])} if mr_of else {}
-    mr_qty: dict[str, float] = {}
-    for l in optional("material_request", lambda: erp.get_list(
-            "Material Request Item", parent="Material Request", filters=[["parent", "in", sorted(mrs) or ["-"]]],
-            fields=["parent", "qty"], limit=500), []) if mrs else []:
-        mr_qty[l["parent"]] = mr_qty.get(l["parent"], 0) + (l.get("qty") or 0)
-
-    if set(po_names) - pos.keys():
-        unsupported.append("purchase_order")
-    if set(mr_of.values()) - mrs.keys():
-        unsupported.append("material_request")
-
-    def order(po: str) -> dict:
-        mr = mr_of.get(po)
-        return {"number": po, "date": (pos.get(po) or {}).get("transaction_date"), "url": _url(erp, "Purchase Order", po),
-                "value": f"{item} {po_qty[po]:g}개 발주" if po in po_qty else None,
-                "request": ({"number": mr, "date": (mrs.get(mr) or {}).get("transaction_date"),
-                             "url": _url(erp, "Material Request", mr),
-                             "value": f"{item} {mr_qty[mr]:g}개 요청" if mr in mr_qty else None} if mr in mrs else None)}
-    facts["receipts"] = [{
-        "number": p["name"], "date": p.get("posting_date"), "supplier": p.get("supplier"),
-        "status": STATUS.get(p.get("docstatus")), "url": _url(erp, "Purchase Receipt", p["name"]),
-        "order": order(po_of[p["name"]]) if po_of.get(p["name"]) in pos else None,
-        "qty": sum(l.get("qty") or 0 for l in lines if l["parent"] == p["name"]),
-        "value": (f"{item} {sum(l.get('qty') or 0 for l in lines if l['parent'] == p['name']):g}개 입고"
-                  if any(l["parent"] == p["name"] for l in lines) else None),
-    } for p in prs]
-    pr_date = {p["name"]: p.get("posting_date") for p in prs}
+    facts["receipts"], facts["excluded_receipts"] = _purchases(erp, lot, item, qis, optional, unsupported)
+    pr_date = {p["number"]: p["date"] for p in facts["receipts"]}
     readings = optional("incoming_inspection", lambda: erp.get_list(
         "Quality Inspection Reading", parent="Quality Inspection", filters=[["parent", "in", [q["name"] for q in qis] or ["-"]]],
         fields=["parent", "specification", "reading_1", "max_value"], limit=500), [])
     reading_of = {}
     for r in readings:
+        # 필드 권한으로 일부 칸만 내려올 수 있다. 확인 가능한 검사와 측정값은 유지한다.
+        if not r.get("parent") or not r.get("specification") or r.get("reading_1") in (None, ""):
+            unsupported.append("incoming_inspection")
+            continue
         reading_of.setdefault(r["parent"], r)
     standards = {q["quality_inspection_template"] for q in qis if q.get("quality_inspection_template")}
     if settings.PRODUCTION and standards:
@@ -152,7 +246,7 @@ def collect(erp: ERPClient, lot: str) -> dict:
         "url": _url(erp, "Quality Inspection", q["name"]),
         "receipt": q.get("reference_name") if q.get("reference_type") == "Purchase Receipt" else None,
         "files": [{"name": f["file_name"], "url": _file_url(erp, f.get("file_url"))}
-                  for f in files if f.get("attached_to_name") == q["name"]],
+                  for f in files if f.get("attached_to_name") == q["name"] and f.get("file_name")],
         "standard": ({"number": q["quality_inspection_template"],
                       "url": _url(erp, "Quality Inspection Template", q["quality_inspection_template"])}
                      if q.get("quality_inspection_template") in standards else None),
@@ -163,9 +257,10 @@ def collect(erp: ERPClient, lot: str) -> dict:
     facts["impact"] = impact
     units = [n for n in impact["nodes"] if n["kind"] == "unit"]
     se_names = sorted({n["made_by"] for n in units if n.get("made_by")})
-    ses = erp.get_list("Stock Entry", filters=[["name", "in", se_names]],
-                       fields=["name", "posting_date", "work_order"], limit=500) if se_names else []
-    if settings.PRODUCTION:
+    ses = optional("production", lambda: erp.get_list(
+        "Stock Entry", filters=[["name", "in", se_names]], fields=["name", "posting_date", "work_order"],
+        limit=len(se_names)), []) if se_names else []
+    if settings.PRODUCTION or "production" in unsupported:
         visible_entries = {s["name"] for s in ses}
         for unit in units:
             if unit.get("made_by") and unit["made_by"] not in visible_entries:
@@ -174,7 +269,7 @@ def collect(erp: ERPClient, lot: str) -> dict:
     wo_names = sorted({s["work_order"] for s in ses if s.get("work_order")})
     wos = {w["name"]: w for w in optional("work_order", lambda: erp.get_list(
         "Work Order", filters=[["name", "in", wo_names]], fields=["name", "planned_start_date", "sales_order", "qty", "production_item"],
-        limit=100), [])} if wo_names else {}
+        limit=len(wo_names)), [])} if wo_names else {}
     items = sorted({item, *(n["item_code"] for n in units)})
     facts["release_log"] = read_log(erp, items, wos)
     if set(wo_names) - wos.keys():
@@ -191,26 +286,35 @@ def collect(erp: ERPClient, lot: str) -> dict:
                   if s.get("work_order") in wos else None),
     } for s in ses}
 
-    dn_names = sorted({n["shipped"]["delivery_note"] for n in units if n.get("shipped")})
-    dns = erp.get_list("Delivery Note", filters=[["name", "in", dn_names]],
-                       fields=["name", "posting_date", "customer"], limit=100) if dn_names else []
-    if settings.PRODUCTION:
-        visible_delivery = {d["name"] for d in dns}
-        for unit in units:
-            if unit.get("shipped") and unit["shipped"]["delivery_note"] not in visible_delivery:
-                unsupported.append("delivery")
-                unit.pop("shipped", None)
-        dn_names = sorted(visible_delivery)
-        allowed_shipments = {(n["id"], "customer:" + n["shipped"]["customer"]) for n in units if n.get("shipped")}
-        customers = {dest for _,dest in allowed_shipments}
-        impact["nodes"] = [n for n in impact["nodes"] if n["kind"] != "customer" or n["id"] in customers]
-        impact["edges"] = [e for e in impact["edges"] if not e["target"].startswith("customer:")
-                           or (e["source"], e["target"]) in allowed_shipments]
-        impact["summary"].update(customers=len(customers), shipped=sum(bool(n.get("shipped")) for n in units))
-    dn_lines = erp.get_list("Delivery Note Item", parent="Delivery Note", filters=[["parent", "in", dn_names]],
-                            fields=["parent", "against_sales_order"], limit=500) if dn_names else []
-    so_of = {l["parent"]: l["against_sales_order"] for l in dn_lines if l.get("against_sales_order")}
-    so_names = sorted(set(so_of.values()))
+    dns = visible_deliveries(erp, impact)
+    if impact["summary"].get("shipping_restricted"):
+        unsupported.append("delivery")
+    dn_names = [d["name"] for d in dns]
+    dn_lines = optional("sales_order", lambda: erp.get_list(
+        "Delivery Note Item", parent="Delivery Note", filters=[["parent", "in", dn_names]],
+        fields=["parent", "item_code", "serial_no", "against_sales_order"], limit=501), []) if dn_names else []
+    if len(dn_lines) > 500:
+        unsupported.append("sales_order")
+        dn_lines = []
+    # 합포장한 전표에도 이 LOT와 무관한 제품·수주가 함께 실릴 수 있다.
+    refs = {name: set() for name in dn_names}
+    missing_orders = set()
+    for unit in units:
+        if not unit.get("shipped"):
+            continue
+        dn = unit["shipped"]["delivery_note"]
+        matched = [row for row in dn_lines if row["parent"] == dn
+                   and row.get("item_code", unit["item_code"]) == unit["item_code"]]
+        exact = [row for row in matched if unit["label"] in (row.get("serial_no") or "").splitlines()]
+        rows = exact or [row for row in matched if not row.get("serial_no")]
+        row_orders = {row.get("against_sales_order") for row in rows}
+        if len(row_orders) > 1 or not rows:
+            unsupported.append("sales_order")
+        elif None in row_orders or "" in row_orders:
+            missing_orders.add(dn)
+        else:
+            refs[dn].update(row_orders)
+    so_names = sorted({name for group in refs.values() for name in group})
     so_files = optional("customer_spec", lambda: erp.get_list(
         "File", filters=[["attached_to_doctype", "=", "Sales Order"], ["attached_to_name", "in", so_names or ["-"]]],
         fields=["file_name", "file_url", "attached_to_name"], limit=100), []) if so_names else []
@@ -221,16 +325,31 @@ def collect(erp: ERPClient, lot: str) -> dict:
         "Sales Order", filters=[["name", "in", so_names or ["-"]]], fields=["name", "transaction_date"], limit=100), [])} if so_names else {}
     if set(so_names) - so_date.keys():
         unsupported.extend(["sales_order", "customer_spec"])
-    facts["deliveries"] = {d["name"]: {
-        "date": d.get("posting_date"), "customer": d.get("customer"), "url": _url(erp, "Delivery Note", d["name"]),
-        "order": ({"number": so_of[d["name"]], "url": _url(erp, "Sales Order", so_of[d["name"]]),
-                   "date": so_date.get(so_of[d["name"]]),
-                   "files": [{"name": f["file_name"], "url": _file_url(erp, f.get("file_url"))}
-                             for f in so_files if f.get("attached_to_name") == so_of[d["name"]]],
-                   "value": ", ".join(f"{l['item_code']} {l.get('qty') or 0:g}대 주문" for l in so_lines
-                                      if l["parent"] == so_of[d["name"]]) or None}
-                  if so_of.get(d["name"]) in so_date else None),
-    } for d in dns}
+    orders = {}
+    for name in so_names:
+        if name not in so_date:
+            continue
+        order_files = [{"name": f["file_name"], "url": _file_url(erp, f.get("file_url"))}
+                       for f in so_files if f.get("attached_to_name") == name and f.get("file_name")]
+        lines = [line for line in so_lines if line["parent"] == name]
+        for file in order_files:
+            if (identity(file["name"]) or "").startswith("ECR-"):
+                file["kind"] = "engineering_request"
+                codes = {line["item_code"] for line in lines}
+                if len(codes) == 1:
+                    file["item_code"] = next(iter(codes))
+        orders[name] = {"number": name, "url": _url(erp, "Sales Order", name), "date": so_date[name],
+                        "files": order_files,
+                        "value": ", ".join(f"{r['item_code']} {r.get('qty') or 0:g}대 주문" for r in lines) or None}
+    facts["deliveries"] = {}
+    for delivery in dns:
+        name = delivery["name"]
+        linked = [orders[k] for k in sorted(refs[name]) if k in orders]
+        facts["deliveries"][name] = {
+            "date": delivery.get("posting_date"), "customer": delivery.get("customer"),
+            "url": _url(erp, "Delivery Note", name), "orders": linked, "missing_order": name in missing_orders,
+            "order": linked[0] if len(linked) == 1 else None,
+        }
 
     # 서비스: 출하된 시리얼의 고객 클레임
     serials = sorted(n["label"] for n in units if n.get("shipped"))
@@ -239,12 +358,13 @@ def collect(erp: ERPClient, lot: str) -> dict:
         fields=["name", "complaint_date", "serial_no", "customer", "status", "complaint"], limit=100), [])
     facts["claims"] = [{"number": c["name"], "date": c.get("complaint_date"), "serial": c.get("serial_no"),
                         "customer": c.get("customer"), "status": c.get("status"), "value": c.get("complaint"),
-                        "url": _url(erp, "Warranty Claim", c["name"])} for c in claims]
+                        "url": _url(erp, "Warranty Claim", c["name"])} for c in claims if c.get("serial_no") in serials]
 
     # 서비스: 현장 점검 (점검 줄의 시리얼, 이전 서류 = 고객 클레임)
     vlines = optional("maintenance_visit", lambda: erp.get_list(
         "Maintenance Visit Purpose", parent="Maintenance Visit", filters=[["serial_no", "in", serials or ["-"]]],
         fields=["parent", "serial_no", "prevdoc_doctype", "prevdoc_docname", "work_done"], limit=100), [])
+    vlines = [v for v in vlines if v.get("serial_no") in serials]
     vnames = sorted({v["parent"] for v in vlines})
     visits = {v["name"]: v for v in optional("maintenance_visit", lambda: erp.get_list(
         "Maintenance Visit", filters=[["name", "in", vnames]], fields=["name", "mntc_date", "completion_status"],
@@ -305,16 +425,6 @@ def collect(erp: ERPClient, lot: str) -> dict:
                            "lots": [x for x in m if LOT_NO.fullmatch(x)]})
     if set(cas) - qa.keys():
         unsupported.append("corrective_action")
-    for delivery in facts["deliveries"].values():
-        order = delivery.get("order")
-        if not order:
-            continue
-        for file in order["files"]:
-            if (identity(file["name"]) or "").startswith("ECR-"):
-                file["kind"] = "engineering_request"
-                codes = {l["item_code"] for l in so_lines if l["parent"] == order["number"]}
-                if len(codes) == 1:
-                    file["item_code"] = next(iter(codes))
     facts["design_files"] = design
     facts["places"] = PLACES
     facts["unsupported"] = list(dict.fromkeys(unsupported))  # 같은 종류를 여러 번 물었을 때 한 번만

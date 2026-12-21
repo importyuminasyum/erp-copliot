@@ -72,9 +72,14 @@ export default function OriginalPreview({ question, lot, doc, source, initialNum
         if (!request) throw new Error('연결된 변경 요청을 찾지 못했습니다.')
         return { request }
       }
-      const res = await apiFetch(originalUrl(lot, doc, number, source), {
+      const url = originalUrl(lot, doc, number, source)
+      const options: RequestInit = {
         signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), cache: 'no-store',
-      })
+      }
+      // 저장본은 originalUrl에서 허용한 동봉 PDF만 세션 정보 없이 읽는다.
+      const res = source === 'live'
+        ? await apiFetch(url, options)
+        : await fetch(url, { ...options, mode: 'same-origin', credentials: 'omit', redirect: 'error' })
       if (!res.ok) throw new Error(res.status === 404 ? '원본 문서를 찾지 못했습니다.' :
         res.status === 410 ? '삭제되었거나 보관 기간이 지난 원본입니다.' :
         res.status === 415 ? '이 파일 형식은 미리보기를 지원하지 않습니다.' : '원본을 불러오지 못했습니다. 연결과 열람 권한을 확인해 주세요.')
