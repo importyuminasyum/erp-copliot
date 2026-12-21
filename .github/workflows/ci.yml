@@ -20,7 +20,7 @@ jobs:
         run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - name: 테스트
         working-directory: backend
-        run: pytest -q
+        run: python -m pytest -q
       - name: AI 평가 (기본 20건 + 처음 보는 양식 16건, 규칙 기반, 위험한 오답이 있으면 실패)
         env:
           LLM_MODE: "off"
