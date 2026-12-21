@@ -19,7 +19,7 @@ def run(monkeypatch, text, model):
 
 
 def test_fixed_format_rules():
-    for case in json.loads((ROOT/"formats/answers.json").read_text()):
+    for case in json.loads((ROOT/"formats/answers.json").read_text(encoding="utf-8")):
         pages = read_pdf(ROOT/"formats/reports"/case["file"])["pages"]
         raw = rules.extract(pages)
         j = judge_extraction({"fields":raw, "evidence":extract._ground(raw,pages)})
