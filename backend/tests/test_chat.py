@@ -122,7 +122,7 @@ def test_language_retry_limit_and_explicit_translation(client, monkeypatch):
 def test_trace_queries(client, monkeypatch, question, wanted, unwanted, node):
     from pathlib import Path
     path = Path(__file__).resolve().parents[2] / "frontend/src/mock/flow_R-2411-07.json"
-    monkeypatch.setattr(main, "get_batch_flow", lambda _: json.loads(path.read_text()))
+    monkeypatch.setattr(main, "get_batch_flow", lambda _: json.loads(path.read_text(encoding="utf-8")))
     monkeypatch.setattr(chat, "classify", lambda _: pytest.fail("명시적 조회에 모델 호출"))
     answer = ask(client, question, lot="R-2411-07")[-1]
     assert wanted in answer["text"] and unwanted not in answer["text"]
