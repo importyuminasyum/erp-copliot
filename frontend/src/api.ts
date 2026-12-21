@@ -13,6 +13,7 @@ export const DEFAULT_LOT = import.meta.env.VITE_DEFAULT_LOT || (INTERNAL ? '' : 
 export const DEFAULT_ITEM = import.meta.env.VITE_DEFAULT_ITEM || (INTERNAL ? '' : 'RA-6')
 
 export async function apiFetch(url: string, init: RequestInit = {}) {
+  if (R.replayOnly) throw new Error('저장본에서는 서버에 연결하지 않습니다.')
   const headers = new Headers(init.headers)
   const token = session?.token
   if (INTERNAL) headers.set('X-Copilot-Environment', 'production')

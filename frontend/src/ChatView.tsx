@@ -5,7 +5,7 @@ import { OriginCard } from './OriginResult'
 import { useEffect, useRef, useState } from 'react'
 import { PrivatePdf } from './AccessGate'
 import { INTERNAL, agentStatus, chatStream, documentUrl, REPLAY, type ChatEvent, type ChatMode } from './api'
-import { setReplay } from './replay'
+import { replayOnly, setReplay } from './replay'
 import { examples } from './chatExamples'
 import './chat.css'
 
@@ -158,6 +158,7 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
       if (window.matchMedia('(pointer: fine)').matches) input.current?.focus()
     }
   }
+  if (replayOnly) return <div className="panel">저장본에서는 채팅을 사용할 수 없습니다. 전체 설치 후 http://localhost:5173 에서 질문해 주세요.</div>
   if (REPLAY) return <div className="panel">실시간 채팅을 사용하려면 시연 재생을 꺼 주세요. <button className="link" onClick={() => setReplay(false)}>실시간으로 전환</button></div>
 
   return <section className="ec-chat">

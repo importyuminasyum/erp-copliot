@@ -10,5 +10,9 @@ if %errorlevel%==0 (
 ) else (
   python erp\install.py
 )
-if errorlevel 1 echo. & echo 설치 중 문제가 생겼어요. 위 메시지를 확인해 주세요.
+if errorlevel 1 (
+  echo 설치 중 문제가 생겼어요. 위 메시지를 확인해 주세요.
+  pause
+  exit /b 1
+)
 pause

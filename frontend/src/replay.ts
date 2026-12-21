@@ -19,8 +19,10 @@ const D = demo as unknown as {
   eval_results: EvalResult[]; eval_history: unknown[]; quality?: Inspection[]
 }
 
+export const replayOnly = import.meta.env.MODE === 'replay'
 const KEY = 'replay'
 export const replayOn = (): boolean => {
+  if (replayOnly) return true
   try { const v = localStorage.getItem(KEY); if (v !== null) return v === 'on' } catch { /* 무시 */ }
   return import.meta.env.VITE_REPLAY === 'on'
 }

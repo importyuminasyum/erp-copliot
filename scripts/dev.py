@@ -44,14 +44,18 @@ def main():
         sys.exit("✖ Node.js가 필요해요: https://nodejs.org (LTS)")
 
     py = BACK / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if not py.exists():
-        print("▶ 백엔드 준비 (처음 한 번)", flush=True)
-        venv.create(BACK / ".venv", with_pip=True)
+    marker = BACK / ".venv" / ".copilot-ready"
+    requirements = [BACK / "requirements.txt", BACK / "requirements-dev.txt"]
+    if not py.exists() or not marker.exists() or any(r.stat().st_mtime > marker.stat().st_mtime for r in requirements):
+        print("▶ 백엔드 의존성 준비", flush=True)
+        if not py.exists():
+            venv.create(BACK / ".venv", with_pip=True)
         subprocess.run([str(py), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                        "-r", str(BACK / "requirements.txt")], check=True)
-    if not (FRONT / "node_modules").exists():
+                        "-r", str(BACK / "requirements.txt"), "-r", str(BACK / "requirements-dev.txt")], check=True)
+        marker.touch()
+    if not (FRONT / "node_modules" / "vite" / "package.json").exists():
         print("▶ 화면 준비 (처음 한 번)", flush=True)
-        subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=FRONT, check=True)
+        subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=FRONT, check=True)
 
     try:
         urllib.request.urlopen("http://localhost:11434/api/version", timeout=2)
@@ -70,19 +74,23 @@ def main():
     # 각자 새 프로세스 그룹으로 띄워서, 끌 때 자식(npm → vite)까지 한꺼번에 끈다
     group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True})
     back = subprocess.Popen([str(py), "-m", "uvicorn", "app.main:app", "--port", "8001"], cwd=BACK, **group)
-    front = subprocess.Popen([npm, "run", "dev"], cwd=FRONT, **group)
+    front = subprocess.Popen([npm, "run", "dev", "--", "--strictPort"], cwd=FRONT, **group)
+    failed = False
     try:
         while back.poll() is None and front.poll() is None:
             try:
                 back.wait(timeout=1)
             except subprocess.TimeoutExpired:
                 pass
+        failed = any(p.poll() not in (None, 0) for p in (back, front))
     except KeyboardInterrupt:
         pass
     finally:
         for p in (front, back):
             kill_tree(p)
         print("\n끔.")
+    if failed:
+        sys.exit("서버가 중단됐습니다. 위 로그에서 포트와 설치 상태를 확인하세요.")
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ import FlowView from './FlowView'
 import { AuditView, RequestsView } from './RequestsView'
 import InternalHome from './InternalHome'
 import { COMPANY, DEFAULT_ITEM, DEFAULT_LOT, INTERNAL, currentUser, logout, REPLAY, listChangeRequests } from './api'
-import { recordedAt, setReplay } from './replay'
+import { recordedAt, replayOnly, setReplay } from './replay'
 import type { Source } from './types'
 
 const ImpactView = lazy(() => import('./ImpactView'))
@@ -147,15 +147,15 @@ export default function App() {
         <details className="demo-tools" open={route.page === 'accuracy' || REPLAY || dev}>
           <summary>시연 및 개발 설정</summary>
           <nav aria-label="평가">{item('accuracy')}</nav>
-          <button className={`dev-toggle ${REPLAY ? 'replay-on' : ''}`} onClick={() => setReplay(!REPLAY)}
+          {!replayOnly && <button className={`dev-toggle ${REPLAY ? 'replay-on' : ''}`} onClick={() => setReplay(!REPLAY)}
             title="시연 중 ERPNext·백엔드·LLM이 멈추면 켜기: 녹화한 실제 결과를 같은 흐름으로 보여 줌 (ERP는 안 바뀜)">
             시연 재생 {REPLAY ? '켜짐' : '꺼짐'}
-          </button>
+          </button>}
           <button className="dev-toggle" onClick={toggleDev} title="개발할 때 영역별 색과 파일 이름 표시. 시연 땐 끄기">
             개발 색상 {dev ? '켜짐' : '꺼짐'}
           </button>
         </details>}
-        {ERP_URL && <a className="erp-link" href={`${ERP_URL}/desk/erp-copilot`} target="_blank" rel="noreferrer">ERPNext에서 열기 ↗</a>}
+        {!REPLAY && ERP_URL && <a className="erp-link" href={`${ERP_URL}/desk/erp-copilot`} target="_blank" rel="noreferrer">ERPNext에서 열기 ↗</a>}
       </aside>
   )
 
@@ -182,7 +182,8 @@ export default function App() {
         {REPLAY && (
           <div className="replay-bar">
             ▶ 시연 재생 모드 — {recordedAt}에 녹화한 실제 실행 결과를 다시 보여 주는 중이에요. ERPNext는 바뀌지 않아요.
-            <button className="link inline" onClick={() => setReplay(false)}>끄기</button>
+            {replayOnly ? <span>실시간 기능은 전체 설치 후 5173 포트에서 사용하세요.</span> :
+              <button className="link inline" onClick={() => setReplay(false)}>끄기</button>}
           </div>
         )}
         <main><ErrorBoundary resetKey={route.page}>

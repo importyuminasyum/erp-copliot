@@ -7,14 +7,15 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 [ -f .env ] || { echo "✖ .env 가 없어요. 먼저 ./erp/install.sh 를 실행하세요."; exit 1; }
 
-if [ ! -x backend/.venv/bin/python ]; then
+if [ ! -x backend/.venv/bin/python ] || [ ! -f backend/.venv/.copilot-ready ] || [ backend/requirements.txt -nt backend/.venv/.copilot-ready ] || [ backend/requirements-dev.txt -nt backend/.venv/.copilot-ready ]; then
   echo "▶ 백엔드 준비 (처음 한 번)"
-  python3 -m venv backend/.venv
-  backend/.venv/bin/pip install --quiet --disable-pip-version-check -r backend/requirements.txt
+  [ -x backend/.venv/bin/python ] || python3 -m venv backend/.venv
+  backend/.venv/bin/python -m pip install --quiet --disable-pip-version-check -r backend/requirements.txt -r backend/requirements-dev.txt
+  touch backend/.venv/.copilot-ready
 fi
-if [ ! -d frontend/node_modules ]; then
+if [ ! -x frontend/node_modules/.bin/vite ]; then
   echo "▶ 화면 준비 (처음 한 번)"
-  (cd frontend && npm install --no-audit --no-fund)
+  (cd frontend && npm ci --no-audit --no-fund)
 fi
 
 if curl -s -m 2 http://localhost:11434/api/version >/dev/null; then
@@ -27,4 +28,4 @@ echo "▶ 백엔드 http://localhost:8001 · 화면 http://localhost:5173"
 (cd backend && COPILOT_DEV=1 .venv/bin/python -m uvicorn app.main:app --port 8001 --reload --reload-dir app) &
 BACK=$!
 trap 'kill $BACK 2>/dev/null; exit 0' INT TERM EXIT
-cd frontend && npm run dev
+cd frontend && npm run dev -- --strictPort

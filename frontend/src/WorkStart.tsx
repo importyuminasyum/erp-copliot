@@ -66,7 +66,7 @@ function Guide() {
       <h3>다른 부서와 이어지는 문서를 찾으려면</h3>
       <p><b>부서별 흐름도</b>에서 부서명을 누르면 이전·다음 업무와 누락 문서가 보입니다. 화살표를 눌러 두 문서를 비교하세요. 점선은 원본 확인이 필요한 연결입니다.</p>
       <h3>AI에게 업무를 맡기려면</h3>
-      {REPLAY ? <p>시연 재생을 끄면 실시간 검색과 AI 질문을 사용할 수 있습니다.</p> :
+      {REPLAY ? <p>실시간 검색과 AI 질문은 ERP에 연결한 화면에서 사용할 수 있습니다.</p> :
         <p><b>AI에게 질문하기</b>에서 질문을 보내거나 흐름도에서 항목을 선택해 질문하세요. 파일을 검토하려면 AI 에이전트 메뉴에서 문서 종류에 맞는 작업을 고르세요.</p>}
       <p className="guide-note">채팅은 조회 전용입니다. ERP 변경은 <b>변경 요청</b>에서 근거를 확인한 뒤 권한이 있는 담당자가 승인합니다.</p>
       <dl>
@@ -140,7 +140,7 @@ export default function WorkStart({ batch, lot, status, loading, onRefresh }: Pr
         <article className="start-ai">
           <h3><Icon name="chat" size={23} />AI 에이전트</h3>
           <p>재고와 출하 내역을 물어보거나 문서를 올려 검사하세요.</p>
-          {REPLAY ? <p>시연 재생을 끄면 질문할 수 있습니다.</p> :
+          {REPLAY ? <p>ERP에 연결한 화면에서 질문할 수 있습니다.</p> :
             <a className="question-sample" href={chat + (suffix ? '&' : '?') + 'example=' + example}>
               <span>질문 예시</span>{examples[example]}<Icon name="arrow" size={16} />
             </a>}

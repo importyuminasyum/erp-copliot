@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:replay": "vite --mode replay --port 5174 --strictPort",
+    "test:replay": "node tests/replay-browser.mjs",
+    "test:unit": "node --test tests/department-model.test.mjs tests/flow-space.test.mjs",
     "build": "tsc -b && vite build",
     "build:internal": "tsc -b && vite build --mode internal --outDir dist-internal",
     "lint": "eslint .",
