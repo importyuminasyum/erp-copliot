@@ -8,7 +8,7 @@ import type { ChangeRequest, Source } from './types'
 import './original-preview.css'
 
 type Doc = Flow['docs'][number]
-type Props = { lot: string; doc: Doc; source: Source | null; initialNumber?: string; split?: PreviewSplit; onBack: () => void }
+type Props = { question?:(number:string)=>React.ReactNode; lot: string; doc: Doc; source: Source | null; initialNumber?: string; split?: PreviewSplit; onBack: () => void }
 type Content = { pdf: PDFDocumentProxy } | { image: string } | { print: string } | { request: ChangeRequest }
 
 function originalUrl(lot: string, doc: Doc, number: string, source: Source | null) {
@@ -50,7 +50,7 @@ function RequestOriginal({ data }: { data: ChangeRequest }) {
   </article>
 }
 
-export default function OriginalPreview({ lot, doc, source, initialNumber, split, onBack }: Props) {
+export default function OriginalPreview({ question, lot, doc, source, initialNumber, split, onBack }: Props) {
   const [number, setNumber] = useState(initialNumber && doc.numbers.includes(initialNumber) ? initialNumber : doc.numbers[0])
   const [content, setContent] = useState<Content>()
   const [error, setError] = useState('')
@@ -142,6 +142,7 @@ export default function OriginalPreview({ lot, doc, source, initialNumber, split
     {doc.numbers.length > 1 ? <select aria-label="원본 전표 선택" value={number} onChange={e => { reset(); setNumber(e.target.value) }}>
       {doc.numbers.map(n => <option key={n}>{n}</option>)}
     </select> : <small>{number}</small>}
+    {question?.(number)}
     {error ? <div role="alert"><p>{error}</p><button onClick={() => { reset(); setRetry(v => v + 1) }}>다시 시도</button></div> :
       !content ? <p role="status">원본을 불러오는 중…</p> : <>
         {!('request' in content) && <div className="original-tools">

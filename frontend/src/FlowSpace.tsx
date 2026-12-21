@@ -29,7 +29,7 @@ export default function FlowSpace(props: Props) {
     : <IndividualSpace {...props} model={model} summarize={() => setGroup(true)} />
 }
 
-function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selection,
+function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, selection,
   selectedDoc, onChangePin, onStage, model, summarize }: Props & {model: Model; summarize: () => void}) {
   const { zones, blocks, edges, trace, byId, lotId } = model
   const cam = useCamera()
@@ -41,7 +41,18 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
   const [hover, setHover] = useState<string>()
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
-  const plan = useMemo(() => impactStages(model, failure?.id), [model, failure?.id])
+  const plan = useMemo(() => {
+    const base=impactStages(model, failure?.id)
+    if (!base || !marks) return base
+    // 영향 경로 레이어에 없는 전표는 별도 열에 표시한다. 새 출하 연결을 만들지 않는다.
+    const extra=blocks.filter(b=>b.kind==='doc' && marks.ids.has(b.id) && !base.ids.has(b.id))
+    if (!extra.length) return base
+    const rows=new Map(base.rows)
+    const tallest=Math.max(base.tallest,extra.length)
+    extra.forEach((b,i)=>rows.set(b.id,(i+.5)*tallest/extra.length-.5))
+    return {...base,rows,tallest,ids:new Set([...base.ids,...extra.map(b=>b.id)]),
+      stages:[...base.stages,{name:'답변 문서',blocks:extra}]}
+  },[model,failure?.id,marks,blocks])
   const [layer, setLayer] = useState<'all' | 'trace' | 'doc'>(plan?.issue ? 'trace' : 'all')
   const impact = layer === 'trace' && plan ? positionImpact(plan, width, height, cam.view) : null
   const [area, setArea] = useState<Area>()
@@ -59,7 +70,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
   const resetFilters = () => { setQuery(''); setDept(''); setArea(undefined); setLayer('all'); setSearching(false) }
   const preview = hover && byId.get(hover)
   const selected = pinned || selection
-  const playback = useImpactPlayback(impact ? plan : null, selected)
+  const playback = useImpactPlayback(impact && !marks ? plan : null, selected)
   const step = playback.step
   const path = selected || (!step && preview && preview.kind !== 'doc' && !slip(preview) ? preview.id : null)
   const clockKey = (selected ?? '') + '/' + playback.index
@@ -80,6 +91,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
   const destinations = trace.nodes.filter(n => n.kind === 'customer' && (!path || inPath(n.id)))
   const destination = destinations.length ? destinations[0].label + (destinations.length > 1 ? ' 외 ' + (destinations.length-1) + '곳' : '') : '출하 고객 미확인'
   const highlight = (b: Block) => {
+    if (marks) return marks.ids.has(b.id)
     if (filtered && !matches(b)) return false
     if (filtered && (layer !== 'trace' || !path)) return true
     if (path) return inPath(b.id) || (b.id === failure?.id && !!lotId && inPath(lotId))
@@ -92,7 +104,11 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
     const record = slip(b)
     if (filtered && b.kind !== 'doc' && !record) resetFilters()
     if (record) onDoc(record.docId, record.number)
-    else if (b.kind === 'doc') onDoc(b.id, term ? b.doc?.numbers.find(n => n.toLowerCase() === term) : undefined)
+    else if (b.kind === 'doc') {
+      const refs=marks?.documents.filter(d=>d.id===b.id)
+      const exact=refs?.length===1 && b.doc?.numbers.includes(refs[0].number) ? refs[0].number : undefined
+      onDoc(b.id, exact ?? b.doc?.numbers.find(n=>n.toLowerCase()===term))
+    }
     else if (onPin) onPin(b.id === pinned ? null : b.id)
     else if (b.kind === 'supplier') { onChangePin(b.id); onStage('supplier') }
     else {
@@ -117,7 +133,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
     if (!a || !b) return []
     const isTrace = e.kind === 'trace'
     const issue = e.source === failure?.id && e.target === lotId
-    const onPath = path && inPath(e.source) && inPath(e.target)
+    const onPath = marks ? marks.ids.has(e.source) && marks.ids.has(e.target) : path && inPath(e.source) && inPath(e.target)
     const lit = highlight(byId.get(e.source)!) && highlight(byId.get(e.target)!)
     const hot = isTrace && !!failure && affected.has(e.target) && e.target !== lotId
     const color = issue ? red : isTrace ? onPath ? cyan : hot ? red : '#8fcfff' :
@@ -284,7 +300,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
         })}
         <g fill="none" pointerEvents="none">
           {routes.map((r,i) => <g key={r.id+i} opacity={r.lit ? r.main || focusDoc ? 1 : .65 : .13}
-            data-wire={r.id} data-phase={playback.phase(r.id,'wires')} stroke={r.color} strokeLinejoin="round" strokeLinecap="round">
+            data-wire={r.id} data-answer={marks && r.lit || undefined} data-phase={playback.phase(r.id,'wires')} stroke={r.color} strokeLinejoin="round" strokeLinecap="round">
             {r.lit && r.main && <path d={r.d} strokeWidth="8" opacity=".13" />}
             <path d={r.d} strokeWidth={r.stroke} strokeDasharray={r.dashed ? '5 5' : undefined} />
             {r.arrow && <path d="M-4 -4L2 0L-4 4" transform={r.transform} strokeWidth="2.6" />}
@@ -304,15 +320,17 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
           const size = place ? place.side / scale : tag ? tag.side / scale : b.size
           const shape = box(b, size, size, place?.point ?? tag?.point)
           const base = place && box(b,size*1.45,size*.19,{ ...p, y:p.y+place.side*.45 })
-          const active = b.id === selected || b.id === selectedDoc || b.id === hover
+          const answered=marks?.ids.has(b.id)
+          const active = marks ? answered : b.id === selected || b.id === selectedDoc || b.id === hover
+          const evidence=answered && b.doc ? marks?.documents.filter(d=>d.id===b.id) : undefined
           const bad = b.status === 'issue'
           const atRisk = b.kind !== 'supplier' && affected.has(b.id)
-          const color = bad ? red : b.status === 'attention' ? amber : slip(b) ? green : atRisk ? '#ff9278' : b.kind === 'doc' ? green : '#59c8ff'
+          const color = bad ? red : answered ? '#52f3ce' : b.status === 'attention' ? amber : slip(b) ? green : atRisk ? '#ff9278' : b.kind === 'doc' ? green : '#59c8ff'
           const r = Math.max(size * scale, 6)
           const phase = playback.phase(b.id, 'ids')
-          return <g key={b.id} data-block={b.id} data-phase={phase} role="button" tabIndex={0}
+          return <g key={b.id} data-block={b.id} data-answer={answered||undefined} data-phase={phase} role="button" tabIndex={0}
             aria-label={title(b) + ' · ' + detail(b)} aria-pressed={b.id === pinned || b.id === selectedDoc}
-            opacity={active || highlight(b) ? 1 : names && !filtered ? .45 : .24}
+            opacity={active || highlight(b) ? 1 : marks ? .32 : names && !filtered ? .45 : .24}
             onPointerEnter={e => { if (e.pointerType !== 'touch' && !e.buttons) setHover(b.id) }}
             onPointerLeave={() => setHover(undefined)}
             onFocus={e => { if (e.currentTarget.matches(':focus-visible')) setHover(b.id) }} onBlur={() => setHover(undefined)}
@@ -330,7 +348,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
               <polygon points={base.left} /><polygon points={base.right} /><polygon points={base.top} />
             </g>}
             {(active || bad) && <ellipse cx={p.x} cy={p.y+r*.39} rx={r*1.04} ry={r*.54}
-              fill="none" stroke={active ? '#fff' : red} strokeWidth="2" />}
+              fill="none" stroke={answered ? '#65ffde' : active ? '#fff' : red} strokeWidth={answered ? 3 : 2} />}
             <g className="space-cube" fill={color} stroke={color} strokeWidth=".7" strokeLinejoin="round">
               <polygon points={shape.left} />
               <polygon points={shape.right} />
@@ -342,7 +360,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
               width={place.width} height={place.sub || place.status ? 78 : 36} className="impact-caption">
               <div style={{fontSize:impact.font}}>
                 <strong className={bad ? 'is-bad' : ''}>{b.title}</strong>
-                {place.sub && <small>{place.sub}</small>}
+                {place.sub && <small>{evidence?.length===1 ? evidence[0].number : place.sub}</small>}
                 {place.status && <span className={bad ? 'is-bad' : place.status === '출하 완료' ? 'is-sent' : 'is-wait'}>{place.status}</span>}
               </div>
             </foreignObject>}
@@ -375,7 +393,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
         <strong>{title(preview)}</strong><span>{detail(preview)}</span>
         {onPin && preview.kind !== 'doc' && !slip(preview) && <small>클릭하면 원본을 유지하고 경로 고정</small>}
       </div>}
-      {!impact && !pin && !filtered && !preview && cam.view === home && !!lotId && <div className="space-summary">
+      {!marks && !impact && !pin && !filtered && !preview && cam.view === home && !!lotId && <div className="space-summary">
         <span>{model.suppliers.length === 1 ? model.suppliers[0].label : model.suppliers.length ? '공급사 ' + model.suppliers.length + '곳' : '공급사 미확인'}</span>
         <b>→</b>{flow.lot}<b>→</b><span>{destination}</span>
       </div>}
@@ -385,7 +403,7 @@ function IndividualSpace({ flow, failure, onDoc, onNode, onPin, pinned, selectio
     {numbered && <div className="space-directory" role="group" aria-label="큐브 번호별 이름">
       {zones.flatMap(z => z.blocks.map(b => <button key={b.id} onClick={() => choose(b)}
         onPointerEnter={() => setHover(b.id)} onPointerLeave={() => setHover(undefined)}
-        className={highlight(b) || hover === b.id ? '' : 'dim'}>
+        data-answer={marks?.ids.has(b.id)||undefined} className={highlight(b) || hover === b.id ? '' : 'dim'}>
         <b style={{ color:z.color }}>{numbers.get(b.id)}</b>{caption(b,z.blocks,layer === 'doc')}
       </button>))}
     </div>}

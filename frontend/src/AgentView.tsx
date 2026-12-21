@@ -1,3 +1,5 @@
+import { lotStatus } from './lotStatus'
+import FileTasks from './FileTasks'
 import { useEffect, useRef, useState } from 'react'
 import ChangeRequestCard from './ChangeRequestCard'
 import { PrivatePdf } from './AccessGate'
@@ -88,16 +90,16 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
 
       <div className={'panel input-card' + (!run ? ' agent-start' : '')}>
         {!run && <div className="agent-intro">
-          <strong>검사할 성적서를 선택하세요</strong>
-          <p className="muted">문서를 선택하면 바로 검사를 시작합니다. 불합격 시 변경 요청이 생성될 수 있습니다.</p>
+          <strong>{REPLAY ? '재생할 예시를 선택하세요' : '문자를 선택할 수 있는 성적서 PDF를 올려 주세요'}</strong>
+          <p className="muted">{REPLAY ? '녹화된 검사 결과를 보여 줍니다.' : '파일이나 예시를 선택하면 바로 검사합니다. 불합격 시 승인 대기 요청이 생길 수 있습니다.'}</p>
         </div>}
-        {!INTERNAL && <span className="muted">예시 문서</span>}
-        {samples.map((s) => (
-          <button key={s} disabled={!!busy} onClick={() => start({ sample: s })}>{s.replace('.pdf', '')}</button>
-        ))}
-        {!INTERNAL && <span className="muted">또는</span>}
-        <button className="primary" disabled={!!busy} onClick={() => fileRef.current?.click()}>PDF 올리기</button>
-        {!REPLAY && <a href="#/scan">이미지·스캔 PDF 검토 →</a>}
+        {!REPLAY && <button className="primary" disabled={!!busy} onClick={() => fileRef.current?.click()}>성적서 PDF 선택 후 검사</button>}
+        {!INTERNAL && samples.length > 0 && <div className="sample-files">
+          <span className="muted">예시로 검사하기</span>
+          {samples.map(s =>
+            <button key={s} disabled={!!busy} onClick={() => start({ sample: s })}>{s.replace('.pdf', '').replace(/_/g, ' · ')}</button>)}
+        </div>}
+        {!REPLAY && run && <a href="#/scan">이미지·스캔 PDF 검토 →</a>}
         <input ref={fileRef} type="file" accept="application/pdf" hidden
           onChange={(e) => { const file = e.target.files?.[0]; if (file) start({ file }); e.target.value = '' }} />
         {busy && <span className="muted">⏳ {busy} 처리 중…</span>}
@@ -109,6 +111,10 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
         <div><b>01 · 측정값 추출</b><p>문서 번호, LOT, 측정값과 원문 위치를 찾습니다.</p></div>
         <div><b>02 · 품질 판정</b><p>측정값과 검사 기준을 비교하고 근거를 대조합니다.</p></div>
         <div><b>03 · 영향 확인</b><p>관련 제품과 출하 고객을 확인한 후 변경 여부를 결정합니다.</p></div>
+      </div>}
+      {!REPLAY && !busy && !run && <div>
+        <h3 className="file-heading">다른 종류의 문서인가요?</h3>
+        <FileTasks alternatives />
       </div>}
       {run && (
         <div className="agent-grid">
@@ -196,14 +202,14 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
                 <div className="chips">
                   <span className="chip">LOT <b>{run.erp.batch_no}</b></span>
                   <span className="chip">재고 <b>{run.erp.qty}</b></span>
-                  <span className={`chip ${run.erp.disabled ? 'warn' : ''}`}>조회 당시 <b>{run.erp.disabled ? '사용 중지' : '사용 가능'}</b></span>
+                  <span className={`chip ${run.erp.disabled ? 'warn' : ''}`}>조회 당시 <b>{lotStatus(run.erp.disabled)}</b></span>
                   {run.impact && (<>
                     <span className="chip"><b>{run.impact.summary.intermediate}</b>{INTERNAL ? "중간품" : "관절 모듈"}</span>
                     <span className="chip"><b>{run.impact.summary.finished}</b>{INTERNAL ? "완제품" : "로봇"}</span>
                     <span className="chip warn"><b>{run.impact.summary.shipped}</b>출하됨</span>
                   </>)}
                 </div>
-                {run.impact && <button className="link" onClick={() => onOpenLot(run.erp!.batch_no!)}>영향 연결 그래프로 보기 →</button>}
+                {run.impact && <button className="link" onClick={() => onOpenLot(run.erp!.batch_no!)}>제품·고객 추적 →</button>}
                 {run.erp.item_matches === false && <p className="error">문서 품목과 ERP의 LOT 품목이 달라요. 확인이 필요해요.</p>}
               </div>
             )}

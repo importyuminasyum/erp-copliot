@@ -19,7 +19,7 @@ function Row({ n, depth, mult, onLot }: { n: BomNode; depth: number; mult: numbe
         <td className="num">{n.stock}</td>
         <td>
           {n.batches?.map((b) => (
-            <button key={b.batch_no} className={`lot ${b.disabled ? 'off' : ''}`} onClick={() => onLot(b.batch_no)} title="영향 연결 보기">
+            <button key={b.batch_no} className={`lot ${b.disabled ? 'off' : ''}`} onClick={() => onLot(b.batch_no)} title="제품·고객 추적">
               {b.batch_no} · {b.qty}개 {b.disabled ? '· 사용 중지' : ''}
             </button>
           ))}
@@ -51,8 +51,8 @@ export default function BomView({ item, onSource, onLot }: { item: string; onSou
     <section className="view">
       <div className="toolbar">
         <div>
-          <h2>{item} {INTERNAL ? '품목' : '로봇'} BOM</h2>
-          <p className="muted">{INTERNAL ? '제품 한 개를' : '로봇 1대를'} 만드는 데 들어가는 부품을 끝까지 펼쳤어요. LOT를 누르면 그 LOT의 영향 연결로 이동해요.</p>
+          <h2>{item} 부품 구성표 (BOM)</h2>
+          <p className="muted">{INTERNAL ? '제품 한 개를' : '로봇 1대를'} 만드는 데 들어가는 부품을 끝까지 펼쳤어요. 자재 묶음(LOT)을 누르면 연결된 제품과 고객을 볼 수 있어요.</p>
         </div>
         {INTERNAL && <form onSubmit={e => {
           e.preventDefault()

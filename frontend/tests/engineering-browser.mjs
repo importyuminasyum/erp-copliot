@@ -26,6 +26,8 @@ try {
  await button('원본 보기').click()
  await p.locator('iframe').first().waitFor()
  await button('부서별 흐름도').click()
+ await p.locator('.dm-map').waitFor()
+ await button('단계별 문서표').click()
  const select=p.getByLabel('부서 선택',{exact:true})
  assert.equal(await select.locator('option').count(),9)
  for(const d of ['생산','영업','서비스','구매','자재','설계']) {

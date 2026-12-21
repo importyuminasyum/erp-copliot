@@ -167,3 +167,31 @@
   .playing .sc-ray {display:block;stroke-dasharray:.22 1;animation:sc-travel 1.3s ease-out both}
   @keyframes sc-travel {from {stroke-dashoffset:.22} to {stroke-dashoffset:-1}}
 }
+
+.sc-evidence header .sc-toggle {width:auto;padding:0 9px;font-size:12px;color:#234dab;white-space:nowrap;font-weight:650}
+.sc-evidence header {gap:5px;padding:10px 11px}
+.sc-evidence header b {margin-right:auto}
+.sc-evidence header .sc-toggle:hover,.sc-evidence header .sc-toggle[aria-pressed=true] {background:#234dab;color:#fff}
+.sc-evidence .sc-inside[hidden] {display:none}
+.sc-assistant {padding:13px;line-height:1.6;font-size:14px;color:#223552;overflow-wrap:anywhere}
+.sc-replies {margin:12px 0;max-height:clamp(190px,calc(100vh - 575px),390px);overflow:auto;scrollbar-width:thin}
+.sc-replies p {margin:4px 0 10px}
+.sc-replies article+article {margin-top:15px}
+.sc-question {width:fit-content;max-width:95%;margin:0 0 8px auto;padding:7px 10px;background:#eaf1ff;border-radius:11px 11px 2px 11px}
+.sc-assistant small {display:block;font-size:12px;color:#596c86}
+.sc-replies small {font-weight:700;color:#345cc1}
+.sc-refs,.sc-prompts {display:flex;gap:5px;flex-wrap:wrap}
+.sc-assistant button {border:1px solid #ccdaeb;border-radius:7px;padding:5px 8px;background:white;font-size:12px;color:#274774}
+.sc-refs button {border-color:#b5c9fb;background:#f1f6ff;color:#204aae;font-weight:650}
+.sc-prompts {border-top:1px solid #e1e9f3;padding-top:12px}
+.sc-assistant form {display:flex;gap:5px;margin:11px 0;flex-wrap:nowrap}
+.sc-assistant form input {width:0;flex:1;min-width:0;border:1px solid #c2d1e5;border-radius:7px;color:#18294a;padding:8px;cursor:text;font-size:13px}
+.sc-assistant form button,.sc-assistant button:enabled:hover {background:#2558c6;color:white;border-color:#2558c6}
+.sc-assistant button:disabled {opacity:.55;cursor:default}
+
+.sc-layout[data-answering] .sc-node:not([data-answer]),.sc-layout[data-answering] .sc-world svg>g:is(.ok,.check,.bad):not([data-answer]) {opacity:.4}
+.sc-demo .sc-layout button.sc-node[data-answer] {box-shadow:0 0 0 2px #61f6dd,0 0 15px #6bfce644;z-index:1}
+.sc-layout .sc-block[data-answer] .sc-hit {stroke:#61f6dd;stroke-width:2}
+.sc-layout .sc-world g[data-answer]:not(.sc-block) {color:#61f6dd}
+.sc-layout[data-answering] .sc-branch:not(.chosen):before,.sc-layout[data-answering] .sc-branch:not(.chosen):after {opacity:.3}
+.sc-demo button.answer-clear {font-size:12px}

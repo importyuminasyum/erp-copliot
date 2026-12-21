@@ -1,3 +1,4 @@
+import { lotStatus } from './lotStatus'
 import { traceLayout } from './traceLayout'
 import LotPicker from './LotPicker'
 import { useEffect, useMemo, useState } from 'react'
@@ -19,7 +20,7 @@ function Card({ data }: NodeProps<Node<Data>>) {
       <Handle type="target" position={Position.Left} />
       <div className="card-top">
         <span className="kind">{n.kind === 'lot' ? `LOT · ${n.item_code}` : n.kind === 'customer' ? '출하 고객' : n.item_code}</span>
-        {n.kind === 'lot' && <span className={`pill ${disabled ? 'red' : 'amber'}`}>{disabled ? '사용 중지' : '사용 가능'}</span>}
+        {n.kind === 'lot' && <span className={`pill ${disabled ? 'red' : 'amber'}`}>{lotStatus(disabled)}</span>}
         {n.shipped && <span className="pill red">출하됨</span>}
         {n.kind === 'unit' && !n.shipped && n.level >= 2 && <span className="pill gray">{n.warehouse ? '창고 기록 있음' : '출하 미확인'}</span>}
       </div>
@@ -114,7 +115,7 @@ export default function ImpactView({ batch, initialNode, onBatch, onSource }: { 
   return (
     <section className="view impact-view">
       <div className="toolbar">
-        <h2>영향 연결</h2>
+        <h2>제품·고객 추적</h2>
         <div className="page-actions">
           <a href={'#/flow?lot=' + encodeURIComponent(batch)}>업무 흐름과 함께 보기 →</a>
           {!REPLAY && live && g && <a href={'#/chat?lot=' + encodeURIComponent(batch)}>이 LOT 질문하기 →</a>}
@@ -176,7 +177,7 @@ export default function ImpactView({ batch, initialNode, onBatch, onSource }: { 
                 <h3>LOT {g.batch_no}</h3>
                 <p className="muted">{g.item_code} 자재에서 완제품과 출하 고객까지 연결된 경로입니다.</p>
                 <dl>
-                  <dt>LOT 상태</dt><dd>{g.batch_disabled ? <span className="pill red">사용 중지</span> : <span className="pill amber">사용 가능</span>}</dd>
+                  <dt>LOT 상태</dt><dd><span className={'pill ' + (g.batch_disabled ? 'red' : 'gray')}>{lotStatus(g.batch_disabled)}</span></dd>
                   <dt>들어간 관절 모듈</dt><dd>{g.summary.intermediate}개</dd>
                   <dt>들어간 로봇</dt><dd>{g.summary.finished}대</dd>
                   <dt>이미 출하</dt><dd>{g.summary.shipped}대</dd>

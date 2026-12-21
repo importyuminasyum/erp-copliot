@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
+import EngineeringAssistant from './EngineeringAssistant'
+import { time, qty } from './engineeringAnswers'
 import SemiconductorSpace from './SemiconductorSpace'
 import demo from './mock/semiconductor.json'
 import secom from './mock/secom.json'
@@ -12,8 +14,6 @@ export type Track = { product:Product; lot:Lot; change:Change }
 const stages = ['영업 · 변경 요청','설계 · ECN 승인','배포 메일 발송','생산 · 적용 확인','출하 · 고객']
 const statuses = ['미적용','확인 필요','적용']
 const tone = (value:string) => value==='미적용' ? 'bad' : value==='적용' ? 'ok' : 'check'
-const time = (s:string|null) => s ? s.slice(5,16).replace('-','/').replace('T',' ') : '발송 대기'
-const qty = (v:number) => v.toLocaleString('ko-KR')+'개'
 const tracks:Track[] = demo.products.flatMap(product => product.lots.map(lot => ({
   product,lot,change:product.changes.find(c=>c.ecn===lot.expected)!,
 })))
@@ -53,7 +53,10 @@ function PublicSources() {
   </section>
 }
 
-function Evidence({track,step,go,close}:{track:Track;step:number;go:(n:number)=>void;close:()=>void}) {
+function Evidence({track,step,go,close,asking,setAsking,mark}:{
+  mark:(stages:number[])=>void
+  track:Track;step:number;go:(n:number)=>void;close:()=>void;asking:boolean;setAsking:(value:boolean)=>void
+}) {
   const {product,lot,change} = track
   const pending = product.changes.filter(c=>c.approved && !c.sent)
   const facts = [
@@ -69,8 +72,15 @@ function Evidence({track,step,go,close}:{track:Track;step:number;go:(n:number)=>
     : lot.status==='확인 필요' ? '생산 기록에 적용 번호가 없습니다. 작업 표준서와 생산 실적을 대조하세요.'
     : product.latest!==lot.expected ? '새 ECN을 배포하기 전에 생산했습니다. 생산 당시 기준에 맞습니다.' : '생산 시작 시점의 최신 배포 번호와 일치합니다.'
   return <aside className="sc-evidence" aria-label="선택 경로 상세">
-    <header><b>선택 경로 상세</b><button aria-label="상세 닫기" onClick={close}>×</button></header>
-    <div className="sc-inside" aria-live="polite">
+    <header>
+      <b>{asking?'에이전트':'선택 경로 상세'}</b>
+      <button className="sc-toggle" aria-pressed={asking} onClick={()=>{go(step);setAsking(!asking)}}>
+        {asking?'← 경로 상세':'✦ 이 LOT 질문'}
+      </button>
+      <button aria-label="상세 닫기" onClick={close}>×</button>
+    </header>
+    <EngineeringAssistant mark={mark} track={track} open={asking} show={go}/>
+    <div className="sc-inside" hidden={asking} aria-live="polite">
       <div className="sc-part">{product.name} · {product.item}</div>
       <div className="sc-lot"><strong>{lot.number}</strong><span className={'sc-tag '+tone(lot.status)}>{lot.status}</span></div>
       <div className={'sc-diff '+tone(lot.status)}>
@@ -97,13 +107,15 @@ export default function SemiconductorView({spatial}:{spatial:boolean}) {
   const [stage,setStage] = useState(3)
   const [playing,play] = useState(false)
   const [sources,showSources] = useState(false)
+  const [asking,setAsking] = useState(false)
+  const [marked,mark] = useState<number[]>([])
   const visible = tracks.filter(({product,change,lot})=>
     (filter==='전체'||lot.status===filter) && [product.item,product.name,lot.number,lot.applied,lot.order,lot.customer,
       lot.delivery,change.ecn,change.ecr,change.mail,change.subject].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const summary = ['전체',...statuses].map(status=>({status,rows:tracks.filter(t=>status==='전체'||t.lot.status===status)}))
   const chosen = selection && visible.includes(selection) ? selection : null
   const groups = [...new Set(visible.map(t=>t.change))].map(change=>visible.filter(t=>t.change===change))
-  function focus(row:Track|null,i:number) {play(false);select(row);setStage(i)}
+  function focus(row:Track|null,i:number) {play(false);mark([]);setAsking(false);select(row);setStage(i)}
   function inspect(row:Track,i:number) {
     focus(row,i)
     requestAnimationFrame(()=>{
@@ -139,7 +151,7 @@ export default function SemiconductorView({spatial}:{spatial:boolean}) {
         <button onClick={()=>{setFilter('전체');setQuery('');focus(null,3)}}>전체 경로</button>
         <button className="sc-play" disabled={!visible.length} onClick={()=>{
           if(playing) {play(false);return}
-          select(chosen||visible[0]);setStage(0);play(true)
+          mark([]);setAsking(false);select(chosen||visible[0]);setStage(0);play(true)
         }}>{playing?'Ⅱ 재생 정지':'▶ 경로 재생'}</button>
       </div>
       {sources && <PublicSources/>}
@@ -150,8 +162,14 @@ export default function SemiconductorView({spatial}:{spatial:boolean}) {
           <b>{row.product.item}</b> · {row.lot.number} → {row.lot.customer || '미출하'} {qty(row.lot.quantity)}
         </button>)}
       </div>}
-      <div ref={layout} className={'sc-layout'+(chosen?' selected':'')+(playing?' playing':'')}>
-        {spatial && groups.length ? <SemiconductorSpace groups={groups} chosen={chosen} stage={stage}
+      {chosen && marked.length>0 && <div className="answer-strip" role="region" aria-label="답변 근거">
+        <strong>✦ 답변 근거</strong><div className="answer-items">
+          {marked.map(i=><span key={i}>{stages[i]}</span>)}
+        </div>
+        <button className="answer-clear" onClick={()=>mark([])}>강조 해제</button>
+      </div>}
+      <div ref={layout} data-answering={!!marked.length||undefined} className={'sc-layout'+(chosen?' selected':'')+(playing?' playing':'')}>
+        {spatial && groups.length ? <SemiconductorSpace marked={marked} groups={groups} chosen={chosen} stage={stage}
           inspect={inspect} stages={stages} qty={qty} tone={tone}/> : <div className="sc-map">
           <div className="sc-head">{stages.map(title=><span key={title}>{title}</span>)}</div>
           {groups.map(group=>{
@@ -160,25 +178,25 @@ export default function SemiconductorView({spatial}:{spatial:boolean}) {
             const pick=active ? chosen : group[0]
             const mainStage=(i:number)=>'sc-node sc-common '+(active && stage===i?'current ':'')+(active?'within':'')
             return <div className={'sc-track'+(active?' active':'')} key={change.ecn}>
-              <button className={mainStage(0)} onClick={()=>inspect(pick,0)}>
+              <button className={mainStage(0)} data-answer={active && marked.includes(0) || undefined} onClick={()=>inspect(pick,0)}>
                 <small>{product.name}</small><b>{product.item}</b><span>{change.ecr}</span>
               </button>
-              <button className={mainStage(1)} onClick={()=>inspect(pick,1)}>
+              <button className={mainStage(1)} data-answer={active && marked.includes(1) || undefined} onClick={()=>inspect(pick,1)}>
                 <small>승인 완료</small><b>{change.ecn}</b><span>{time(change.approved_at)}</span>
               </button>
-              <button className={mainStage(2)} onClick={()=>inspect(pick,2)}>
+              <button className={mainStage(2)} data-answer={active && marked.includes(2) || undefined} onClick={()=>inspect(pick,2)}>
                 <small>발송 완료</small><b>{change.mail}</b><span>{time(change.sent_at)}</span>
               </button>
               <div className="sc-branches">{group.map(track=>{
                 const {lot}=track
                 const line=chosen===track
                 return <div key={lot.number} className={'sc-branch '+tone(lot.status)+(line?' chosen':'')}>
-                  <button className={'sc-node sc-product'+(line && stage===3?' current':'')} onClick={()=>inspect(track,3)}>
+                  <button data-answer={line && marked.includes(3) || undefined} className={'sc-node sc-product'+(line && stage===3?' current':'')} onClick={()=>inspect(track,3)}>
                     <small>{lot.number}</small><b>{lot.applied || '번호 미기록'}</b>
                     <span>{lot.status==='적용'?'✓ ':lot.status==='미적용'?'! ':''}{lot.status}
                       {lot.status==='적용' && lot.expected!==product.latest && ' · 배포 전'}</span>
                   </button>
-                  <button className={'sc-node sc-end'+(line && stage===4?' current':'')} onClick={()=>inspect(track,4)}>
+                  <button data-answer={line && marked.includes(4) || undefined} className={'sc-node sc-end'+(line && stage===4?' current':'')} onClick={()=>inspect(track,4)}>
                     <small>{lot.delivery ? '출하 완료' : '미출하'}</small><b>{lot.customer||'사내 재고'}</b><span>{qty(lot.quantity)}</span>
                   </button>
                 </div>
@@ -188,7 +206,7 @@ export default function SemiconductorView({spatial}:{spatial:boolean}) {
           {!visible.length && <div className="sc-empty">조회 조건에 맞는 LOT가 없습니다. <button onClick={()=>{setFilter('전체');setQuery('')}}>조건 초기화</button></div>}
           <footer>각 단계를 눌러 근거를 확인하세요. 모든 승인·발송·생산 기록은 가상이며 실제 ERP 변경이나 메일 발송은 없습니다.</footer>
         </div>}
-        {chosen && <Evidence track={chosen} step={stage} go={n=>focus(chosen,n)} close={dismiss}/>}
+        {chosen && <Evidence mark={mark} key={chosen.lot.number} asking={asking} setAsking={setAsking} track={chosen} step={stage} go={n=>focus(chosen,n)} close={dismiss}/>}
       </div>
   </div>
 }

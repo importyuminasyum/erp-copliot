@@ -79,7 +79,7 @@ export default function EngineeringView({flow,source}:{flow:Flow;source:Source|n
           <div>{unassigned.map(d=>file(d))}</div></section>}
       </div>
       {selected && <FlowDocument key={selected.id+(open?.number ?? '')} flow={flow} doc={selected} source={source}
-        selectedNumber={open?.number} onSelect={id=>setOpen({id})} onClose={()=>setOpen(undefined)} />}
+        selectedNumber={open?.number} onSelect={(id,number)=>setOpen({id,number})} onClose={()=>setOpen(undefined)} />}
     </div>}
   </section>
 }

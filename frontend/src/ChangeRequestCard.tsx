@@ -118,7 +118,7 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
           {cr.decided_by} · {fmtTime(cr.decided_at)}
           {cr.decision_reason ? ` · “${cr.decision_reason}”` : ''}
           {onOpenLot && cr.status === '승인·반영' && (
-            <button className="link" onClick={() => onOpenLot(lot)}>영향 연결에서 LOT 상태 보기 →</button>
+            <button className="link" onClick={() => onOpenLot(lot)}>제품·고객 추적에서 LOT 상태 보기 →</button>
           )}
         </p>
       )}

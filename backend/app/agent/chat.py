@@ -15,7 +15,8 @@ from pydantic import BaseModel, Field, field_validator
 from .. import access
 from ..db import ChangeRequest, SessionLocal
 from ..erp import ERPError
-from . import guidance, llm, purchase
+from . import flow_focus, guidance, llm, purchase
+from .department import Scope, explain
 
 TRAINING = Path(__file__).resolve().parents[3] / "training"
 LOT = re.compile(r"(?<![A-Z0-9-])([A-Z]{1,3}-\d{4}-\d{2,3})(?![A-Z0-9-])", re.I)
@@ -42,7 +43,9 @@ class Question(BaseModel):
     question: str = Field(min_length=1, max_length=1500)
     mode: Literal["auto", "erp", "general", "guide"] = "auto"
     lot: str | None = Field(None, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$")
+    department: Scope | None = None
     focus_id: str | None = Field(None, min_length=1, max_length=240)
+    focus_number: str | None = Field(None, min_length=1, max_length=240)
     run_id: str | None = Field(None, pattern=r"^[a-f0-9]{12}$")
     history: list[Turn] = Field(default_factory=list, max_length=8)
 
@@ -185,53 +188,20 @@ def local_tokens(body, *, retry=False):
         raise RuntimeError("모델 응답이 중단됐습니다.")
 
 
-def explain_focus(g, focus):
-    """선택한 항목을 서버에서 다시 확인한다. 약한 연결과 출하 미확인을 구별한다."""
-    docs = {d["id"]: d for d in g["docs"]}
-    if focus in docs:
-        doc = docs[focus]
-        lines = [f"{doc['label']} · {doc['number']}"]
-        for edge in g["links"]:
-            if focus not in (edge["source"], edge["target"]):
-                continue
-            forward = edge["source"] == focus
-            other = docs.get(edge["target" if forward else "source"])
-            if other:
-                strength = "강한 연결" if edge["strength"] == "strong" else "약한 연결 · 확인 필요"
-                lines.append(f"{'다음' if forward else '이전'} · {other['label']} {other['number']} "
-                             f"({edge['via_label']}, {strength})")
-        if len(lines) == 1:
-            lines.append("조회 범위에서 직접 연결된 문서를 찾지 못했습니다.")
-    else:
-        trace = g.get("trace") or {}
-        nodes = {n["id"]: n for n in trace.get("nodes", [])}
-        if focus not in nodes:
-            raise KeyError(focus)
-        lines = [f"{g['lot']} · {nodes[focus]['label']}"]
-        for direction, dest, label in (("target", "source", "이전"), ("source", "target", "다음")):
-            queue, seen = [focus], {focus}
-            for key in queue:
-                for edge in trace["edges"]:
-                    linked = edge[dest]
-                    if edge[direction] == key and linked in nodes and linked not in seen:
-                        queue.append(linked)
-                        seen.add(linked)
-                        n = nodes[linked]
-                        lines.append(f"{label} · {n['label']}")
-        if nodes[focus]["kind"] == "unit" and not nodes[focus].get("shipped"):
-            lines.append("해당 시리얼의 직접 출하 기록 미확인 · 실물 위치는 별도 확인하세요.")
-    if g.get("unavailable"):
-        lines.append("조회 제한 · " + ", ".join(m["label"] for m in g["unavailable"]))
-    return "\n".join(lines)
-
-
 def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=None):
     q = body.question
-    if body.focus_id:
-        if not body.lot or q != "선택한 항목의 연결 근거는?" or body.mode != "erp":
-            yield {"error": "흐름도에서 연결 근거를 확인할 항목을 선택하세요."}
+    if body.department:
+        if (body.mode != "erp" or not body.lot or body.history or body.run_id
+                or body.focus_id or body.focus_number):
+            yield {"error": "업무 흐름도에서 LOT와 부서 또는 연결선을 선택하세요."}
             return
-        yield {"text": explain_focus(flow(body.lot), body.focus_id), "source": "ERPNext · 업무 흐름", "lot": body.lot}
+        yield from explain(flow(body.lot), body.department)
+        return
+    if body.focus_id or body.focus_number:
+        if not body.lot or not body.focus_id or body.mode != "erp" or body.run_id:
+            yield {"error": "흐름도에서 질문할 항목을 선택하세요."}
+            return
+        yield flow_focus.answer(flow(body.lot), body.focus_id, body.focus_number, q, classify)
         return
     if body.mode in ("erp","auto") and re.search(r"ECN|ECR|설계\s*변경", q, re.I):
         if re.search(r"보내|발송해|배포해|승인해|변경해|삭제해|수정해|등록해|적용해|반영해",q):
@@ -388,7 +358,8 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
                 lines.append(f"  {quote['page']}쪽  “{quote['quote'][:180]}”")
         if run.get("outcome") == "사람 확인 필요":
             lines.append(run["steps"][-1]["detail"])
-        yield result("\n".join(lines), "성적서 검사 기록", "agent", run["run_id"])
+        yield {**result("\n".join(lines), "성적서 검사 기록", "agent", run["run_id"]),
+               "flow_scope": "inspection", "flow_doc": f.get("doc_no")}
         return
     if kind == "quality":
         records = quality()
@@ -459,20 +430,20 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
             for o in products:
                 if o["id"] in related:
                     lines.append(f"• {o['serial']} → " + (" · ".join(v for v in (o.get("customer"), o.get("delivery")) if v) or "출하 기록 없음"))
-        yield {**result("\n".join(lines), "ERPNext · 입고 및 출하 기록", "flow"), "node": node}
+        yield {**result("\n".join(lines), "ERPNext · 입고 및 출하 기록", "flow"), "node": node, "flow_scope": kind}
         return
     if kind == "stock":
         b = batch(lot)
         qty = f"{float(b['qty']):g}개" if b["qty"] is not None else "수량 미확인"
-        state = "사용 중지" if b["disabled"] else "사용 가능"
-        yield result(f"{lot} · {b['item_code']}\n재고 {qty} · ERP 등록 상태 {state}", "ERPNext · LOT", "flow")
+        state = "사용 중지" if b["disabled"] else "중지 설정 없음"
+        yield {**result(f"{lot} · {b['item_code']}\n재고 {qty} · ERP 등록 상태 {state}\n품질 판정은 흐름도의 검사 문서에서 확인하세요.", "ERPNext · LOT", "flow"), "flow_scope": "stock"}
     elif kind == "impact":
         g = impact(lot)
         sm = g["summary"]
         lines = [f"{lot} → 중간품 {sm['intermediate']}개 · 완제품 {sm['finished']}개 · 출하 {sm['shipped']}개"]
         lines.extend(f"• {n['label']} → {n['shipped']['customer']} ({n['shipped']['delivery_note']})"
                      for n in g["nodes"] if n.get("shipped"))
-        yield result("\n".join(lines), "ERPNext · 시리얼 추적", "impact")
+        yield {**result("\n".join(lines), "ERPNext · 시리얼 추적", "impact"), "flow_scope": "shipped"}
     elif kind == "flow":
         g = flow(lot)
         s = g["summary"]

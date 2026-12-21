@@ -4,37 +4,21 @@
 .gate small,.gate label {font-weight:600;color:#295984}
 .gate input,.gate button {display:block; width:100%; margin-top:6px; padding:12px}
 .internal-home {display:grid; gap:18px}
-.internal-home header,.internal-home form,.workline,.work-pair {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
-.internal-home header {justify-content:space-between}
+.internal-home form,.workline {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
 .internal-home h2,.internal-home h3 {margin:0 0 8px}
 .internal-home input {flex:1; min-width:150px; padding:10px}
-.work-pair {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:16px}
-.work-pair article {border-top:3px solid #2573bb}
-.work-pair article + article {border-color:#147965}
 .workline {border-top:1px solid #e2e8f0; padding:10px 0}
 .workline a,.workline strong {overflow-wrap:anywhere; flex:1}
 .workline a {color:#14579a}
 .workline small {color:#506680}
 .workline button {font-size:13px}
-@media(max-width:760px){.work-pair{grid-template-columns:1fr}.workline small{flex-basis:100%}}
+@media(max-width:760px){.workline small{flex-basis:100%}}
 
-.internal-home h3, .internal-home header button {display:flex;gap:8px;align-items:center}
+.internal-home h3 {display:flex;gap:8px;align-items:center}
 .internal-home input,.gate input,.internal-home button,.gate button {border-radius:9px;border:1px solid #cdd9ea;background:white;min-height:38px}
 .internal-home button {padding:8px 14px;color:#324a68}
 .internal-home button:hover {background:#eef5ff}
 .internal-home button.primary,.gate button.primary {color:white;background:#2558c7;border-color:#2558c7;font-weight:600}
 .internal-home button.primary:hover,.gate button.primary:hover {background:#16429e}
-.work-pair article {border:1px solid #dce5ef;border-top:3px solid #2573bb}
-.work-pair article + article {border:1px solid #dce5ef;border-top:3px solid #147965}
-.work-pair h3 svg {color:#2573bb}
-.work-pair article + article h3 svg {color:#147965}
-.work-pair .workline {padding-bottom:0}
-.work-pair .workline a {background:#eff5ff;color:#164ab4;font-weight:600;padding:10px 4px;text-align:center;text-decoration:none;border-radius:8px}
-.work-pair article + article a {background:#e7f8f5;color:#11665a}
-.work-pair .workline a:hover {box-shadow:inset 0 0 0 1px currentColor}
 .workline small {overflow-wrap:anywhere}
 @media(max-width:480px){.internal-home .workline{gap:6px}.internal-home button{padding:8px}.internal-home input{font-size:13px}}
-
-.home-lookup {display:block; margin-top:12px}
-.home-lookup summary {cursor:pointer;display:flex;align-items:center;gap:8px;color:#2458a6;padding:10px 4px;font-weight:600}
-.home-lookup article h3 {display:none}

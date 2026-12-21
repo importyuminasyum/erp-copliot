@@ -1,3 +1,4 @@
+import { lotStatus } from './lotStatus'
 import EngineeringView, { type Register } from './EngineeringView'
 import FlowDocument from './FlowDocument'
 import ProcessOverview from './ProcessOverview'
@@ -33,7 +34,7 @@ export type Flow = {
 const ANCHOR = 'stage:material'
 /** 발표용 비교: 시연 LOT(링크가 끊긴 현실) ↔ 모든 서류가 이어진 LOT (seed_erpnext.py --full) */
 const SemiconductorView = import.meta.env.MODE === 'internal' ? null : lazy(() => import('./SemiconductorView'))
-const COMPARE = [{ lot: 'R-2411-07', label: '끊긴 경우' }, { lot: 'R-2412-03', label: '모두 이어진 경우' }]
+const COMPARE = [{ lot: 'R-2411-07', label: '문서 누락' }, { lot: 'R-2412-03', label: '문서 연결 완료' }]
 const CSS = `
 .fl-scroll { overflow: auto; padding-bottom: 4px; max-height: clamp(380px, calc(100dvh - 212px), 920px); scroll-padding-top: 125px; }
 .fl-grid .fl-head { position: sticky; top: 0; z-index: 2; }
@@ -113,7 +114,8 @@ const CSS = `
 .fl-grid .fl-doc .n, .fl-grid .fl-doc .w, .fl-grid .fl-head small, .fl-grid .fl-link, .fl-grid .fl-dept small { font-size: 12px; }
 .fl-grid .fl-doc .t { font-size: 14px; }
 .fl-grid .fl-doc .s { line-height: 1.45; }
-.flow-page form .fl-return { background:#fff; color:#334155; border:1px solid #cbd5e1 }
+.flow-page form .fl-examples { padding:8px; border-radius:8px; font:inherit; }
+.flow-page form .fl-examples, .flow-page form .fl-return { background:#fff; color:#334155; border:1px solid #cbd5e1 }
 .fl-criterion { font-size:13px; color:#45546b; line-height:1.8 }
 .fl-criterion b { background:#e7edff; color:#264eb9; border-radius:6px; padding:4px 8px; margin-right:5px; white-space:nowrap }
 .fl-mode { display: flex; background: #e5ebf4; padding: 3px; border-radius: 9px; }
@@ -170,14 +172,15 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
   const [input, setInput] = useState(batch)
   const [hover, setHover] = useState<string | null>(null)
   const [sel, setSel] = useState<string | null>(null)
+  const [slip, setSlip] = useState<string>()
   // 문서 상세 패널과 표시 방식이 바뀌어도 현재 LOT에서 고정한 경로를 유지한다.
   const [pinnedPath, setPinnedPath] = useState<string | null>(null)
 
   const [query, setQuery] = useState('')
   const [department, setDepartment] = useState('')
-  const [view, setView] = useState<'overview' | '3d' | 'grid' | 'list' | 'engineering'>(() => {
+  const [view, setView] = useState<'overview' | '3d' | 'grid' | 'list' | 'engineering' | 'departments'>(() => {
     const mode = new URLSearchParams(location.hash.split('?')[1]).get('view')
-    return (!semiconductor && mode === 'engineering') || mode === '3d' ? mode : 'overview'
+    return (!semiconductor && (mode === 'engineering' || mode === 'departments')) || mode === '3d' ? mode : 'overview'
   })
   useEffect(() => {
     if (!semiconductor) return
@@ -189,11 +192,12 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
     return () => window.removeEventListener('hashchange', syncView)
   }, [semiconductor])
   const listView = view === 'list'
-  const overview = view === 'overview' || view === '3d'
+  const departments = view === 'departments'
+  const overview = view === 'overview' || view === '3d' || departments
   useEffect(() => {
     const [path, query] = location.hash.split('?')
     const params = new URLSearchParams(query)
-    if (view === '3d' || view === 'engineering') params.set('view', view)
+    if (view === '3d' || view === 'engineering' || view === 'departments') params.set('view', view)
     else params.delete('view')
     const hash = path + (params.size ? '?' + params : '')
     if (location.hash !== hash) history.replaceState(history.state, '', hash)
@@ -259,12 +263,12 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
   const gaps = (pendingOnly ? [] : flow?.missing ?? []).filter(m => (!stageId || stageForMissing(m.kind, flow!.stages) === stageId) && (!department || m.dept === department) &&
     (!search || [m.label, m.dept, m.why].join(' ').toLowerCase().includes(search)))
   const clearFilters = () => { setStageId(''); setFilter('all'); setQuery(''); setDepartment(''); setHover(null) }
-  const showOverview = (mode: 'overview' | '3d') => {
+  const showOverview = (mode: 'overview' | '3d' | 'departments') => {
     clearFilters()
     setSel(null)
     setView(mode)
   }
-  const select = (id: string) => { setHover(null); setSel(id === sel ? null : id) }
+  const select = (id: string, number?: string) => { setHover(null); setSlip(number); setSel(id === sel ? null : id) }
 
   useEffect(() => {
     if (!sel) return
@@ -310,21 +314,22 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
       <div className="toolbar">
         <div>
           <h2>업무 흐름과 영향 범위</h2>
+          {departments && <p className="muted">부서별 문서와 다음 업무로 이어지는 근거를 확인하세요.</p>}
+          {overview && !departments && <p className="muted">문서나 제품을 눌러 상세 정보를 확인{REPLAY ? '하세요.' : '하고 AI에게 질문하세요.'}</p>}
           {!overview && <p className="muted">{listView ? '단계별 문서를 날짜순으로 표시합니다. 날짜가 없는 문서는 마지막에 표시됩니다.' : '문서를 선택해 연결 경로와 원본을 확인하세요.'}</p>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) onBatch(input.trim()) }}>
           {semiconductor ? <button className="seg fl-return" type="button" onClick={() => onBatch(batch)}>ERP LOT 보기</button> : <>
-          <label htmlFor="flow-lot">LOT</label>
-          <input id="flow-lot" value={input} onChange={(e) => setInput(e.target.value)} />
+          <label htmlFor="flow-lot">자재 LOT</label>
+          <input id="flow-lot" required placeholder="자재 묶음 번호" value={input} onChange={(e) => setInput(e.target.value)} />
           <button>보기</button>
           <LotPicker current={batch} onSelect={value => { setInput(value); onBatch(value) }} />
           </>}
-          {!INTERNAL && COMPARE.map((c) => (
-            <button key={c.lot} type="button" className={`seg ${!semiconductor && batch === c.lot ? 'on' : ''}`} onClick={() => onBatch(c.lot)}
-              style={{ background: !semiconductor && batch === c.lot ? '#1e293b' : '#fff', color: !semiconductor && batch === c.lot ? '#fff' : '#334155', border: '1px solid #cbd5e1' }}>
-              {c.label}
-            </button>
-          ))}
+          {!INTERNAL && !semiconductor && <select className="fl-examples" aria-label="시연 예시 선택"
+            value={COMPARE.some(c => c.lot === batch) ? batch : ''} onChange={e => onBatch(e.target.value)}>
+            <option value="" disabled>시연 예시</option>
+            {COMPARE.map(c => <option key={c.lot} value={c.lot}>시연 · {c.label}</option>)}
+          </select>}
           {!INTERNAL && <button type="button" className="seg" aria-pressed={semiconductor}
             style={{background:semiconductor?'#1e293b':'#fff',color:semiconductor?'#fff':'#334155',border:'1px solid #cbd5e1'}}
             onClick={() => {if (!semiconductor) location.hash = '/flow?scenario=semiconductor' + (view === '3d' ? '&view=3d' : '')}}>
@@ -333,7 +338,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
         </form>
       </div>
       {err && <div className="panel error">{err}</div>}
-      {!semiconductor && !flow && !err && <div className="panel muted">{batch ? '불러오는 중…' : '조회할 LOT를 입력하거나 목록에서 선택하세요.'}</div>}
+      {!semiconductor && !flow && !err && <div className="panel muted">{batch ? '불러오는 중…' : '위의 LOT 찾기에서 자재를 선택하면 입고부터 출하까지 연결된 기록이 열립니다.'}</div>}
       {(flow || semiconductor) && (
         <>
           {source === 'mock' && <div className="muted">저장된 예시입니다. 실시간 변경 요청과 LOT 상태는 반영되지 않습니다.</div>}
@@ -347,16 +352,18 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
                 </svg>3D 보기
               </button>
               {!semiconductor && <>
-              <button aria-pressed={view === 'grid'} onClick={() => { setView('grid'); setHover(null) }}>부서별 흐름도</button>
+              <button aria-pressed={departments || view === 'grid'} onClick={() => showOverview('departments')}>부서별 흐름도</button>
               <button aria-pressed={view==='engineering'} onClick={() => { setView('engineering'); setHover(null) }}>품번·설계 변경</button>
               <button aria-pressed={listView} onClick={() => { setView('list'); setHover(null) }}>문서 목록</button>
               </>}
             </div>
             {semiconductor && <div className="fl-criterion"><b>가상 시연</b> 생산 시작 전 승인·배포 메일 발송을 마친 최신 ECN 기준</div>}
             {flow && <div className="fl-shortcuts">
-              {overview && flow.trace?.nodes.length ? <select className="flow-path-picker" aria-label="영향 경로 선택"
+              {departments && <button className="fl-current" onClick={() => setView('grid')}>단계별 문서표</button>}
+              {view === 'grid' && <button className="fl-current" onClick={() => showOverview('departments')}>부서 연결 보기</button>}
+              {overview && !departments && flow.trace?.nodes.length ? <select className="flow-path-picker" aria-label="영향 경로 선택"
                 value={pinnedPath ?? ''} onChange={e => setPinnedPath(e.target.value || null)}>
-                <option value="">{pinnedPath ? '고정 해제' : '경로 선택'}</option>
+                <option value="">{pinnedPath ? '고정 해제' : '제품·고객 경로 고정'}</option>
                 {flow.stages.map(s => {
                   const paths = s.id === 'supplier' ? s.items.map(label => ({ label, id: 'supplier:' + label })) :
                     flow.trace!.nodes.filter(n => n.kind === 'lot' ? s.id === 'material' :
@@ -379,7 +386,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
           {initialDoc && !flow.docs.some(d => d.numbers.includes(initialDoc)) &&
             <p className="error" role="status">현재 흐름에서 {initialDoc} 문서를 확인할 수 없습니다. 연결 상태와 권한을 확인하세요.</p>}
           {view==='engineering' ? <EngineeringView flow={flow} source={source} key={flow.lot}/> :
-          overview ? <ProcessOverview spatial={view === '3d'} initialDoc={initialDoc} key={flow.lot + ':' + (initialDoc ?? '')} flow={flow} source={source} pending={pending}
+          overview ? <ProcessOverview departments={departments} spatial={view === '3d'} initialDoc={initialDoc} key={flow.lot + ':' + (initialDoc ?? '')} flow={flow} source={source} pending={pending}
             pinnedPath={pinnedPath} onPin={setPinnedPath}
             stageOf={kind => stageForMissing(kind, flow.stages)} /> : <>
           <div className="fl-tools">
@@ -436,7 +443,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
             <div className="fl-corner" />
             {flow.stages.map((s) => (
               <div key={s.id} className={s.id === 'material' && near?.has(ANCHOR) ? 'fl-head sel' : 'fl-head'}>
-                <b>{s.label}{s.id === 'material' && <span className={`pill ${flow.lot_blocked ? 'red' : 'amber'}`}>{flow.lot_blocked ? '사용 중지' : '사용 가능'}</span>}</b>
+                <b>{s.label}{s.id === 'material' && <span className={`pill ${flow.lot_blocked ? 'red' : 'amber'}`}>{lotStatus(flow.lot_blocked)}</span>}</b>
                 <small>{s.id === 'material' ? `${s.items[0]} · ${s.detail ?? ''}` : s.items.length > 2 ? `${s.items.length}개 · ${s.items[0]} …` : s.items.join(', ') || '—'}</small>
                 {s.date && <span className="d">{s.date}{s.gap_days !== undefined && s.gap_days >= 0 && <span className="gap" title="앞 단계에서 걸린 날">+{s.gap_days}일</span>}</span>}
               </div>
@@ -465,7 +472,8 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
             ))}
           </div></div>}
           {selDoc && <FlowDocument key={selDoc.id} flow={flow} doc={selDoc} source={source}
-            onSelect={id => { clearFilters(); select(id) }} onClose={() => setSel(null)} />}
+            selectedNumber={slip && selDoc.numbers.includes(slip) ? slip : undefined}
+            onSelect={(id,number) => { clearFilters(); select(id,number) }} onClose={() => setSel(null)} />}
           </div>
           {!listView && <div className="fl-legend">
             <span><span className="fl-link">← 링크 칸·LOT·시리얼·첨부</span> 강한 연결: ERP가 기록으로 이어 줌</span>

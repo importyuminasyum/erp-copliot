@@ -70,7 +70,13 @@
   .flow-inspector .inspect-body { padding:12px; }
   .flow-inspector .event-line { padding-block:8px; }
 }
-
-.focus-question { margin:12px 0; padding-top:12px; border-top:1px solid #dce5ef }
-.focus-question button { width:100%; color:#126158; background:#edf9f7; border:1px solid #b4ddd5 }
-.focus-question p { white-space:pre-line; overflow-wrap:anywhere; line-height:1.6; font-size:13px }
+.flow-inspector .checkpoints h4 { margin: 14px 0 8px; font-size: 14px; }
+.flow-inspector .checkpoints h4:first-child { margin-top: 0; }
+.checkpoints p { font-size: 13px; margin: 9px 0; color: #4c6079; line-height: 1.6; word-break: keep-all; }
+.flow-inspector .checkpoints button { display: grid; width: 100%; gap: 3px; padding: 10px; margin: 6px 0; text-align: left; border-radius: 8px; font-size: 13px; }
+.flow-inspector .check-issue { background: #fff3ec; color: #933804; border: 1px solid #fbd6bc; }
+.flow-inspector .check-product { background: #f1f6ff; color: #274982; border: 1px solid #d5e2fa; grid-template-columns: 1fr auto; align-items: center; }
+.check-product svg { grid-column: 2; grid-row: 1/3; }
+.flow-inspector .checkpoints button:hover { border-color: currentColor; }
+.flow-inspector button.check-more { padding: 5px 0; }
+.checkpoints .check-help { padding: 0 0 12px; border-bottom: 1px solid #dfe6f1; }

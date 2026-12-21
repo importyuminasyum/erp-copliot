@@ -1,29 +1,5 @@
 /* 업무 홈 */
 .home-view { max-width: 1480px; margin: auto; }
-.home-view .toolbar h2 { font-size: 24px; }
-.home-view .toolbar p { font-size: 14px; }
-.refresh-home { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; background: white; color: #354765; border: 1px solid #d1dae9; border-radius: 9px; padding: 8px 13px; }
-.refresh-home:hover { background: #f0f4ff; }
-.home-start { background: white; border-radius: 15px; border: 1px solid #d6e1f2; box-shadow: 0 3px 10px #18366d06; }
-.current-lot { display: flex; align-items: center; gap: 20px; padding: 15px 20px; background: linear-gradient(100deg,#e8f0ff,#f4f8ff); border-bottom: 1px solid #dbe6f5; border-radius: 14px 14px 0 0; }
-.lot-label, .lot-facts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.lot-label span { color: #3b5275; font-weight: 600; font-size: 13px; }
-.lot-label strong { font-size: 19px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.lot-facts { color: #4c6081; }
-.lot-facts b { color: #182a48; margin-left: 2px; }
-.lot-facts .pill { font-size: 12px; padding: 3px 9px; }
-.lot-facts .green { color: #0a6a43; background: #d5f3e6; }
-.current-lot .find-lot { margin-left: auto; flex-shrink: 0; }
-.home-tasks { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding: 10px; gap: 4px; }
-.home-tasks button { display: flex; align-items: center; text-align: left; gap: 11px; border: none; background: white; padding: 13px 10px; border-radius: 10px; transition: background-color .15s; }
-.home-tasks button:hover:not(:disabled) { background: #f2f6fc; }
-.home-tasks .task-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 11px; color: #2458bf; background: #eaf1ff; }
-.home-tasks .start-impact .task-icon { color: #006f76; background: #dcf5f3; }
-.home-tasks .start-chat .task-icon { color: #6838b4; background: #f0eaff; }
-.home-tasks .start-agent .task-icon { color: #a45012; background: #fff0db; }
-.home-tasks strong { display: block; font-size: 16px; letter-spacing: -.02em; }
-.home-tasks small { display: block; color: #53647c; font-size: 13px; margin-top: 3px; }
-.home-tasks button > svg { color: #617797; flex: none; margin-left: auto; }
 .home-heading { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 -7px; }
 .home-heading h3 { margin: 0; font-size: 17px; }
 .home-heading span { font-size: 13px; color: var(--muted); }
@@ -34,7 +10,9 @@
 .home-view .kpi b { font-size: 27px; }
 .home-view .kpi small { margin-left: 5px; font-size: 14px; font-weight: 500; }
 .home-view .kpi:hover { border-color: #7899df; box-shadow: 0 3px 10px #142e6210; }
-.home-view .dash-grid h3 { display: flex; align-items: center; justify-content: space-between; }
+.home-view .dash-grid h3 { display: flex; align-items: center; justify-content: flex-start; }
+.home-view .dash-grid h3 .pill { margin-right: auto; margin-left: 8px; font-size: 13px; }
+.home-view .dash-grid h3 .link { margin-left: auto; }
 .home-view .dash-grid .link.inline { font-size: 13px; }
 .home-view .dash-row { font-size: 15px; align-items: flex-start; padding: 11px 3px; }
 .home-view .dash-row .pill { font-size: 12px; margin-top: 2px; flex: none; }
@@ -48,31 +26,10 @@
 .request-filters button[aria-pressed=true] { background: white; color: #204ab9; font-weight: 600; box-shadow: 0 1px 3px #2332451a; }
 .request-filters input { background: white; border: 1px solid #c8d4e5; border-radius: 8px; padding: 8px 12px; font: inherit; min-width: 0; width: 270px; }
 .request-filters > span { color: var(--muted); font-size: 13px; }
-@media (max-width: 1400px) {
-  .home-tasks button { gap: 9px; padding-inline: 9px; }
-  .home-tasks button > svg { width: 14px; }
-}
 @media (max-width: 1180px) {
-  .home-tasks { grid-template-columns: repeat(2, minmax(0,1fr)); padding: 8px; }
-  .home-tasks button { padding: 10px 12px; }
-  .home-tasks button > svg { display: block; }
-  .current-lot { flex-wrap: wrap; gap: 9px 14px; }
   .home-view .kpi { padding: 12px; }
 }
 @media (max-width: 750px) {
-  .current-lot { padding: 14px; }
-  .lot-label { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .lot-facts { order: 3; width: 100%; gap: 10px; }
-  .home-tasks button { position: relative; flex-direction: column; align-items: flex-start; padding: 10px 9px; gap: 6px; }
-  .home-tasks button > svg { position: absolute; top: 18px; right: 12px; }
-  .home-tasks strong { font-size: 15px; }
-  .home-tasks .task-icon { width: 32px; height: 32px; border-radius: 9px; }
-  .home-tasks .task-icon svg { width: 18px; }
-  .home-tasks small { font-size: 12px; }
-  .home-view .toolbar { align-items: flex-start; flex-wrap: nowrap; }
-  .home-view .toolbar h2 { font-size: 21px; }
-  .home-view .toolbar p { font-size: 13px; }
-  .home-view .refresh-home { font-size: 13px; flex-shrink: 0; padding: 7px 9px; }
   .home-view .kpi > span { font-size: 13px; }
   .home-view .kpi b { font-size: 24px; }
   .home-view .kpi small { font-size: 13px; }

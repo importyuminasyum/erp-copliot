@@ -7,11 +7,14 @@ import { useCamera } from './useSpaceCamera'
 
 const red = '#ff8796', amber = '#ffd28a', cyan = '#53ecff'
 
-export default function DepartmentSummary({ model, failure, onDoc, onNode, onChangePin, onPin, pinned, onStage, back }: Props & { model: Model; back: () => void }) {
+export default function DepartmentSummary({ model, failure, marks, onDoc, onNode, onChangePin, onPin, pinned, onStage, back }: Props & { model: Model; back: () => void }) {
   const cam = useCamera()
   const { width, height } = cam.size
   const { areas, entries, links } = useMemo(() => summarizeSpace(model), [model])
   const impact = useMemo(() => groupImpact(model, failure?.id, pinned), [model, failure?.id, pinned])
+  const answerAreas=new Set(areas.filter(z=>z.blocks.some(b=>marks?.ids.has(b.id))).map(z=>z.key))
+  const answerEdges=new Set(marks ? model.edges.filter(e=>marks.ids.has(e.source)&&marks.ids.has(e.target))
+    .map(e=>model.byId.get(e.source)?.area+':'+model.byId.get(e.target)?.area) : [])
   const [area, setArea] = useState<Area>()
   const [dept, setDept] = useState('')
   const [term, setTerm] = useState('')
@@ -71,7 +74,7 @@ export default function DepartmentSummary({ model, failure, onDoc, onNode, onCha
           stroke={z.color} strokeOpacity=".47" fill={z.color} fillOpacity=".06" />)}
         {links.filter(e=>e.source!==e.target).map(e=>{
           const a=index.get(e.source)!.point, b=index.get(e.target)!.point
-          const lit=!area || area===e.source || area===e.target
+          const lit=marks ? answerEdges.has(e.source+':'+e.target) : !area || area===e.source || area===e.target
           const affected=impact.paths.has(e.source+':'+e.target)
           const weak=!e.strong && !e.trace
           const d=Math.max(1,Math.hypot(b.x-a.x,b.y-a.y))
@@ -80,14 +83,14 @@ export default function DepartmentSummary({ model, failure, onDoc, onNode, onCha
             (narrow?14:24)/Math.max(.001,Math.abs(ty)))+4)
           return <path key={e.source+e.target} opacity={lit ? 1 : .12} data-impact={affected || undefined} fill="none"
             d={['M',a.x+tx*gap,a.y+ty*gap,'Q',(a.x+b.x)/2-ty*21,(a.y+b.y)/2+tx*21,b.x-tx*gap,b.y-ty*gap].join(' ')}
-            stroke={affected?red:weak?amber:e.trace?cyan:'#aac7ff'} strokeWidth={affected ? 3.1 : area && lit ? 2.6:1.6}
+            data-answer={marks && lit || undefined} stroke={marks && lit ? "#52f3ce" : affected?red:weak?amber:e.trace?cyan:'#aac7ff'} strokeWidth={affected ? 3.1 : area && lit ? 2.6:1.6}
             strokeDasharray={weak?'5 5':undefined} markerEnd={'url(#'+marker+')'} />
         })}
         {[...group].sort((a,b)=>a.point.depth-b.point.depth).map(z=>{
-          const color=z.issues?red:z.pending?amber:z.color
+          const color=answerAreas.has(z.key)?"#52f3ce":z.issues?red:z.pending?amber:z.color
           const w=narrow?44:118, h=narrow?28:48
-          const lit=!area || z.key===area || touching.some(e=>e.source===z.key||e.target===z.key)
-          return <g key={z.key} data-block={z.key} role="button" tabIndex={0} aria-pressed={area===z.key}
+          const lit=marks ? answerAreas.has(z.key) : !area || z.key===area || touching.some(e=>e.source===z.key||e.target===z.key)
+          return <g key={z.key} data-block={z.key} data-answer={marks && lit || undefined} role="button" tabIndex={0} aria-pressed={area===z.key}
             aria-label={z.title+' · '+z.count} opacity={lit?1:.45}
             onClick={()=>{ if(!cam.moved.current) pick(z.key) }}
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(z.key)}}}>
@@ -139,7 +142,8 @@ export default function DepartmentSummary({ model, failure, onDoc, onNode, onCha
         </div>
       </div>
       <div className="department-list">{result.rows.map(({block:b,number,title})=>
-        <button key={b.id+':'+number} aria-pressed={marked===b.id+number || pinned===b.id} onClick={()=>open(b, number)}>
+        <button key={b.id+':'+number} data-answer={marks && (b.doc?marks.documents.some(d=>d.id===b.id && (d.number===number || d.number===b.doc?.number)):marks.ids.has(b.id)) || undefined}
+          aria-pressed={marked===b.id+number || pinned===b.id} onClick={()=>open(b, number)}>
           <small style={{color:b.status==='issue'?red:b.status==='attention'?amber:index.get(b.area)?.color}}>
             {b.dept} · {b.doc?b.title:b.detail}{b.doc?.status?' · '+b.doc.status:''}</small>
           <strong>{title}</strong>

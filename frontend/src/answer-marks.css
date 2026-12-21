@@ -1,0 +1,25 @@
+.answer-strip {display:flex;align-items:center;gap:7px;padding:8px 12px;background:#edfaf7;border-block:1px solid #a8ded4;color:#075f54;font-size:12px}
+.answer-strip strong {white-space:nowrap}
+.answer-items {display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:thin;flex:1}
+.answer-items span,.answer-strip button {font:inherit;white-space:nowrap;padding:4px 7px;border:1px solid #97d3c6;border-radius:6px;background:white;color:#0a675a}
+.answer-items span {border:0;background:#cef1e9;font-weight:650}
+.answer-strip button:hover {border-color:#088b76}
+.answer-strip .answer-clear {color:#35576a;border-color:#abc9c8}
+.flow-board .trace-node[data-answer] {opacity:1;outline:2px solid #008870;outline-offset:1px;box-shadow:0 0 0 4px #baf2e5}
+.trace-map .trace-wire[data-answer] {stroke:#008870;stroke-width:3.5;stroke-dasharray:none}
+.process-step .answer-doc {display:block;max-width:100%;padding:5px 2px;font-size:11px;line-height:1.35;color:#006252;background:#d9f6ed;border:1px solid #31aa90;border-radius:6px;overflow-wrap:anywhere;font-weight:650}
+.process-step .answer-doc small {display:block;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+.space [data-block][data-answer] .space-caption {background:#0b514b;color:#defff8!important;box-shadow:inset 0 0 0 1px #52ebc8}
+.space [data-block][data-answer] .impact-caption strong {color:#6effd6}
+.space [data-block][data-answer] .space-cube {filter:drop-shadow(0 0 5px #44edbd99)}
+.space [data-wire][data-answer] {stroke:#52f3ce;opacity:1}
+.space button[data-answer] {outline:2px solid #5affdc;outline-offset:-2px}
+.trace-alert button[data-answer] {box-shadow:inset 0 0 0 2px #008870;border-radius:6px}
+@media(max-width:680px) {
+  .answer-strip {padding:6px;gap:5px;flex-wrap:wrap}
+  .answer-items {order:3;flex-basis:100%}
+  .answer-strip .answer-clear {margin-left:auto}
+}
+.spatial-board .answer-strip {background:#102e38;color:#83efd6;border-color:#246358}
+.spatial-board .answer-items span,.spatial-board .answer-strip button {background:#17444a;color:#a4f4e2;border-color:#438580}
+.spatial-board .answer-strip button:hover {border-color:#85f6d8}

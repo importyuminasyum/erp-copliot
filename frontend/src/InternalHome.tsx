@@ -1,36 +1,7 @@
 import { useEffect, useState } from 'react'
-import { currentUser, deletePdf, fmtTime, listChangeRequests, recent, search, type Recent, type SearchResult } from './api'
+import { currentUser, deletePdf, fmtTime, listChangeRequests, recent, type Recent } from './api'
 import type { ChangeRequest } from './types'
-import Icon from './Icon'
-import OriginResult from './OriginResult'
-import LotPicker from './LotPicker'
-
-export function Search() {
-  const [result, setResult] = useState<SearchResult>()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  return <article className="panel">
-    <h3><Icon name="search" />통합 검색</h3>
-    <form onSubmit={async e => {
-      e.preventDefault()
-      setError('')
-      setBusy(true)
-      setResult(undefined)
-      try { setResult(await search(String(new FormData(e.currentTarget).get('q')))) }
-      catch (e) { setError((e as Error).message) }
-      finally { setBusy(false) }
-    }}>
-      <input required minLength={2} maxLength={80} name="q" aria-label="통합 검색" placeholder="문서 번호, 품목, LOT, 시리얼, 고객 또는 공급사" readOnly={busy} />
-      <button disabled={busy} className="primary">{busy ? '조회 중…' : '검색'}</button>
-    </form>
-    {error && <p className="error">{error}</p>}
-    {result && <div aria-live="polite">
-      <p>조회 결과 {result.items.length}건 {result.limited && '· 종류별 최대 5건 표시'}</p>
-      {result.unavailable.length > 0 && <p className="muted">조회하지 못한 항목 · {result.unavailable.join(', ')}</p>}
-      {result.items.map(r => <OriginResult key={r.kind + (r.run || r.name)} hit={r} />)}
-    </div>}
-  </article>
-}
+import WorkStart from './WorkStart'
 
 export default function InternalHome({ batch, onRefresh }: { batch: string; onRefresh: () => void }) {
   const [tasks, setTasks] = useState<ChangeRequest[]>()
@@ -47,24 +18,10 @@ export default function InternalHome({ batch, onRefresh }: { batch: string; onRe
     recent().then(rows => { if (active) setDocs(rows) }).catch(() => { if (active) setError('최근 검사를 확인할 수 없습니다.') })
     return () => { active = false }
   }, [version])
-  const suffix = batch ? '?lot=' + encodeURIComponent(batch) : ''
   const refresh = () => { setVersion(n => n + 1); onRefresh() }
-  return <section className="view scroll"><div className="internal-home">
-    <header><div><h2>업무 홈</h2>{currentUser()?.name} · {currentUser()?.teams?.join(' · ')}</div>
-      <button onClick={refresh}><Icon name="refresh" size={15} />새로고침</button></header>
-    <Search />
-    <div className="work-pair">
-      <article className="panel"><h3><Icon name="impact" size={20} />업무 가시화</h3>
-        <p>{batch ? '선택한 LOT · ' + batch : '자재에서 제품과 고객까지 연결 경로를 확인하세요.'}</p>
-        <div className="workline"><LotPicker current={batch} onSelect={v => { location.hash = '/home?lot=' + encodeURIComponent(v) }} />
-          <a href={'#/flow' + suffix}>2D 흐름도</a><a href={'#/flow' + (suffix ? suffix + '&' : '?') + 'view=3d'}>3D 흐름도</a>
-        </div>
-      </article>
-      <article className="panel"><h3><Icon name="chat" size={20} />AI 에이전트</h3>
-        <p>ERP 데이터를 조회하거나 PDF 검사 결과와 근거를 검토하세요.</p>
-        <div className="workline"><a href={'#/chat' + suffix}>에이전트 채팅</a><a href="#/agent">성적서 검사</a><a href="#/compare">문서 대조</a></div>
-      </article>
-    </div>
+  return <section className="view scroll home-view">
+    <WorkStart batch={batch} onRefresh={refresh} />
+    <div className="internal-home">
     {error && <p className="error" role="alert">{error}</p>}
     <article className="panel"><h3>{currentUser()?.can_approve ? '검토할 변경 요청' : '내 요청 진행 상황'}</h3>
       {tasks?.length === 0 && <p className="muted">확인할 요청이 없습니다.</p>}

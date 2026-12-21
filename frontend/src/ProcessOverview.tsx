@@ -1,15 +1,21 @@
+import { lotStatus } from './lotStatus'
 import type { Flow } from './FlowView'
 import type { Source } from './types'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { DepartmentDetails, DepartmentMap, type Focus } from './DepartmentMap'
+import { departmentModel } from './departmentModel'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FlowInspector, { type InspectionTarget } from './FlowInspector'
 import FlowTrace from './FlowTrace'
 import { useFlowSplit } from './useFlowSplit'
 import './process-overview.css'
+import { AnswerContext, chatMarks, type AnswerMarks, type BeginAnswer } from './answerMarks'
+import './answer-marks.css'
 
 const FlowSpace = lazy(() => import('./FlowSpace'))
 
 type Props = {
   initialDoc?: string
+  departments: boolean
   spatial: boolean
   flow: Flow
   source: Source | null
@@ -31,6 +37,32 @@ export default function ProcessOverview(props: Props) {
     return doc ? [{ type: 'doc', id: doc.id, number }] : []
   })
   const target = stack[stack.length - 1]
+  const [focus, setFocus] = useState<Focus>(null)
+  const model = useMemo(() => departmentModel(flow), [flow])
+  const [marks,setMarks]=useState<AnswerMarks|null>(()=>source==='live'
+    ? chatMarks(flow,new URLSearchParams(location.hash.split('?')[1]).get('evidence'),pinnedPath,props.initialDoc) : null)
+  const lastSelection=useRef({target,pinnedPath})
+  const generation=useRef(0)
+  const clearMarks=()=>{
+    generation.current++
+    setMarks(null)
+    // 채팅에서 넘어온 최초 강조가 다른 보기에서 돌아올 때 되살아나지 않게 한다.
+    const [path,query]=location.hash.split('?')
+    const params=new URLSearchParams(query)
+    if (params.has('evidence')) {
+      params.delete('evidence')
+      history.replaceState(history.state,'',path+(params.size?'?'+params:''))
+    }
+  }
+  const beginAnswer:BeginAnswer=()=>{
+    clearMarks()
+    const current=generation.current
+    return next=>{if (generation.current===current) setMarks(next)}
+  }
+  useEffect(()=>{
+    if (lastSelection.current.target!==target || lastSelection.current.pinnedPath!==pinnedPath) clearMarks()
+    lastSelection.current={target,pinnedPath}
+  },[target,pinnedPath])
   const original = target?.type === 'doc' && !!target.original
   const split = useFlowSplit(original)
   // 고정 해제 직후에는 현재 문서의 자동 강조 대신 전체 경로를 보여 준다.
@@ -42,12 +74,13 @@ export default function ProcessOverview(props: Props) {
   const origin = useRef<HTMLElement | null>(null)
   const [dockTop, setDockTop] = useState(false)
   const show = (next: InspectionTarget) => setStack([next])
-  const close = () => {
+  const close = useCallback(() => {
+    if (!target) setFocus(null)
     setStack([])
     const el = origin.current
     if (el?.isConnected) el.focus({ preventScroll: true })
-  }
-  const open = !!target
+  }, [target])
+  const open = !!target || !!(props.departments && focus)
   useEffect(() => {
     if (!open) return
     const escape = (e: KeyboardEvent) => {
@@ -55,7 +88,7 @@ export default function ProcessOverview(props: Props) {
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
-  }, [open])
+  }, [open, close])
   const onStage = (stage: string, onlyGaps = false) => show({ type: 'list', stage, mode: onlyGaps ? 'missing' : 'all' })
   const onDoc = (id: string, number?: string) => show({ type: 'doc', id, number })
   const onNode = (id: string) => target?.type === 'node' && target.id === id ? close() : show({ type: 'node', id })
@@ -75,8 +108,15 @@ export default function ProcessOverview(props: Props) {
   const notice = failure ?? flow.docs.find(d => d.kind === 'nonconformance' && d.status === 'Open')
     ?? flow.docs.find(d => d.kind === 'customer_claim' && d.status === 'Open')
   const unit = outputUnit(flow)
+  const status = 'ERP ' + lotStatus(flow.lot_blocked)
+  const issue = failure ? failure.kind === 'recheck_report' ? '자재 재검사 불합격' : '입고 검사 불합격' :
+    notice?.kind === 'customer_claim' ? '고객 클레임 접수' : '부적합 보고 접수'
+  const departmentProps = {
+    flow, model, focus, onDoc,
+    onFocus: (next: Focus) => { clearMarks(); setStack([]); setFocus(next) },
+  }
   const traceProps = {
-    flow, failure, onDoc, stageOf, onStage, onNode, selection, selectedStage: stage,
+    flow, failure, marks, onDoc, stageOf, onStage, onNode, selection, selectedStage: stage,
     pinned: pinnedPath, onPin: original ? changePin : undefined,
     onReset: original || pinnedPath ? () => changePin(null) : close,
   }
@@ -89,32 +129,47 @@ export default function ProcessOverview(props: Props) {
   }}>
     <section className={'overview-panel flow-board' + (spatial ? ' spatial-board' : '')}>
       <header className="process-title">
-        <div><h3>{flow.lot}</h3><span className={'pill ' + (flow.lot_blocked ? 'red' : failure ? 'amber' : 'green')}>{flow.lot_blocked ? 'ERP 사용 중지' : 'ERP 사용 가능'}</span></div>
+        <div><h3>{flow.lot}</h3><span className={'pill ' + (flow.lot_blocked ? 'red' : failure ? 'amber' : 'gray')}>{status}</span></div>
         <div className="process-totals">
           <button onClick={() => onStage('')}>문서 <b>{flow.summary.docs}건</b> ›</button>
           <button className={'gap-filter' + (flow.missing.length ? ' has-gap' : '')} onClick={() => onStage('', true)}>누락 <b>{flow.missing.length}건</b> ›</button>
           {pendingCount > 0 && <button onClick={() => show({ type: 'list', mode: 'pending', stage: '' })}>승인 대기 <b>{pendingCount}건</b> ›</button>}
         </div>
       </header>
-      {notice && <div className={'trace-alert' + (failure ? ' fault' : '')}>
-        <button onClick={() => onDoc(notice.id)}>
-          <strong>{failure ? failure.kind === 'recheck_report' ? '자재 재검사 불합격' : '입고 검사 불합격' :
-            notice.kind === 'customer_claim' ? '고객 클레임 접수' : '부적합 보고 · 본문 연결'}</strong>
+      {notice && !props.departments && <div className={'trace-alert' + (failure ? ' fault' : '')}>
+        <button data-answer={marks?.ids.has(notice.id)||undefined} onClick={() => onDoc(notice.id)}>
+          <strong>{issue}</strong>
           <span>{notice.value || notice.note}</span>
-          <small>{[notice.date, notice.number].filter(Boolean).join(' · ')} ›</small>
+          <small>{[notice.date, notice.number].filter(Boolean).join(' · ')} · 근거 보기 ›</small>
         </button>
         {failed.length > 1 && <button onClick={() => onStage('material')}>불합격 문서 {failed.length}건 보기 ›</button>}
         {results.length > 0 && <b>{failure ? '확인 대상' : '연결 제품'} {results.length}{unit} · 출하 {sent.length}{unit}</b>}
       </div>}
-      {spatial ? <Suspense fallback={<p role="status">3D 업무 흐름 준비 중…</p>}>
+      {marks && <div className="answer-strip" role="region" aria-label="답변 근거" data-path-only="">
+        <strong>✦ 답변 근거</strong>
+        <div className="answer-items">
+          {marks.documents.map(d=><button key={JSON.stringify([d.id,d.number])} data-answer-doc={d.id}
+            onClick={()=>onDoc(d.id,flow.docs.find(x=>x.id===d.id)?.numbers.includes(d.number)?d.number:undefined)}>{d.label} · {d.number}</button>)}
+          {marks.nodes.map(n=><span key={n.id}>{n.label}</span>)}
+        </div>
+        <button className="answer-clear" onClick={clearMarks}>강조 해제</button>
+      </div>}
+      {props.departments ? <DepartmentMap {...departmentProps} selected={doc?.id} marks={marks} /> :
+      spatial ? <Suspense fallback={<p role="status">3D 업무 흐름 준비 중…</p>}>
         <FlowSpace {...traceProps} selectedDoc={doc?.id} onChangePin={changePin} />
       </Suspense> : <FlowTrace {...traceProps} />}
     </section>
     {split.divider}
-    <FlowInspector split={split.previewSplit} flow={flow} source={source} pending={pending} stageOf={stageOf} target={target}
+    <AnswerContext.Provider value={beginAnswer}>
+    {props.departments && !target ? <DepartmentDetails source={source} {...departmentProps} /> :
+    <FlowInspector notice={notice} issue={issue} onProduct={id => {
+      if (pinnedPath) changePin(id)
+      onNode(id)
+    }} pinnedPath={pinnedPath} split={split.previewSplit} flow={flow} source={source} pending={pending} stageOf={stageOf} target={target}
       onOpen={next => setStack(prev => [...prev, next])}
       onSwitch={id => setStack(prev => [...prev.slice(0, -2), { type: 'doc', id }, { type: 'doc', id, original: true }])}
-      onBack={stack.length > 1 ? () => setStack(prev => prev.slice(0,-1)) : undefined} onClose={close} />
+      onBack={stack.length > 1 ? () => setStack(prev => prev.slice(0,-1)) : undefined} onClose={close} />}
+    </AnswerContext.Provider>
     <div className="process-foot">문서 연결 · 강한 연결 {flow.summary.strong}건 · 약한 연결 {flow.summary.weak}건 · 첨부·외부 파일 {flow.summary.outside}건</div>
   </div>
 }

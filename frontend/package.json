@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "build:internal": "tsc -b && vite build --mode internal --outDir dist-internal",
     "lint": "eslint .",
-    "test:extended": "node tests/department-browser.mjs && node tests/scan-browser.mjs && node tests/engineering-browser.mjs && node tests/semiconductor-browser.mjs",
+    "test:extended": "node --test tests/department-model.test.mjs && node tests/handoffs-browser.mjs && node tests/department-browser.mjs && node tests/scan-browser.mjs && node tests/engineering-browser.mjs && node tests/flow-question-browser.mjs && node tests/semiconductor-browser.mjs",
+    "test:internal-home": "npm run build:internal && node tests/internal-home.mjs",
     "test:demo": "node tests/demo-browser.mjs",
     "preview": "vite preview"
   },

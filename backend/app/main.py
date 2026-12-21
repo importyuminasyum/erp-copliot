@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel  # noqa: E402
 
 from . import settings, auth, access, changes  # noqa: E402
-from .agent import chat, graph, llm, purchase, scans  # noqa: E402
+from .agent import chat, engineering_intent, graph, llm, purchase, scans  # noqa: E402
 from .bom import build_bom_tree  # noqa: E402
 from .db import log, now, RunAccess, DATA_DIR, AuditLog, ChangeRequest, SessionLocal, init_db  # noqa: E402
 from .erp import ERPError, get_erp  # noqa: E402
@@ -230,6 +230,13 @@ def agent_compare(file: UploadFile = File(...), kind: str = Form(""), number: st
                 status=result["status"], counts=dict(result["counts"]))
             db.commit()
     return JSONResponse(result, headers={"Cache-Control": "private, no-store"})
+
+
+if not settings.PRODUCTION:
+    @app.post("/agent/engineering/intent")
+    def classify_engineering(body: engineering_intent.EngineeringQuestion):
+        intent = engineering_intent.classify(body.question)
+        return JSONResponse({"intent": intent}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/agent/chat")

@@ -1,3 +1,4 @@
+import { pageLabels, type Page } from './navigation'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import AccuracyView from './AccuracyView'
 import Icon from './Icon'
@@ -19,8 +20,7 @@ import type { Source } from './types'
 const ImpactView = lazy(() => import('./ImpactView'))
 
 /** 주소 뒤 #/화면 으로 메뉴를 고른다. ERPNext 메뉴에서 바로 열 때도 이 주소를 쓴다. */
-type Page = 'home' | 'impact' | 'flow' | 'quality' | 'bom' | 'chat' | 'agent' | 'compare' | 'scan' | 'requests' | 'audit' | 'accuracy'
-const PAGES: Page[] = ['home', 'impact', 'flow', 'quality', 'bom', 'chat', 'agent', 'compare', 'scan', 'requests', 'audit', 'accuracy']
+const PAGES = Object.keys(pageLabels)
 const ERP_URL = import.meta.env.VITE_ERP_URL ?? (INTERNAL ? '' : 'http://localhost:8080')
 
 /** 개발용 영역 색: 어느 기능(영역)의 어느 파일인지 화면에서 바로 보이게. 시연 땐 왼쪽 아래 스위치로 끔 */
@@ -56,7 +56,7 @@ function readHash(): { page: Page; semiconductor: boolean; lot?: string; item?: 
     history.replaceState(history.state, '', '#/flow?scenario=semiconductor')
   }
   const [path, query] = window.location.hash.replace(/^#\/?/, '').split('?')
-  const page = (PAGES.includes(path as Page) ? path : 'home') as Page
+  const page = (PAGES.includes(path) ? path : 'home') as Page
   const params = new URLSearchParams(query)
   const lot = params.get('lot') ?? undefined
   const run = params.get('run') ?? ''
@@ -101,7 +101,7 @@ export default function App() {
   const openLot = (lot: string) => go('impact', lot)
   const isViz = route.page === 'impact' || route.page === 'flow' || route.page === 'bom'
 
-  const item = (page: Page, label: string, extra?: React.ReactNode) => (
+  const item = (page: Page, extra?: React.ReactNode) => (
     <button className={`${route.page === page ? 'on' : ''} area-${META[page].area}`} aria-current={route.page === page ? 'page' : undefined}
       onClick={() => {
         menu.current?.close()
@@ -111,7 +111,7 @@ export default function App() {
         }
       }}>
       <Icon name={page} />
-      {label}{extra}
+      {pageLabels[page]}{extra}
     </button>
   )
   const group = (area: Area, label?: string) => <p className={`group area-${area}`}><i className="area-dot" />{label ?? AREAS[area].name}</p>
@@ -123,37 +123,38 @@ export default function App() {
           <div><strong>ERP Copilot</strong><small>{COMPANY}</small></div>
         </div>
         <nav aria-label="주 메뉴">
-          {item('home', '업무 홈')}
-          {group('viz')}
-          {item('flow', '업무 흐름과 영향 범위')}
-          {item('impact', '영향 연결')}
-          {item('quality', '공급사 품질 이력')}
-          {item('bom', 'BOM 트리')}
+          {item('home')}
+          {group('viz', '업무 흐름과 자료')}
+          {item('flow')}
+          {item('impact')}
+          {item('quality')}
+          {item('bom')}
           {group('agent')}
-          {item('chat', '에이전트 채팅')}
-          {item('agent', '성적서 검사')}
-          {!REPLAY && item('compare', '구매 문서 대조')}
-          {!REPLAY && item('scan', '스캔 문서 검토')}
+          {item('chat')}
+          {item('agent')}
+          {!REPLAY && item('compare')}
+          {!REPLAY && item('scan')}
           {group('approve')}
-          {item('requests', '변경 요청', pending > 0 ? <span className="count">{pending}</span> : null)}
-          {(!INTERNAL || currentUser()?.can_audit) && item('audit', '감사 기록')}
-          {!INTERNAL && group('eval')}
-          {!INTERNAL && item('accuracy', 'AI 정확도')}
+          {item('requests', pending > 0 ? <span className="count">{pending}</span> : null)}
+          {(!INTERNAL || currentUser()?.can_audit) && item('audit')}
         </nav>
         {isViz && source && (
           <span className={`badge ${source}`} title={source === 'live' ? '백엔드를 거쳐 ERPNext에서 읽음' : source === 'replay' ? '녹화한 실제 결과' : '백엔드에 연결되지 않아 저장된 예시를 보여 줌'}>
             <i />{source === 'live' ? 'ERPNext 실시간' : source === 'replay' ? '시연 재생' : '예시 데이터'}
           </span>
         )}
-        {INTERNAL ? <button className="dev-toggle" onClick={logout}>{currentUser()?.name} · 로그아웃</button> : <>
-        <button className={`dev-toggle ${REPLAY ? 'replay-on' : ''}`} onClick={() => setReplay(!REPLAY)}
-          title="시연 중 ERPNext·백엔드·LLM이 멈추면 켜기: 녹화한 실제 결과를 같은 흐름으로 보여 줌 (ERP는 안 바뀜)">
-          시연 재생 {REPLAY ? '켜짐' : '꺼짐'}
-        </button>
-        <button className="dev-toggle" onClick={toggleDev} title="개발할 때 영역별 색과 파일 이름 표시. 시연 땐 끄기">
-          개발 색상 {dev ? '켜짐' : '꺼짐'}
-        </button>
-        </>}
+        {INTERNAL ? <button className="dev-toggle" onClick={logout}>{currentUser()?.name} · 로그아웃</button> :
+        <details className="demo-tools" open={route.page === 'accuracy' || REPLAY || dev}>
+          <summary>시연 및 개발 설정</summary>
+          <nav aria-label="평가">{item('accuracy')}</nav>
+          <button className={`dev-toggle ${REPLAY ? 'replay-on' : ''}`} onClick={() => setReplay(!REPLAY)}
+            title="시연 중 ERPNext·백엔드·LLM이 멈추면 켜기: 녹화한 실제 결과를 같은 흐름으로 보여 줌 (ERP는 안 바뀜)">
+            시연 재생 {REPLAY ? '켜짐' : '꺼짐'}
+          </button>
+          <button className="dev-toggle" onClick={toggleDev} title="개발할 때 영역별 색과 파일 이름 표시. 시연 땐 끄기">
+            개발 색상 {dev ? '켜짐' : '꺼짐'}
+          </button>
+        </details>}
         {ERP_URL && <a className="erp-link" href={`${ERP_URL}/desk/erp-copilot`} target="_blank" rel="noreferrer">ERPNext에서 열기 ↗</a>}
       </aside>
   )
@@ -188,7 +189,7 @@ export default function App() {
           {route.page === 'home' && INTERNAL && <InternalHome batch={batch} onRefresh={refreshPending} />}
           {route.page === 'home' && !INTERNAL && <DashboardView go={go} batch={batch} onRefresh={refreshPending} />}
           {route.page === 'quality' && <QualityView go={go} />}
-          {route.page === 'impact' && <Suspense fallback={<p role="status">영향 연결을 준비하는 중…</p>}>
+          {route.page === 'impact' && <Suspense fallback={<p role="status">제품과 고객을 찾는 중…</p>}>
             <ImpactView batch={batch} initialNode={route.node} onBatch={(b) => go('impact', b)} onSource={setSource} />
           </Suspense>}
           {route.page === 'flow' && <FlowView key={route.semiconductor ? 'demo' : 'erp'} semiconductor={route.semiconductor} initialDoc={route.doc} initialNode={route.node} batch={batch} onBatch={(b) => go('flow', b)} onSource={setSource} />}

@@ -1,3 +1,4 @@
+import { lotStatus } from './lotStatus'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { LOT_LIMIT, lotDirectory, REPLAY, type Lot } from './api'
@@ -58,7 +59,7 @@ function LotDialog({ current, onSelect, close }: Props & { close: () => void }) 
   }, [refresh])
 
   const matches = items.filter(item =>
-    (filter === '전체' || (filter === '사용 중지') === item.disabled) &&
+    (filter === '전체' || filter === lotStatus(item.disabled)) &&
     [item.batch_no, item.item_code].some(value => normalize(value).includes(normalize(query)))
   ).sort((a, b) => Number(b.batch_no === current) - Number(a.batch_no === current) ||
     b.batch_no.localeCompare(a.batch_no, 'ko', { numeric: true }))
@@ -70,11 +71,11 @@ function LotDialog({ current, onSelect, close }: Props & { close: () => void }) 
     onClick={e => { if (e.target === e.currentTarget) close() }}>
     <div className="lot-content">
       <header>
-        <div><h2 id={title}>자재 묶음(LOT) 찾기</h2><p>번호나 품목 코드의 일부만 입력해도 찾을 수 있어요.</p></div>
+        <div><h2 id={title}>자재 묶음(LOT) 찾기</h2><p>ERP의 사용 중지 설정을 표시합니다. 검사 결과는 흐름도에서 확인하세요.</p></div>
         <button type="button" className="lot-close" aria-label="닫기" onClick={close}>×</button>
       </header>
       <label className="lot-search"><Icon name="search" />
-        <input type="search" ref={input} aria-label="LOT 번호 또는 품목 코드" placeholder="예시 2411 또는 RD-80" value={query}
+        <input type="search" ref={input} aria-label="LOT 번호 또는 품목 코드" placeholder="자재 번호나 품목 코드의 일부 입력" value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing) return
@@ -93,7 +94,7 @@ function LotDialog({ current, onSelect, close }: Props & { close: () => void }) 
           }} />
       </label>
       <div className="lot-tabs">
-        {['전체', '사용 가능', '사용 중지'].map(name => <button key={name} type="button" aria-pressed={filter === name}
+        {['전체', lotStatus(false), lotStatus(true)].map(name => <button key={name} type="button" aria-pressed={filter === name}
           onClick={() => setFilter(name)}>{name}</button>)}
         <span role="status">{state === 'ready' && matches.length + '개'}</span>
       </div>
@@ -114,7 +115,7 @@ function LotDialog({ current, onSelect, close }: Props & { close: () => void }) 
           }}>
           <span><b>{item.batch_no}</b>{item.batch_no === current && <small>현재 선택</small>}
             <span className="lot-meta">{item.item_code}{item.qty != null && ' · 재고 ' + item.qty.toLocaleString('ko-KR')}</span></span>
-          <span className={item.disabled ? 'pill red' : 'pill green'}>{item.disabled ? '사용 중지' : '사용 가능'}</span>
+          <span className={item.disabled ? 'pill red' : 'pill gray'}>{lotStatus(item.disabled)}</span>
           <Icon name="arrow" size={16} />
         </button>)}
       </div>

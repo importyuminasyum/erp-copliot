@@ -10,11 +10,12 @@ type Props = {
   inspect:(row:Track,stage:number)=>void
   stages:string[]
   qty:(amount:number)=>string
+  marked:number[]
   tone:(status:string)=>string
 }
 
 // 기존 영향 경로와 같이 단계별 열을 고정하고 큐브만 회전해 이름표와 분기선을 분리한다.
-export default function SemiconductorSpace({groups,chosen,stage,inspect,stages,qty,tone}:Props) {
+export default function SemiconductorSpace({groups,chosen,stage,inspect,stages,qty,tone,marked}:Props) {
   const cam = useCamera()
   const {view,size:{width,height}} = cam
   const {zoom,dx,dy} = view
@@ -70,7 +71,7 @@ export default function SemiconductorSpace({groups,chosen,stage,inspect,stages,q
           </g>)}
           {edges.map(({from,to})=>{
             const wire=impactWire(from,to)
-            return <g key={to.id} className={tone(to.row.lot.status)+(to.active?' within':'')}
+            return <g key={to.id} data-answer={to.active && marked.includes(from.i) && marked.includes(to.i) || undefined} className={tone(to.row.lot.status)+(to.active?' within':'')}
               color={to.i<3 ? (to.active?'#bad9ff':'#7398c7'):'var(--line)'}>
               <path d={wire.d} stroke="currentColor" strokeWidth={to.active?2.8:1.7} fill="none"/>
               {to.current && <path className="sc-ray" d={wire.d} stroke="white" strokeWidth="3" pathLength="1" fill="none"/>}
@@ -83,7 +84,7 @@ export default function SemiconductorSpace({groups,chosen,stage,inspect,stages,q
               ? (i===3 ? [row.lot.status,row.lot.applied || '미기록'] : [row.lot.delivery?'출하':'미출하',qty(row.lot.quantity)])
               : [sub]
             const select=()=>inspect(row,i)
-            return <g key={id} role="button" tabIndex={0} data-block={id} aria-pressed={current}
+            return <g key={id} role="button" tabIndex={0} data-block={id} data-answer={active && marked.includes(i) || undefined} aria-pressed={current}
               aria-label={[stages[i],row.product.item,row.lot.number,title,sub].join(' ')}
               className={'sc-block '+tone(row.lot.status)+(active?' within':'')+(current?' current':'')}
               color={color || 'var(--line)'}

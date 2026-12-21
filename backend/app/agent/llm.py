@@ -90,16 +90,17 @@ def parse_json(text: str) -> dict:
     raise LLMError("LLM 답에서 JSON을 찾지 못함")
 
 
-def _ollama(messages: list[dict], schema: dict | None, think: bool, temperature: float) -> str:
+def _ollama(messages: list[dict], schema: dict | None, think: bool, temperature: float,
+            *, timeout: float | None = None) -> str:
     body = {"model": MODEL, "messages": messages, "stream": False, "think": think,
             "options": {"temperature": temperature}}
     if schema is not None:
         body["format"] = schema
-    r = _http.post(f"{ROOT}/api/chat", json=body)
+    r = _http.post(f"{ROOT}/api/chat", json=body, **({"timeout": timeout} if timeout else {}))
     # 일부 MLX 배포판에는 구조화 출력 라이브러리가 없다. 스키마는 이미 메시지에 있다.
     if schema is not None and r.status_code == 501 and "structured output is unavailable" in r.text.lower():
         body.pop("format")
-        r = _http.post(f"{ROOT}/api/chat", json=body)
+        r = _http.post(f"{ROOT}/api/chat", json=body, **({"timeout": timeout} if timeout else {}))
     if r.status_code != 200:
         raise LLMError(f"Ollama 오류 {r.status_code}: {r.text[:200]}")
     return r.json()["message"]["content"]

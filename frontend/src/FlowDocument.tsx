@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import FlowQuestion from './FlowQuestion'
 import { DocumentCompare } from './CompareView'
 import OriginalPreview from './OriginalPreview'
 import type { Flow } from './FlowView'
@@ -11,7 +12,7 @@ type Props = {
   flow: Flow
   source: Source | null
   doc: FlowDoc
-  onSelect: (id: string) => void
+  onSelect: (id: string, number?:string) => void
   onClose?: () => void
   onPreview?: () => void
   selectedNumber?: string
@@ -20,7 +21,7 @@ type Props = {
 export default function FlowDocument({ flow, source, doc: d, onSelect, onClose, onPreview, selectedNumber }: Props) {
   const [preview, setPreview] = useState(false)
   if (preview) return <div className="fl-panel">
-    <OriginalPreview lot={flow.lot} doc={d} source={source} initialNumber={selectedNumber} onBack={() => setPreview(false)} />
+    <OriginalPreview question={number=><FlowQuestion flow={flow} source={source} doc={d} number={number}/>} lot={flow.lot} doc={d} source={source} initialNumber={selectedNumber} onBack={() => setPreview(false)} />
   </div>
   const byId = new Map(flow.docs.map(doc => [doc.id, doc]))
   const name = (id: string) => id === 'stage:material' ? 'LOT ' + flow.lot : byId.get(id)?.label ?? id
@@ -41,6 +42,7 @@ export default function FlowDocument({ flow, source, doc: d, onSelect, onClose, 
         {(d.url || d.kind === 'change_request') && <button className="go" onClick={onPreview ?? (() => setPreview(true))}>원본 보기</button>}
         {onClose && <button onClick={onClose}>닫기</button>}
       </div>
+      <FlowQuestion flow={flow} source={source} doc={d} number={selectedNumber} onDoc={onSelect} />
       <dl>
         {selectedNumber && d.numbers.includes(selectedNumber) && d.count > 1 &&
           <><dt>선택 전표</dt><dd className="mono"><strong>{selectedNumber}</strong></dd></>}

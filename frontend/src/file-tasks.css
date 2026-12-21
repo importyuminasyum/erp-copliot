@@ -1,0 +1,18 @@
+.file-tasks { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+.file-tasks a { display: flex; align-items: center; gap: 9px; padding: 12px; text-align: left; border: 1px solid #d5deeb; background: white; color: #28456a; border-radius: 10px; text-decoration: none; font-size: 14px; }
+.file-tasks a:hover { border-color: #657db0; background: #f8fbff; }
+.file-tasks a svg { flex: none; color: #435fb3; }
+.file-tasks a small { display: block; margin-top: 3px; color: #516680; font-size: 12px; }
+.file-tasks.alternatives { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.file-tasks.alternatives a { padding: 17px; }
+.file-heading { font-size: 15px; margin: 0; }
+.input-card .sample-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.agent-start .sample-files { flex-basis: 100%; justify-content: center; padding-top: 18px; border-top: 1px solid #e1e9f3; margin-top: 12px; }
+.input-card.agent-start .primary { background: #2558c7; border-color: #2558c7; padding: 11px 24px; font-weight: 600; }
+.agent-start .agent-intro p { margin-bottom: 4px; font-size: 14px; word-break: keep-all; }
+@media(max-width: 640px) {
+  .file-tasks, .file-tasks.alternatives { grid-template-columns: 1fr; }
+  .file-tasks a, .file-tasks.alternatives a { padding: 10px 12px; font-size: 13px; }
+  .file-tasks a small { display: inline; margin-left: 8px; }
+  .agent-start .sample-files { width: 100%; }
+}

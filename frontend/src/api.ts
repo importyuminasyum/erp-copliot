@@ -203,8 +203,14 @@ export const qualityInspections = () => (REPLAY ? R.quality() : call<Inspection[
 
 export type ChatMode = 'auto' | 'erp' | 'guide' | 'general'
 export type ChatEvent = {
+  brief?: { missing: {kind:string; label:string; dept:string; why:string}[]; limited:string[]; tasks:string[] }
+  check?: string
   text?: string; router?: string; source?: string; lot?: string | null; node?: string | null
   engineering?: boolean
+  references?: {id:string; number:string}[]
+  answer_nodes?: string[]
+  flow_scope?: 'serial'|'supplier'|'unshipped'|'shipped'|'stock'|'inspection'
+  flow_doc?:string
   purchase?: {name:string; kind:PurchaseKind}
   trace?: { paths: OriginPath[]; summary: string }
   guide?: { title: string; manual: string; references: { name: string; url: string }[] }
@@ -212,7 +218,8 @@ export type ChatEvent = {
   document?: string | null; error?: string; done?: boolean; reset?: boolean
 }
 type ChatRequest = {
-  question: string; mode: ChatMode; lot?: string; focus_id?: string; run_id?: string
+  department?: { team: string; to?: string; strength?: 'strong'|'weak' }
+  question: string; mode: ChatMode; lot?: string; focus_id?: string; focus_number?: string; run_id?: string
   history: {role: 'user' | 'assistant'; content: string}[]
 }
 
@@ -289,4 +296,22 @@ export function scanDocument(file: File) {
 export function reviewScan(pages: string[], kind: ScanKind, number: string) {
   return call<ScanReview>('/agent/scan/review', { method:'POST', headers:{ 'Content-Type':'application/json' },
     body:JSON.stringify({ pages, kind, number, confirmed:true }) })
+}
+
+export async function engineeringIntent(question:string, signal:AbortSignal) {
+  if (INTERNAL || REPLAY) return 'unknown'
+  try {
+    const response=await apiFetch(API+'/agent/engineering/intent',{
+      method:'POST', signal:AbortSignal.any([signal,AbortSignal.timeout(12000)]),
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({question}),
+    })
+    if (!response.ok) return 'unknown'
+    const {intent}:{intent:unknown}=await response.json()
+    switch(intent) {
+      case 'production': case 'shipment': case 'release': case 'request': case 'change': return intent
+      default: return 'unknown'
+    }
+  } catch {
+    return 'unknown'
+  }
 }

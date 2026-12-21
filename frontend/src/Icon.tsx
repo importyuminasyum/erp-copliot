@@ -1,4 +1,8 @@
 const icons = {
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1M12 17v.1',
+  factory: 'M3 21V4h4l1 9 6-4v4l7-4v12H3M7 17h1m4 0h1m4 0h1',
+  product: 'M12 2 3 7v10l9 5 9-5V7L12 2M3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+  customer: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2',
   search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
   refresh: 'M20 9a8 8 0 1 0 0 6M20 3v6h-6',
   arrow: 'M5 12h14M13 6l6 6-6 6',

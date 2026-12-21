@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Flow } from './FlowView'
+import type { AnswerMarks } from './answerMarks'
 import type { ImpactNode } from './types'
 import { traceLayout, withSuppliers, type Trace } from './traceLayout'
 import './flow-trace.css'
@@ -24,6 +25,7 @@ type Doc = Flow['docs'][number]
 export type TraceProps = {
   flow: Flow
   stageOf: (kind: string) => string
+  marks: AnswerMarks | null
   failure?: Doc
   onDoc: (id: string, number?: string) => void
   onStage: (id: string, onlyGaps?: boolean) => void
@@ -79,12 +81,12 @@ function useWires(trace: Trace) {
 
 type PortNode = ImpactNode | { kind: 'supplier'; id: string; label: string }
 
-export default function FlowTrace({ flow, stageOf, failure, onDoc, onStage, selection, selectedStage, onNode, onReset, pinned, onPin }: TraceProps) {
+export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStage, selection, selectedStage, onNode, onReset, pinned, onPin }: TraceProps) {
   const { suppliers, trace } = useMemo(() => withSuppliers(flow), [flow])
   const { map, wires } = useWires(trace)
   // 경로를 미리 보는 동안에도 오른쪽 패널이 가리키는 선택은 유지한다.
   const [peekId, setPeekId] = useState<string | null>(null)
-  const focusId = pinned ?? peekId
+  const focusId = pinned ?? (marks ? null : peekId)
   const peek = suppliers.find(n => n.id === focusId) ?? trace.nodes.find(n => n.id === focusId)
   const pathId = peek?.id ?? selection
   const { rows, tallest, related, shippedPath } = traceLayout(trace, pathId)
@@ -96,7 +98,7 @@ export default function FlowTrace({ flow, stageOf, failure, onDoc, onStage, sele
   const supplierPath = peek?.kind === 'supplier'
   const customers = supplierPath ? trace.nodes.filter(n => n.kind === 'customer' && related.has(n.id)) : []
   // 고객까지 이어지는 분기만 강조한다. 출하 기록이 없으면 확인된 생산 경로까지 표시한다.
-  const active = (id: string) => !pathId || (related.has(id) && (!customers.length || shippedPath.has(id)))
+  const active = (id: string) => marks ? marks.ids.has(id) : !pathId || (related.has(id) && (!customers.length || shippedPath.has(id)))
   const claim = (n: ImpactNode) => openClaims.find(d => d.serial === n.label)
   const badge = (n: PortNode) => {
     if (n.kind === 'supplier') return ''
@@ -128,7 +130,7 @@ export default function FlowTrace({ flow, stageOf, failure, onDoc, onStage, sele
       n.kind === 'lot' ? failure ? 'fault' : '' : shippedPath.has(n.id) ? 'sent' : ''
     const label = badge(n)
     const isPinned = pinned === n.id
-    return <button key={n.id} data-port={n.id} data-path-only={onPin ? '' : undefined}
+    return <button key={n.id} data-port={n.id} data-answer={marks?.ids.has(n.id)||undefined} data-path-only={onPin ? '' : undefined}
       aria-pressed={onPin ? isPinned : n.id === selection}
       title={onPin ? (isPinned ? '경로 고정 해제' : '원본을 유지하고 영향 경로 고정') : undefined}
       className={['trace-node', cls, active(n.id) ? '' : 'dim'].join(' ')}
@@ -201,6 +203,11 @@ export default function FlowTrace({ flow, stageOf, failure, onDoc, onStage, sele
         </span>}
       </div>
       <div className="step-docs">
+        {marks?.documents.filter(d=>d.stage===s.id).slice(0,3).map(d=>
+          <button className="answer-doc" key={JSON.stringify([d.id,d.number])} data-answer-doc={d.id}
+            onClick={()=>onDoc(d.id,flow.docs.find(x=>x.id===d.id)?.numbers.includes(d.number)?d.number:undefined)}>
+            {d.label}<small>{d.number}</small>
+          </button>)}
         <button className="step-count" aria-label={name + ' 문서 ' + docs + '건'} onClick={() => onStage(s.id)}>문서 {docs}건 ›</button>
         {missing.length ? <button className="step-missing" aria-label={name + ' 누락 ' + missing.length + '건 ' + missing.map(m => m.label).join(', ')} onClick={() => onStage(s.id,true)}>
           <b>누락 {missing.length}건</b><span>{missing.map(m => m.label).join(' · ')}</span>
@@ -215,6 +222,7 @@ export default function FlowTrace({ flow, stageOf, failure, onDoc, onStage, sele
   }
   return <section className="trace-panel" aria-label="업무 흐름과 제품별 영향 범위">
     <div className="trace-legend">
+      {marks && <span style={{color:'#007861',fontWeight:700}}>◆ 답변 관련 항목</span>}
       {failure && <span className="fault-key">문제 발견</span>}
       {outputs.some(n => n.shipped) && <span className="sent-key">고객 출하 경로</span>}
       <span className="other-key">그 외 연결</span>
@@ -229,15 +237,16 @@ export default function FlowTrace({ flow, stageOf, failure, onDoc, onStage, sele
       <div className="trace-map" role="list" ref={map}>
         <svg className="trace-lines" aria-hidden="true">
           <defs>
-            {['sent','other'].map(key => <marker id={'end-' + key} key={key} markerWidth="5" markerHeight="5" refX="4.6" refY="2.5" orient="auto">
-              <path d="M0 0 L5 2.5 L0 5 Z" fill={key === 'sent' ? '#d05916' : '#6984af'} />
+            {['sent','other','answer'].map(key => <marker id={'end-' + key} key={key} markerWidth="5" markerHeight="5" refX="4.6" refY="2.5" orient="auto">
+              <path d="M0 0 L5 2.5 L0 5 Z" fill={key==='answer'?'#008870':key === 'sent' ? '#d05916' : '#6984af'} />
             </marker>)}
           </defs>
           {[...paths.values()].map(({from,to,d}) => {
             const hot = shippedPath.has(to) && (!from.startsWith('supplier:') || from === pathId)
-            return <path key={d} className={'trace-wire' + (hot ? ' sent' : '')}
+            const answered=marks && active(from) && active(to)
+            return <path key={d} data-answer={answered||undefined} data-wire={from+'>'+to} className={'trace-wire' + (hot ? ' sent' : '')}
               opacity={active(from) && active(to) ? 1 : 0.13} d={d}
-              markerEnd={hot ? 'url(#end-sent)' : 'url(#end-other)'} />
+              markerEnd={answered?'url(#end-answer)':hot ? 'url(#end-sent)' : 'url(#end-other)'} />
           })}
         </svg>
         {flow.stages.map(stageCard)}

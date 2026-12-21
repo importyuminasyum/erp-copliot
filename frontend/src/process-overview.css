@@ -61,6 +61,14 @@ body:has(.flow-divider.dragging) { cursor:col-resize; user-select:none; }
 .fl-viewbar .fl-space { display:inline-flex; gap:5px; align-items:center; font-weight:650; }
 .fl-viewbar .fl-space[aria-pressed=true] { color:#fff; background:#163661; }
 @media(max-width:520px) {
-  .flow-page .fl-viewbar .fl-mode { display:grid; grid-template-columns:1fr 1fr; width:100%; }
   .fl-viewbar .fl-space { justify-content:center; }
+}
+@media (max-width: 679px) {
+  .flow-page .toolbar form { gap: 6px; }
+  .flow-page .toolbar form #flow-lot { width: 100px; min-width: 0; flex: 1; }
+  .flow-page .toolbar form .fl-examples { margin-left: auto; }
+  .flow-page .fl-viewbar .fl-mode { display: flex; width: 100%; flex-wrap: wrap; }
+  .flow-page .fl-viewbar .fl-mode button { width: auto; flex: 1 1 29%; font-size: 12px; padding-inline: 2px; white-space: nowrap; }
+  .flow-page .fl-viewbar .fl-mode button:nth-child(-n+2) { flex-basis: 45%; }
+  .flow-page .fl-shortcuts a { font-size: 12px; }
 }
