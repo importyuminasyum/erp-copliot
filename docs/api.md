@@ -40,13 +40,18 @@ POST /agent/chat에서 mode는 erp, history는 빈 배열로 보냅니다. 부�
 ## 시연용 업무 흐름과 변경 요청
 
 - `GET /batches/{batch_no}/flow`의 `actions`는 해당 LOT의 입고 불합격 또는 근거가 확인된 재검사 불합격 요청이 있을 때만 반환한다. 단순 본문 언급이나 거절된 요청만으로는 조치를 권장하지 않는다.
-- 업무 흐름의 `unavailable`은 ERP에서 조회할 수 없었거나 일부만 조회한 문서 종류다. `missing`과 누락 건수에서 제외한다.
+- 업무 흐름의 `unavailable`은 ERP에서 조회할 수 없었거나 일부만 조회한 문서 종류다. 해당 건은 누락으로 세지 않는다. 별도 입고 행에서 실제로 빠진 연결은 `missing[].documents`에 해당 전표 번호를 표시한다.
+- `outputs[].shipping_status`와 추적 제품의 `shipping_status`는 출하 확인(`shipped`), 조회한 기록 없음(`none`), 조회 제한(`restricted`)을 구별한다. 제한된 고객과 출하 번호는 반환하지 않는다.
+- `docs[].rows`는 구매 요청·발주·입고의 관련 품목 행이다. 합계가 없으면 `received_qty`를 0으로 변환하지 않는다. `engineering[].proofs`는 [생산 시점의 실제 ECN 증빙](engineering.md)을 참조한다.
 - `GET /eval/results`에는 새 평가부터 규칙 대체 건수(`fallbacks`), 캐시 사용 건수(`cached`), 개별 처리 시간(`cases[].seconds`)을 포함한다.
 - `POST /agent/runs`의 검사 결과에서 문서 식별 근거 부족, ERP 대상 불일치, 중요 판정 충돌은 `outcome = 사람 확인 필요`로 종료한다. 보류 이유는 마지막 단계의 `detail`에 표시한다. 이때 변경 요청과 승인 대기는 생성하지 않는다.
 
 각 수치 판정의 `checks[].evidence`는 해당 항목에 사용한 원문과 페이지다. 숫자가 없어 건너뛴 항목이나 규칙 교차 확인이 있어도 판정에 사용한 근거를 표시한다.
 
-승인 직전 문서와 현재 ERP의 LOT·품목을 다시 대조한다. 조회 실패나 불일치 시 ERP 쓰기를 건너뛰고 각 작업의 `erp_result`와 감사 기록에 실패 사유를 남긴다.
+승인 직전에 LOT·품목·사용 중지 상태와 현재 재고·출하·고객·연결 경로를 다시 대조한다. 대상 불일치 또는 영향 조회 실패 시 ERP 쓰기를 건너뛰고 각 작업의 `erp_result`와 감사 기록에 사유를 남긴다.
+
+- 최초 승인 시 `review_version`은 생략할 수 있다. 응답의 `status`가 `대기`이면 ERP에 반영하지 않았다. 변경된 근거는 `evidence.impact`, 직전 상태와 경로 차이는 `evidence.review`, 조회 시각은 `evidence.checked_at`에서 확인한다.
+- 담당자가 변경 내용을 확인하면 `evidence.review.version` 값을 `review_version`으로 포함해 다시 승인한다. 이전 버전은 HTTP 409를 반환한다. 재조회 결과가 다시 바뀌면 새 버전으로 대기한다. 클라이언트는 응답 상태가 `승인·반영`일 때만 완료로 표시한다.
 
 ## 영향 범위 응답 예시
 
@@ -62,14 +67,14 @@ POST /agent/chat에서 mode는 erp, history는 빈 배열로 보냅니다. 부�
 }
 ```
 
-## 승인 시 ERPNext에 반영하는 것 (12/10 확인)
+## 승인 시 ERPNext에 반영하는 작업
 
-LOT 불합격 변경 요청(예: CR-1041)을 승인하면:
+불합격 LOT의 변경 요청을 승인하면 현재 상태를 다시 조회하고 대상이 일치할 때 다음 작업을 진행한다.
 
-1. `PUT /api/resource/Batch/{batch_no}` `{"disabled": 1}` → 이후 이 LOT는 생산·출고에 쓸 수 없음 (확인함)
-2. `POST /api/resource/Comment` 로 LOT에 기록 남기기: 변경 요청 번호, 근거 문서, 측정값 (확인함)
+1. `PUT /api/resource/Batch/{batch_no}`에 `{"disabled": 1}`을 전송한다. 이미 사용 중지된 LOT는 댓글만 제안할 수 있다.
+2. `POST /api/method/frappe.desk.form.utils.add_comment`로 대상 LOT의 문서 화면에 판정 근거와 `[Copilot-{run_id}]` 표시를 남긴다. 사내 모드에서는 로그인한 ERP 계정으로 요청한다.
 
-주의: 입고 때 이미 품질검사가 붙은 입고 건에는 품질검사를 하나 더 만들 수 없습니다. 그래서 불합격은 "LOT 사용 중지 + 기록"으로 반영합니다.
+부분 반영 시 재처리는 `GET /api/method/frappe.desk.form.load.get_docinfo`로 같은 LOT의 댓글과 실행 표시를 대조한다. LOT를 다시 중지하거나 해제하지 않는다. 댓글을 확인할 수 없으면 재등록을 중단한다. [상태별 대응](internal-mode.md)을 참고한다.
 
 ## ERPNext에서 읽는 것
 
@@ -86,14 +91,17 @@ LOT 불합격 변경 요청(예: CR-1041)을 승인하면:
 | --- | --- | --- | --- |
 | GET | `/agent/status` | LLM 켜짐 여부, 모델 이름 | 구현됨 |
 | GET | `/agent/samples` | 예시 성적서 목록 | 구현됨 |
-| POST | `/agent/runs` | 성적서(`file` 또는 `sample`) → 에이전트 실행, 승인 대기에서 멈춤 | 구현됨 |
+| POST | `/agent/runs` | 성적서 PDF `file` 또는 시연 전용 `sample` → 검사 후 변경 제안이 있을 때 승인 대기 | 구현됨 |
 | GET | `/agent/runs/{run_id}` | 실행 단계·추출값·근거·판정·영향 | 구현됨 |
 | GET | `/change-requests` | 변경 요청 목록 | 구현됨 |
-| POST | `/change-requests/{id}/approve` | `{by, reason}` → 승인, ERPNext 반영(LOT 사용 중지 + 댓글) | 구현됨 |
+| POST | `/change-requests/{id}/approve` | `{by, reason, review_version?}` → 영향 재확인 또는 승인·반영 | 구현됨 |
 | POST | `/change-requests/{id}/reject` | `{by, reason}` 사유 필수 | 구현됨 |
+| POST | `/change-requests/{id}/recover` | 부분 반영·반영 확인 필요 상태에서 사유 `reason` 필수. 시연 인증이 꺼져 있으면 `by`도 필수 | 구현됨 |
 | GET | `/audit-logs` | AI·사람이 한 일 기록 | 구현됨 |
 | GET | `/auth/mode` | 로그인 기능 켜짐 여부, 승인 역할 | 구현됨 |
 | POST | `/auth/login` | `{usr, pwd}` → ERPNext 계정 확인 후 토큰 (AUTH_MODE=erpnext) | 구현됨, 기본 꺼짐 |
+| GET | `/auth/me` | 사내 모드에서 로그인한 계정·역할과 승인·감사 가능 여부 | 구현됨 |
+| POST | `/auth/logout` | 사내 모드에서 현재 코파일럿 세션 종료 | 구현됨 |
 | GET | `/agent/runs/{id}/document` | 원본 PDF | 구현됨 |
 | GET | `/eval/results` | 평가 결과 | 구현됨 |
 | GET | `/quality/inspections` | 입고 검사 이력 (공급사 품질 이력 화면) | 구현됨 |
@@ -101,7 +109,7 @@ LOT 불합격 변경 요청(예: CR-1041)을 승인하면:
 | GET | `/eval/history` | 추출기 개선 기록 (세트별 점수) | 구현됨 |
 
 에이전트 흐름(LangGraph, 순서 고정): 문서 읽기 → 값 추출(LLM, 꺼지면 규칙) → 판정(코드) → ERP 조회·영향 분석 → 변경 요청 → `interrupt`로 승인 대기 → ERP 반영/거절.
-승인 대기 상태는 `backend/data/agent_checkpoints.db`에 저장돼 서버를 다시 켜도 이어집니다.
+승인 대기 체크포인트는 데이터 폴더의 `agent_checkpoints.db`에 저장한다. 기본 시연 경로는 `backend/data`, 사내 모드는 `COPILOT_PRODUCTION_DIR`이다. 사내 모드의 ERP 세션이 종료되면 401, ERP에서 직접 조회를 거부하면 403, 접근 범위 밖 검사 기록을 요청하면 404가 반환될 수 있다.
 LLM이 문서에 없는 값을 내면(근거 줄을 못 찾으면) 그 값은 판정에 쓰지 않고 "판정 불가"가 됩니다.
 
 ## 문서 역추적과 업무 지원
