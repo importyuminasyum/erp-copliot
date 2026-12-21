@@ -1,25 +1,31 @@
-# API 명세 (초안, 12/11 회의에서 확정)
+# ERP Copilot API
 
-화면과 에이전트는 이 API만 씁니다. 바꿀 때는 이 문서를 먼저 고치고 구현합니다.
+실행 중인 서버의 [API 문서](http://localhost:8001/docs)와 [라우트 정의](../backend/app/main.py)에서 요청 형식을 확인합니다.
 
-## 백엔드 API
+## 자주 쓰는 API
 
-| 메서드 | 경로 | 하는 일 | 쓰는 쪽 |
-| --- | --- | --- | --- |
-| POST | `/auth/login` | 로그인 | 화면 |
-| POST | `/documents` | 성적서 PDF 업로드 → `document_id` | 화면 |
-| GET | `/documents/{id}` | 문서 정보, 추출 결과 | 화면, 에이전트 |
-| POST | `/agent/extract` | 에이전트 ① 실행: 성적서 → 변경 요청 | 화면 |
-| GET | `/change-requests?status=대기` | 변경 요청 목록 | 화면 |
-| GET | `/change-requests/{id}` | 변경 요청 상세 (변경 전·후, 근거, 신뢰도) | 화면 |
-| POST | `/change-requests` | 변경 요청 만들기 | 에이전트 |
-| POST | `/change-requests/{id}/approve` | 승인 → ERP 반영 | 화면 |
-| POST | `/change-requests/{id}/reject` | 반려 (`reason` 필수) | 화면 |
-| GET | `/batches/{batch_no}` | LOT 정보 — **구현됨** | 화면, 에이전트 |
-| GET | `/batches/{batch_no}/impact` | 영향 범위: 모듈·로봇·고객 (중복 제거) — **구현됨** | 화면, 에이전트 |
-| GET | `/boms/{item_code}` | BOM 트리: 하위 품목·추적 방식·재고·LOT 상태 — **구현됨** | 화면, 에이전트 |
-| POST | `/agent/impact` | 에이전트 ② 실행: 영향 + 조치안 | 화면 |
-| GET | `/audit-logs` | 승인·반려·에이전트 실행 기록 | 화면(관리자) |
+| 메서드 | 경로 | 하는 일 |
+| --- | --- | --- |
+| GET | /health | 서버 상태 |
+| GET | /auth/mode | 시연 또는 사내 환경과 인증 방식 |
+| GET | /batches/{batch_no}/flow | LOT 기준 부서, 문서, 연결, 누락과 조회 제한 |
+| GET | /batches/{batch_no}/flow/original | doc_id, number로 원본 조회 |
+| GET | /batches/{batch_no}/impact | 모듈, 제품과 고객 영향 범위 |
+| GET | /boms/{item_code} | 품목별 BOM 트리 |
+| POST | /agent/chat | 채팅 및 흐름도 설명 |
+| POST | /agent/runs | 성적서 검사 실행 |
+| GET | /change-requests | 변경 요청 조회 |
+| GET | /audit-logs | 감사 기록 조회 |
+
+## 부서와 연결선 설명
+
+POST /agent/chat에서 mode는 erp, history는 빈 배열로 보냅니다. 부서는 team만 지정합니다. 연결선은 to와 strength(strong 또는 weak)를 함께 지정합니다. focus_id, focus_number, run_id를 섞지 않습니다.
+
+~~~json
+{"mode":"erp","lot":"R-2412-03","department":{"team":"설계","to":"생산","strength":"strong"},"question":"업무 흐름을 설명해 주세요.","history":[]}
+~~~
+
+서버가 선택한 LOT의 문서와 연결을 다시 조회합니다. NDJSON 첫 응답의 text는 설명, references는 근거 문서, brief는 missing(누락), limited(조회 제한), tasks(권장 업무)를 담습니다. 필요한 경우 후속 응답에서 check와 router를 전달합니다. 마지막 응답에는 done이 들어갑니다. 조회 실패 시 error를 표시합니다. 이 경로는 ERP를 수정하지 않습니다.
 
 ## 에이전트 채팅
 
@@ -74,18 +80,7 @@ LOT 불합격 변경 요청(예: CR-1041)을 승인하면:
 | 정방향 추적 | `POST /api/method/frappe.desk.query_report.run` 리포트 `Serial No and Batch Traceability`, `traceability_direction: Forward` |
 | BOM | `GET /api/resource/BOM/{name}` |
 
-## 에이전트 도구 → 백엔드 API
-
-| 도구 (`agent/erp_copilot_agent/tools.py`) | 호출 API |
-| --- | --- |
-| `read_document` | `GET /documents/{id}` |
-| `find_item` | 백엔드 품목 검색 (예정) |
-| `get_batch` | `GET /batches/{batch_no}` |
-| `trace_batch_forward` | `GET /batches/{batch_no}/impact` |
-| `create_change_request` | `POST /change-requests` |
-
-
-## 구현 현황 (12/11)
+## 성적서 및 승인 API
 
 | 메서드 | 경로 | 하는 일 | 상태 |
 | --- | --- | --- | --- |
