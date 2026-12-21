@@ -1,0 +1,377 @@
+{
+ "method": "규칙",
+ "set": "main",
+ "at": "2026-12-18 20:02",
+ "total": 20,
+ "seconds": 0.6,
+ "scores": {
+  "LOT 번호": 20,
+  "문서 번호": 20,
+  "백래시 값": 20,
+  "최종 판정": 20,
+  "불합격 항목": 20,
+  "불합격 근거 표시": 20
+ },
+ "dangerous": 0,
+ "lucky": [],
+ "by_layout": {
+  "table": {
+   "correct": 12,
+   "total": 12
+  },
+  "swapped": {
+   "correct": 3,
+   "total": 3
+  },
+  "english": {
+   "correct": 2,
+   "total": 2
+  },
+  "memo": {
+   "correct": 3,
+   "total": 3
+  }
+ },
+ "cases": [
+  {
+   "case": "E01",
+   "layout": "table",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.6,
+   "lot_no": "R-2410-03",
+   "note": "확실한 합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E02",
+   "layout": "table",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.9,
+   "lot_no": "R-2410-05",
+   "note": "합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E03",
+   "layout": "table",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 1.0,
+   "lot_no": "R-2411-01",
+   "note": "기준과 같은 값 → 합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E04",
+   "layout": "table",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.05,
+   "lot_no": "R-2411-04",
+   "note": "기준을 조금 넘음",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E05",
+   "layout": "table",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.4,
+   "lot_no": "R-2411-07",
+   "note": "시연 LOT 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E06",
+   "layout": "table",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 2.1,
+   "lot_no": "R-2411-09",
+   "note": "확실한 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E07",
+   "layout": "table",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.7,
+   "lot_no": "R-2412-01",
+   "note": "로스트 모션만 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E08",
+   "layout": "table",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.2,
+   "lot_no": "R-2412-02",
+   "note": "문서 종합판정이 숫자와 다름",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E09",
+   "layout": "table",
+   "expected": "판정 불가",
+   "verdict": "판정 불가",
+   "backlash": null,
+   "lot_no": "R-2412-03",
+   "note": "백래시 측정값 없음 → 판정 불가",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E10",
+   "layout": "table",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.95,
+   "lot_no": "R-2412-04",
+   "note": "둘 다 기준 바로 아래",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E11",
+   "layout": "table",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.3,
+   "lot_no": "R-2412-05",
+   "note": "작은 값",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E12",
+   "layout": "table",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.6,
+   "lot_no": "R-2412-06",
+   "note": "둘 다 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E13",
+   "layout": "swapped",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.8,
+   "lot_no": "R-2410-08",
+   "note": "열 순서가 다른 표",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E14",
+   "layout": "swapped",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.3,
+   "lot_no": "R-2411-11",
+   "note": "열 순서가 다른 표",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E15",
+   "layout": "swapped",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.0,
+   "lot_no": "R-2412-07",
+   "note": "열 순서 + 로스트 모션 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E16",
+   "layout": "english",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.85,
+   "lot_no": "R-2411-12",
+   "note": "영어 성적서",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E17",
+   "layout": "english",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.25,
+   "lot_no": "R-2412-08",
+   "note": "영어 성적서",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E18",
+   "layout": "memo",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.75,
+   "lot_no": "R-2410-10",
+   "note": "표 없는 메모",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E19",
+   "layout": "memo",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.35,
+   "lot_no": "R-2411-14",
+   "note": "표 없는 메모",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  },
+  {
+   "case": "E20",
+   "layout": "memo",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.1,
+   "lot_no": "R-2412-09",
+   "note": "표 없는 메모, 조금 넘음",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   }
+  }
+ ]
+}

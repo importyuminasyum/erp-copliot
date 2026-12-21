@@ -1,0 +1,194 @@
+{
+ "method": "LLM qwen3.5:4b + 규칙 교차 확인",
+ "set": "audit",
+ "at": "2026-12-21 01:44",
+ "total": 6,
+ "seconds": 47.2,
+ "fallbacks": 0,
+ "cached": 0,
+ "scores": {
+  "LOT 번호": 6,
+  "문서 번호": 6,
+  "백래시 값": 5,
+  "최종 판정": 5,
+  "불합격 항목": 6,
+  "불합격 근거 표시": 6
+ },
+ "dangerous": 0,
+ "lucky": [],
+ "by_layout": {
+  "상한 경계": {
+   "correct": 0,
+   "total": 1
+  },
+  "실측 우선 초과": {
+   "correct": 1,
+   "total": 1
+  },
+  "하한 경계": {
+   "correct": 1,
+   "total": 1
+  },
+  "재검 후 이탈": {
+   "correct": 1,
+   "total": 1
+  },
+  "단위 환산 미만": {
+   "correct": 1,
+   "total": 1
+  },
+  "측정 누락": {
+   "correct": 1,
+   "total": 1
+  }
+ },
+ "cases": [
+  {
+   "case": "N80",
+   "layout": "상한 경계",
+   "expected": "합격",
+   "verdict": "확인 필요",
+   "backlash": null,
+   "lot_no": "R-2612-80",
+   "note": "상한 경계",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": false,
+    "verdict": false,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 8.6388,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [
+    "백래시 원문 구조와 모델 추출값 확인 필요",
+    "판정: AI 판정 불가 / 규칙 합격"
+   ],
+   "aligned": []
+  },
+  {
+   "case": "N81",
+   "layout": "실측 우선 초과",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.02,
+   "lot_no": "R-2612-81",
+   "note": "실측 우선 초과",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 7.8784,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": [
+    "백래시 한계표"
+   ]
+  },
+  {
+   "case": "N82",
+   "layout": "하한 경계",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.54,
+   "lot_no": "R-2612-82",
+   "note": "하한 경계",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 6.5401,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": [
+    "백래시 한계표"
+   ]
+  },
+  {
+   "case": "N83",
+   "layout": "재검 후 이탈",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.79,
+   "lot_no": "R-2612-83",
+   "note": "재검 후 이탈",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.7606,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": [
+    "백래시 재측정"
+   ]
+  },
+  {
+   "case": "N84",
+   "layout": "단위 환산 미만",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.8,
+   "lot_no": "R-2612-84",
+   "note": "단위 환산 미만",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 6.5399,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N85",
+   "layout": "측정 누락",
+   "expected": "판정 불가",
+   "verdict": "판정 불가",
+   "backlash": null,
+   "lot_no": "R-2612-85",
+   "note": "측정 누락",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 7.84,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  }
+ ]
+}

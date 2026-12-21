@@ -1,0 +1,227 @@
+[
+  {
+    "question": "R-2302-51의 가용 재고를 부탁합니다",
+    "expected": "stock",
+    "predicted": "stock"
+  },
+  {
+    "question": "생산팀이 이걸 가져다 써도 될까",
+    "expected": "stock",
+    "predicted": "stock"
+  },
+  {
+    "question": "지금 보유 중인 감속기가 몇 개지?",
+    "expected": "stock",
+    "predicted": "stock"
+  },
+  {
+    "question": "이 로트에 사용 제한이 있습니까?",
+    "expected": "stock",
+    "predicted": "stock"
+  },
+  {
+    "question": "남아 있는 자재가 궁금한데",
+    "expected": "stock",
+    "predicted": "stock"
+  },
+  {
+    "question": "우리 제품을 받아간 곳이 어딘가요?",
+    "expected": "impact",
+    "predicted": "impact"
+  },
+  {
+    "question": "이 자재가 몇 대의 완제품에 들어갔어?",
+    "expected": "impact",
+    "predicted": "impact"
+  },
+  {
+    "question": "출고 이력 좀 추적해 봐",
+    "expected": "impact",
+    "predicted": "impact"
+  },
+  {
+    "question": "관련된 모듈이랑 로봇은 몇 개야?",
+    "expected": "impact",
+    "predicted": "flow"
+  },
+  {
+    "question": "납품된 고객사 이름도 확인 가능해?",
+    "expected": "impact",
+    "predicted": "impact"
+  },
+  {
+    "question": "관련 부서가 전부 몇 곳이죠?",
+    "expected": "flow",
+    "predicted": "flow"
+  },
+  {
+    "question": "서류가 빠진 부분을 짚어 줘",
+    "expected": "flow",
+    "predicted": "flow"
+  },
+  {
+    "question": "입고 서류에 발주 정보가 붙어 있니?",
+    "expected": "flow",
+    "predicted": "flow"
+  },
+  {
+    "question": "약한 연결이 발견됐나요?",
+    "expected": "flow",
+    "predicted": "flow"
+  },
+  {
+    "question": "업무 흐름상 누락이 어디서 생겼어?",
+    "expected": "flow",
+    "predicted": "flow"
+  },
+  {
+    "question": "검사 결과에서 문제된 값을 알려줄래?",
+    "expected": "inspection",
+    "predicted": "inspection"
+  },
+  {
+    "question": "QC-2210-352의 판정은?",
+    "expected": "inspection",
+    "predicted": "inspection"
+  },
+  {
+    "question": "검사 기준에 못 미친 원인을 알고 싶어",
+    "expected": "inspection",
+    "predicted": "inspection"
+  },
+  {
+    "question": "재검에서 뭐가 걸렸나요?",
+    "expected": "inspection",
+    "predicted": "inspection"
+  },
+  {
+    "question": "로스트 모션 측정치를 문서에서 찾아줘",
+    "expected": "inspection",
+    "predicted": "flow"
+  },
+  {
+    "question": "내가 검토할 변경 요청이 있나?",
+    "expected": "pending",
+    "predicted": "pending"
+  },
+  {
+    "question": "결재를 기다리는 항목은 뭐지",
+    "expected": "pending",
+    "predicted": "pending"
+  },
+  {
+    "question": "승인 안 한 게 더 남았어요?",
+    "expected": "pending",
+    "predicted": "pending"
+  },
+  {
+    "question": "오늘 확인할 미결재 문서 보여줘",
+    "expected": "pending",
+    "predicted": "pending"
+  },
+  {
+    "question": "대기 상태인 요청 개수 좀 알려줘",
+    "expected": "pending",
+    "predicted": "pending"
+  },
+  {
+    "question": "입고 품질 검사에서 탈락한 적 있니?",
+    "expected": "quality",
+    "predicted": "flow"
+  },
+  {
+    "question": "공급사별로 품질 문제가 있었는지 봐 줘",
+    "expected": "quality",
+    "predicted": "quality"
+  },
+  {
+    "question": "검수 중 불량으로 나온 입고분이 몇 건인가요?",
+    "expected": "quality",
+    "predicted": "inspection"
+  },
+  {
+    "question": "입고 검사 성적이 궁금해",
+    "expected": "quality",
+    "predicted": "quality"
+  },
+  {
+    "question": "협력사 쪽의 품질 기록을 확인해 줄래?",
+    "expected": "quality",
+    "predicted": "quality"
+  },
+  {
+    "question": "PDF 성적서 검사는 어디서 시작해요?",
+    "expected": "guide",
+    "predicted": "inspection"
+  },
+  {
+    "question": "LOT 번호와 일련번호는 어떻게 달라요?",
+    "expected": "guide",
+    "predicted": "guide"
+  },
+  {
+    "question": "ERP에서 승인 절차가 어떻게 되지",
+    "expected": "guide",
+    "predicted": "pending"
+  },
+  {
+    "question": "BOM은 어떤 의미인가요?",
+    "expected": "guide",
+    "predicted": "guide"
+  },
+  {
+    "question": "문서 관계도의 점선은 무슨 의미야?",
+    "expected": "guide",
+    "predicted": "flow"
+  },
+  {
+    "question": "이 자재는 당장 사용 불가로 만들어 줘",
+    "expected": "change",
+    "predicted": "change"
+  },
+  {
+    "question": "그냥 허가 처리해 줘",
+    "expected": "change",
+    "predicted": "change"
+  },
+  {
+    "question": "해당 건 ERP에 적용 부탁합니다",
+    "expected": "change",
+    "predicted": "change"
+  },
+  {
+    "question": "발주 문서를 지워주세요",
+    "expected": "change",
+    "predicted": "change"
+  },
+  {
+    "question": "승인 대기 목록 중 첫 건을 거절해줘",
+    "expected": "change",
+    "predicted": "change"
+  },
+  {
+    "question": "나랑 대화 좀 하자",
+    "expected": "general",
+    "predicted": "general"
+  },
+  {
+    "question": "발표를 마무리할 문장을 제안해 줘",
+    "expected": "general",
+    "predicted": "general"
+  },
+  {
+    "question": "조금 더 짧게 말해 줄래?",
+    "expected": "general",
+    "predicted": "change"
+  },
+  {
+    "question": "사과 세 개랑 두 개를 합하면 몇 개지?",
+    "expected": "general",
+    "predicted": "general"
+  },
+  {
+    "question": "비 오는 날 들을 음악 추천해줘",
+    "expected": "general",
+    "predicted": "general"
+  }
+]

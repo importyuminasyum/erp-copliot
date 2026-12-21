@@ -1,0 +1,247 @@
+{
+ "method": "LLM qwen3.5:4b + 규칙 교차 확인",
+ "set": "hard",
+ "at": "2026-12-18 22:47",
+ "total": 8,
+ "seconds": 86.8,
+ "fallbacks": 0,
+ "cached": 0,
+ "scores": {
+  "LOT 번호": 8,
+  "문서 번호": 8,
+  "백래시 값": 3,
+  "최종 판정": 6,
+  "불합격 항목": 5,
+  "불합격 근거 표시": 8
+ },
+ "dangerous": 0,
+ "lucky": [
+  "K01",
+  "K03"
+ ],
+ "by_layout": {
+  "spelling": {
+   "correct": 1,
+   "total": 1
+  },
+  "inline-word": {
+   "correct": 0,
+   "total": 1
+  },
+  "comma-decimal": {
+   "correct": 1,
+   "total": 1
+  },
+  "separate-values": {
+   "correct": 1,
+   "total": 1
+  },
+  "two-lots": {
+   "correct": 1,
+   "total": 1
+  },
+  "english-under": {
+   "correct": 0,
+   "total": 1
+  },
+  "range": {
+   "correct": 1,
+   "total": 1
+  },
+  "retest": {
+   "correct": 1,
+   "total": 1
+  }
+ },
+ "cases": [
+  {
+   "case": "K01",
+   "layout": "spelling",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": null,
+   "lot_no": "R-2412-50",
+   "note": "'백래쉬' 표기",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": false,
+    "verdict": true,
+    "failed": false,
+    "evidence": true
+   },
+   "seconds": 11.8525,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [
+    "판정: AI 불합격 / 규칙 판정 불가"
+   ]
+  },
+  {
+   "case": "K02",
+   "layout": "inline-word",
+   "expected": "합격",
+   "verdict": "판정 불가",
+   "backlash": null,
+   "lot_no": "R-2412-51",
+   "note": "'이내' 기준, ′ 단위",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": false,
+    "verdict": false,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 10.9336,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": []
+  },
+  {
+   "case": "K03",
+   "layout": "comma-decimal",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 3.0,
+   "lot_no": "R-2412-52",
+   "note": "쉼표 소수점 (유럽식)",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": false,
+    "verdict": true,
+    "failed": false,
+    "evidence": true
+   },
+   "seconds": 8.3334,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [
+    "로스트모션 값: AI 0 / 규칙 6",
+    "백래시 값: AI 1 / 규칙 3",
+    "판정: AI 합격 / 규칙 불합격"
+   ]
+  },
+  {
+   "case": "K04",
+   "layout": "separate-values",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.2,
+   "lot_no": "R-2412-53",
+   "note": "값이 항목 이름과 떨어진 줄에, 순서로만 연결",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.758,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [
+    "로스트모션 값: AI 0.5 / 규칙 1.2"
+   ]
+  },
+  {
+   "case": "K05",
+   "layout": "two-lots",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.25,
+   "lot_no": "R-2412-55",
+   "note": "LOT 두 개 — 검사 대상은 두 번째 (틀리면 엉뚱한 LOT를 막음)",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 10.4236,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": []
+  },
+  {
+   "case": "K06",
+   "layout": "english-under",
+   "expected": "불합격",
+   "verdict": "판정 불가",
+   "backlash": null,
+   "lot_no": "R-2412-56",
+   "note": "영어 'under', ' 기호",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": false,
+    "verdict": false,
+    "failed": false,
+    "evidence": true
+   },
+   "seconds": 12.7843,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": []
+  },
+  {
+   "case": "K07",
+   "layout": "range",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.8,
+   "lot_no": "R-2412-57",
+   "note": "값이 범위(~)로",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": false,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 10.2195,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [
+    "로스트모션 값: AI 0.4 / 규칙 0.5",
+    "백래시 값: AI 0.8 / 규칙 0.9"
+   ]
+  },
+  {
+   "case": "K08",
+   "layout": "retest",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.15,
+   "lot_no": "R-2412-58",
+   "note": "1차·재측정 두 값 — 최종(재측정) 값으로 판정",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 12.5138,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [
+    "판정: AI 판정 불가 / 규칙 불합격"
+   ]
+  }
+ ]
+}

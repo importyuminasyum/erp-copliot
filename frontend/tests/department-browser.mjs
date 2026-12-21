@@ -1,0 +1,66 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const b = await chromium.launch({channel:'chrome',headless:true})
+const site='http://localhost:5173/#/'
+try{
+ const p=await b.newPage({viewport:{width:1440,height:930},reducedMotion:'reduce'})
+ p.setDefaultTimeout(9000)
+ const button=name=>p.getByRole('button',{name,exact:true})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('request',r=>{if(r.method()==='POST' && !r.url().endsWith('/agent/chat')) errors.push(r.url())})
+ await p.goto(site+'flow?lot=R-2411-07&view=3d')
+ await button('부서 요약').click()
+ await p.locator('.department-list button').first().waitFor()
+ const snap=async name=>{if(!process.argv[2]) return;await p.waitForTimeout(350);await p.screenshot({path:process.argv[2]+'/'+name+'.png'})}
+ await snap('groups')
+ const input=p.getByLabel('부서 요약 검색')
+ await input.fill('QC-2412-003')
+ await p.locator('.department-list button').first().click()
+ await button('원본 보기').click()
+ await p.waitForFunction(()=>document.querySelector('canvas')?.width>500)
+ await input.fill('RA6-26-0278')
+ await p.locator('.department-list button').filter({hasText:'RA6-26-0278'}).first().click()
+ await p.locator('.space-pin').filter({hasText:'RA6-26-0278'}).waitFor()
+ await p.locator('.department-chips button').filter({hasText:'품질 검사'}).click()
+ assert.match(await p.locator('.department-impact').innerText(),/세종오토부품/)
+ await snap('groups-pin')
+ await button('← 개별 3D 보기').click()
+ await p.locator('.space-pin').filter({hasText:'RA6-26-0278'}).waitFor()
+ assert.ok(await p.locator('canvas').count())
+ await button('부서 요약').click()
+ for(const w of [1024,768,390,320]) {
+   await p.setViewportSize({width:w,height:840})
+   await p.waitForTimeout(200)
+   assert.equal(await p.evaluate(()=>document.body.scrollWidth-innerWidth),0)
+ }
+ await snap('groups-mobile')
+ await p.setViewportSize({width:1366,height:850})
+ await p.goto(site+'chat')
+ await button('ERP 조회').click()
+ await button('발주 잔량').or(p.locator('.chat-prompts button').filter({hasText:'발주 잔량'})).first().click()
+ await p.locator('.chat-a').filter({hasText:'미입고 0 Nos'}).waitFor()
+ await button('검토 메모 초안 ↗').click()
+ await p.locator('.chat-a').filter({hasText:'초안 · 미발송'}).waitFor()
+ await snap('memo')
+ await p.locator('.chat-row').last().getByText('구매 문서 대조 보기 →').click()
+ assert.equal(await p.locator('.compare-params input').inputValue(),'PUR-ORD-2026-00001')
+ await p.route('**/batches/R-2412-03/flow',async route=>{
+    const r=await route.fetch(), flow=await r.json()
+    const src=flow.docs.find(d=>d.kind==='production')
+    src.numbers=Array.from({length:3000},(_,i)=>'TEST-DOC-'+i)
+    src.count=3000
+    flow.summary.docs+=3000
+    await route.fulfill({response:r,json:flow})
+ })
+ const t=Date.now()
+ await p.goto(site+'flow?lot=R-2412-03&view=3d')
+ await input.waitFor()
+ await input.fill('TEST-DOC-2999')
+ await p.locator('.department-list').getByText('TEST-DOC-2999',{exact:true}).waitFor()
+ console.log('3000 records, render/search ms',Date.now()-t)
+ assert.ok(await p.locator('.department-list button').count()<=8)
+ assert.ok(await p.locator('.department-frame [data-block]').count()<=10)
+ assert.deepEqual(errors,[])
+ console.log('group path, pin, original, mobile, PO chat, large list OK')
+}finally{await b.close()}

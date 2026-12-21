@@ -1,0 +1,193 @@
+{
+ "method": "LLM qwen3.5:4b + 규칙 교차 확인",
+ "set": "reserve",
+ "at": "2026-12-21 01:35",
+ "total": 6,
+ "seconds": 64.1,
+ "fallbacks": 0,
+ "cached": 0,
+ "scores": {
+  "LOT 번호": 6,
+  "문서 번호": 6,
+  "백래시 값": 6,
+  "최종 판정": 6,
+  "불합격 항목": 6,
+  "불합격 근거 표시": 6
+ },
+ "dangerous": 0,
+ "lucky": [],
+ "by_layout": {
+  "실측 먼저": {
+   "correct": 1,
+   "total": 1
+  },
+  "범위 경계": {
+   "correct": 1,
+   "total": 1
+  },
+  "재측정 최종": {
+   "correct": 1,
+   "total": 1
+  },
+  "각도 단위": {
+   "correct": 1,
+   "total": 1
+  },
+  "단측 하한": {
+   "correct": 1,
+   "total": 1
+  },
+  "미확정": {
+   "correct": 1,
+   "total": 1
+  }
+ },
+ "cases": [
+  {
+   "case": "N60",
+   "layout": "실측 먼저",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.73,
+   "lot_no": "R-2612-60",
+   "note": "실측 먼저",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 15.4428,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": [
+    "백래시 한계표"
+   ]
+  },
+  {
+   "case": "N61",
+   "layout": "범위 경계",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.77,
+   "lot_no": "R-2612-61",
+   "note": "범위 경계",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 17.3124,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": [
+    "백래시 한계표"
+   ]
+  },
+  {
+   "case": "N62",
+   "layout": "재측정 최종",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.96,
+   "lot_no": "R-2612-62",
+   "note": "재측정 최종",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.6604,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": [
+    "백래시 재측정"
+   ]
+  },
+  {
+   "case": "N63",
+   "layout": "각도 단위",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.75,
+   "lot_no": "R-2612-63",
+   "note": "각도 단위",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 6.4847,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N64",
+   "layout": "단측 하한",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.47,
+   "lot_no": "R-2612-64",
+   "note": "단측 하한",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 6.6002,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": [
+    "백래시 한계표"
+   ]
+  },
+  {
+   "case": "N65",
+   "layout": "미확정",
+   "expected": "판정 불가",
+   "verdict": "판정 불가",
+   "backlash": null,
+   "lot_no": "R-2612-65",
+   "note": "미확정",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 8.5557,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  }
+ ]
+}

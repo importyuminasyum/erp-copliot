@@ -1,0 +1,162 @@
+[
+  {
+    "case": "N10",
+    "file": "N10.pdf",
+    "layout": "상한표",
+    "doc_no": "QC-2612-810",
+    "lot_no": "R-2612-10",
+    "item_code": "RD-80",
+    "backlash": 0.81,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "상한표"
+  },
+  {
+    "case": "N11",
+    "file": "N11.pdf",
+    "layout": "열순서",
+    "doc_no": "QC-2612-811",
+    "lot_no": "R-2612-11",
+    "item_code": "RD-80",
+    "backlash": 1.14,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "열순서"
+  },
+  {
+    "case": "N12",
+    "file": "N12.pdf",
+    "layout": "재검 기록",
+    "doc_no": "QC-2612-812",
+    "lot_no": "R-2612-12",
+    "item_code": "RD-80",
+    "backlash": 1.21,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "재검 기록"
+  },
+  {
+    "case": "N13",
+    "file": "N13.pdf",
+    "layout": "조정 후 최종값",
+    "doc_no": "QC-2612-813",
+    "lot_no": "R-2612-13",
+    "item_code": "RD-80",
+    "backlash": 0.92,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "조정 후 최종값"
+  },
+  {
+    "case": "N14",
+    "file": "N14.pdf",
+    "layout": "하한 단독",
+    "doc_no": "QC-2612-814",
+    "lot_no": "R-2612-14",
+    "item_code": "RD-80",
+    "backlash": 0.31,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "하한 단독"
+  },
+  {
+    "case": "N15",
+    "file": "N15.pdf",
+    "layout": "미측정",
+    "doc_no": "QC-2612-815",
+    "lot_no": "R-2612-15",
+    "item_code": "RD-80",
+    "backlash": null,
+    "expected_verdict": "판정 불가",
+    "failed_items": [],
+    "note": "미측정"
+  },
+  {
+    "case": "N16",
+    "file": "N16.pdf",
+    "layout": "혼합 각도",
+    "doc_no": "QC-2612-816",
+    "lot_no": "R-2612-16",
+    "item_code": "RD-80",
+    "backlash": 0.95,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "혼합 각도"
+  },
+  {
+    "case": "N17",
+    "file": "N17.pdf",
+    "layout": "소수점 경계",
+    "doc_no": "QC-2612-817",
+    "lot_no": "R-2612-17",
+    "item_code": "RD-80",
+    "backlash": 0.85,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "소수점 경계"
+  },
+  {
+    "case": "N18",
+    "file": "N18.pdf",
+    "layout": "불량 항목 구분",
+    "doc_no": "QC-2612-818",
+    "lot_no": "R-2612-18",
+    "item_code": "RD-80",
+    "backlash": 1.32,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "로스트 모션"
+    ],
+    "note": "불량 항목 구분"
+  },
+  {
+    "case": "N19",
+    "file": "N19.pdf",
+    "layout": "양쪽 경계",
+    "doc_no": "QC-2612-819",
+    "lot_no": "R-2612-19",
+    "item_code": "RD-80",
+    "backlash": 0.75,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "양쪽 경계"
+  },
+  {
+    "case": "N20",
+    "file": "N20.pdf",
+    "layout": "하한 이탈",
+    "doc_no": "QC-2612-820",
+    "lot_no": "R-2612-20",
+    "item_code": "RD-80",
+    "backlash": 0.25,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "하한 이탈"
+  },
+  {
+    "case": "N21",
+    "file": "N21.pdf",
+    "layout": "상한 이탈",
+    "doc_no": "QC-2612-821",
+    "lot_no": "R-2612-21",
+    "item_code": "RD-80",
+    "backlash": 0.97,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "상한 이탈"
+  }
+]

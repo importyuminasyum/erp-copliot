@@ -1,0 +1,347 @@
+{
+ "method": "규칙",
+ "set": "formats",
+ "at": "2026-12-21 01:35",
+ "total": 12,
+ "seconds": 0.2,
+ "fallbacks": 0,
+ "cached": 0,
+ "scores": {
+  "LOT 번호": 12,
+  "문서 번호": 12,
+  "백래시 값": 12,
+  "최종 판정": 12,
+  "불합격 항목": 12,
+  "불합격 근거 표시": 12
+ },
+ "dangerous": 0,
+ "lucky": [],
+ "by_layout": {
+  "상한표": {
+   "correct": 1,
+   "total": 1
+  },
+  "열순서": {
+   "correct": 1,
+   "total": 1
+  },
+  "재검 기록": {
+   "correct": 1,
+   "total": 1
+  },
+  "조정 후 최종값": {
+   "correct": 1,
+   "total": 1
+  },
+  "하한 단독": {
+   "correct": 1,
+   "total": 1
+  },
+  "미측정": {
+   "correct": 1,
+   "total": 1
+  },
+  "혼합 각도": {
+   "correct": 1,
+   "total": 1
+  },
+  "소수점 경계": {
+   "correct": 1,
+   "total": 1
+  },
+  "불량 항목 구분": {
+   "correct": 1,
+   "total": 1
+  },
+  "양쪽 경계": {
+   "correct": 1,
+   "total": 1
+  },
+  "하한 이탈": {
+   "correct": 1,
+   "total": 1
+  },
+  "상한 이탈": {
+   "correct": 1,
+   "total": 1
+  }
+ },
+ "cases": [
+  {
+   "case": "N10",
+   "layout": "상한표",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.81,
+   "lot_no": "R-2612-10",
+   "note": "상한표",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0373,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N11",
+   "layout": "열순서",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.14,
+   "lot_no": "R-2612-11",
+   "note": "열순서",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0139,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N12",
+   "layout": "재검 기록",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.21,
+   "lot_no": "R-2612-12",
+   "note": "재검 기록",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0134,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N13",
+   "layout": "조정 후 최종값",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.92,
+   "lot_no": "R-2612-13",
+   "note": "조정 후 최종값",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0136,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N14",
+   "layout": "하한 단독",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.31,
+   "lot_no": "R-2612-14",
+   "note": "하한 단독",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.018,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N15",
+   "layout": "미측정",
+   "expected": "판정 불가",
+   "verdict": "판정 불가",
+   "backlash": null,
+   "lot_no": "R-2612-15",
+   "note": "미측정",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0126,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N16",
+   "layout": "혼합 각도",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.95,
+   "lot_no": "R-2612-16",
+   "note": "혼합 각도",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0111,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N17",
+   "layout": "소수점 경계",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.85,
+   "lot_no": "R-2612-17",
+   "note": "소수점 경계",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0143,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N18",
+   "layout": "불량 항목 구분",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.32,
+   "lot_no": "R-2612-18",
+   "note": "불량 항목 구분",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0127,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N19",
+   "layout": "양쪽 경계",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.75,
+   "lot_no": "R-2612-19",
+   "note": "양쪽 경계",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0127,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N20",
+   "layout": "하한 이탈",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.25,
+   "lot_no": "R-2612-20",
+   "note": "하한 이탈",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0134,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "N21",
+   "layout": "상한 이탈",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 0.97,
+   "lot_no": "R-2612-21",
+   "note": "상한 이탈",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0121,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  }
+ ]
+}

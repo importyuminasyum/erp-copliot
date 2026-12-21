@@ -1,0 +1,88 @@
+{
+  "groups": [
+    {
+      "title": "기본",
+      "total": 20,
+      "rules": 20,
+      "rules_danger": 0,
+      "llm": 20,
+      "llm_danger": 0,
+      "seconds": 193.7,
+      "conflicts": 0,
+      "aligned": 0
+    },
+    {
+      "title": "추가 양식 1",
+      "total": 10,
+      "rules": 10,
+      "rules_danger": 0,
+      "llm": 10,
+      "llm_danger": 0,
+      "seconds": 93.1,
+      "conflicts": 0,
+      "aligned": 0
+    },
+    {
+      "title": "추가 양식 2",
+      "total": 6,
+      "rules": 6,
+      "rules_danger": 0,
+      "llm": 6,
+      "llm_danger": 0,
+      "seconds": 50.6,
+      "conflicts": 0,
+      "aligned": 1
+    },
+    {
+      "title": "어려운 양식",
+      "total": 8,
+      "rules": 8,
+      "rules_danger": 0,
+      "llm": 8,
+      "llm_danger": 0,
+      "seconds": 68.6,
+      "conflicts": 0,
+      "aligned": 1
+    },
+    {
+      "title": "신규 양식",
+      "total": 12,
+      "rules": 12,
+      "rules_danger": 0,
+      "llm": 12,
+      "llm_danger": 0,
+      "initial": 5,
+      "seconds": 100.9,
+      "conflicts": 0,
+      "aligned": 10
+    },
+    {
+      "title": "추가 재검증",
+      "total": 6,
+      "rules": 6,
+      "rules_danger": 0,
+      "llm": 6,
+      "llm_danger": 0,
+      "initial": 5,
+      "seconds": 64.1,
+      "conflicts": 0,
+      "aligned": 4
+    },
+    {
+      "title": "가로형 재검증",
+      "total": 6,
+      "rules": 6,
+      "rules_danger": 0,
+      "llm": 6,
+      "llm_danger": 0,
+      "initial": 5,
+      "seconds": 42.5,
+      "conflicts": 0,
+      "aligned": 4
+    }
+  ],
+  "issues": [],
+  "method": "LLM qwen3.5:4b + 규칙 교차 확인",
+  "at": "2026-12-21 01:45",
+  "median": 9.2
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "case": "G01",
+    "file": "G01.pdf",
+    "layout": "prime",
+    "doc_no": "QC-2412-060",
+    "lot_no": "R-2412-30",
+    "item_code": "RD-80",
+    "backlash": 0.7,
+    "lost_motion": 0.4,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "단위를 ′ 기호로 표기"
+  },
+  {
+    "case": "G02",
+    "file": "G02.pdf",
+    "layout": "en-prose",
+    "doc_no": "QC-2412-061",
+    "lot_no": "R-2412-31",
+    "item_code": "RD-80",
+    "backlash": 1.3,
+    "lost_motion": 0.6,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "영어 문장, limit 표현"
+  },
+  {
+    "case": "G03",
+    "file": "G03.pdf",
+    "layout": "upper-col",
+    "doc_no": "QC-2412-062",
+    "lot_no": "R-2412-32",
+    "item_code": "RD-80",
+    "backlash": 0.8,
+    "lost_motion": 0.5,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "기준이 '상한' 열에만 숫자로"
+  },
+  {
+    "case": "G04",
+    "file": "G04.pdf",
+    "layout": "two-page",
+    "doc_no": "QC-2412-063",
+    "lot_no": "R-2412-33",
+    "item_code": "RD-80",
+    "backlash": 1.1,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "머리글과 결과가 다른 쪽"
+  },
+  {
+    "case": "G05",
+    "file": "G05.pdf",
+    "layout": "mixed-unit",
+    "doc_no": "QC-2412-064",
+    "lot_no": "R-2412-34",
+    "item_code": "RD-80",
+    "backlash": 0.9,
+    "lost_motion": 0.5,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "측정은 arcsec, 기준은 arcmin"
+  },
+  {
+    "case": "G06",
+    "file": "G06.pdf",
+    "layout": "ko-prose",
+    "doc_no": "QC-2412-065",
+    "lot_no": "R-2412-35",
+    "item_code": "RD-80",
+    "backlash": 1.25,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "기준이 측정값보다 먼저 나오는 문장"
+  }
+]

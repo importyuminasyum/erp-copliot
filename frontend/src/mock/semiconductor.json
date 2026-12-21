@@ -1,0 +1,257 @@
+{
+  "asOf": "2026-12-21T09:00:00+09:00",
+  "products": [
+    {
+      "item": "PMX-480",
+      "name": "전원관리 IC",
+      "changes": [
+        {
+          "item": "PMX-480",
+          "ecr": "ECR-101",
+          "requested_at": "2026-12-01T09:10:00+09:00",
+          "reason": "초도 생산 요청",
+          "ecn": "ECN-101",
+          "description": "기존 웨이퍼 생산처만 사용",
+          "subject": "생산처 A",
+          "approved": true,
+          "approved_at": "2026-12-02T10:20:00+09:00",
+          "reviewer": "설계팀장",
+          "sent": true,
+          "sent_at": "2026-12-02T14:30:00+09:00",
+          "mail": "MAIL-101",
+          "recipients": [
+            "생산기술",
+            "생산",
+            "품질"
+          ],
+          "standard": "WI-101"
+        },
+        {
+          "item": "PMX-480",
+          "ecr": "ECR-104",
+          "requested_at": "2026-12-08T09:10:00+09:00",
+          "reason": "고객의 공급 안정화 요청",
+          "ecn": "ECN-104",
+          "description": "추가 웨이퍼 생산처 B 승인과 생산처 식별 코드 기록을 작업 표준에 반영",
+          "subject": "웨이퍼 생산처 추가",
+          "approved": true,
+          "approved_at": "2026-12-09T10:20:00+09:00",
+          "reviewer": "설계팀장",
+          "sent": true,
+          "sent_at": "2026-12-09T14:30:00+09:00",
+          "mail": "MAIL-104",
+          "recipients": [
+            "생산기술",
+            "생산",
+            "품질"
+          ],
+          "standard": "WI-104"
+        }
+      ],
+      "lots": [
+        {
+          "number": "LOT-A17",
+          "order": "WO-A17",
+          "record": "MES-A17",
+          "started_at": "2026-12-11T08:20:00+09:00",
+          "applied": "ECN-101",
+          "quantity": 1200,
+          "customer": "새봄전자",
+          "delivery": "DN-A17",
+          "shipped_at": "2026-12-13T16:30:00+09:00",
+          "status": "미적용",
+          "expected": "ECN-104"
+        },
+        {
+          "number": "LOT-A18",
+          "order": "WO-A18",
+          "record": "MES-A18",
+          "started_at": "2026-12-12T15:00:00+09:00",
+          "applied": "ECN-104",
+          "quantity": 800,
+          "customer": "새봄전자",
+          "delivery": "DN-A18",
+          "shipped_at": "2026-12-14T16:30:00+09:00",
+          "status": "적용",
+          "expected": "ECN-104"
+        }
+      ],
+      "latest": "ECN-104"
+    },
+    {
+      "item": "SNS-210",
+      "name": "온도 센서",
+      "changes": [
+        {
+          "item": "SNS-210",
+          "ecr": "ECR-102",
+          "requested_at": "2026-12-02T09:10:00+09:00",
+          "reason": "초도 검사 기준 수립",
+          "ecn": "ECN-102",
+          "description": "상온 전기 검사 시행",
+          "subject": "상온 검사",
+          "approved": true,
+          "approved_at": "2026-12-03T10:20:00+09:00",
+          "reviewer": "설계팀장",
+          "sent": true,
+          "sent_at": "2026-12-03T14:30:00+09:00",
+          "mail": "MAIL-102",
+          "recipients": [
+            "생산기술",
+            "생산",
+            "품질"
+          ],
+          "standard": "WI-102"
+        },
+        {
+          "item": "SNS-210",
+          "ecr": "ECR-106",
+          "requested_at": "2026-12-11T09:10:00+09:00",
+          "reason": "고온 환경 사용을 위한 추가 검증 요청",
+          "ecn": "ECN-106",
+          "description": "최종 전기 검사에 고온 동작 확인 항목 추가",
+          "subject": "고온 검사 추가",
+          "approved": true,
+          "approved_at": "2026-12-12T10:20:00+09:00",
+          "reviewer": "설계팀장",
+          "sent": true,
+          "sent_at": "2026-12-12T14:30:00+09:00",
+          "mail": "MAIL-106",
+          "recipients": [
+            "생산기술",
+            "생산",
+            "품질"
+          ],
+          "standard": "WI-106"
+        }
+      ],
+      "lots": [
+        {
+          "number": "LOT-B04",
+          "order": "WO-B04",
+          "record": "MES-B04",
+          "started_at": "2026-12-13T11:10:00+09:00",
+          "applied": "ECN-102",
+          "quantity": 600,
+          "customer": null,
+          "delivery": null,
+          "shipped_at": null,
+          "status": "미적용",
+          "expected": "ECN-106"
+        },
+        {
+          "number": "LOT-B05",
+          "order": "WO-B05",
+          "record": "MES-B05",
+          "started_at": "2026-12-14T10:40:00+09:00",
+          "applied": null,
+          "quantity": 500,
+          "customer": null,
+          "delivery": null,
+          "shipped_at": null,
+          "status": "확인 필요",
+          "expected": "ECN-106"
+        }
+      ],
+      "latest": "ECN-106"
+    },
+    {
+      "item": "DRV-730",
+      "name": "모터 구동 IC",
+      "changes": [
+        {
+          "item": "DRV-730",
+          "ecr": "ECR-103",
+          "requested_at": "2026-12-03T09:10:00+09:00",
+          "reason": "초도 포장 승인 요청",
+          "ecn": "ECN-103",
+          "description": "출하 라벨에 추적 번호 표시",
+          "subject": "기존 라벨",
+          "approved": true,
+          "approved_at": "2026-12-04T10:20:00+09:00",
+          "reviewer": "설계팀장",
+          "sent": true,
+          "sent_at": "2026-12-04T14:30:00+09:00",
+          "mail": "MAIL-103",
+          "recipients": [
+            "생산기술",
+            "생산",
+            "품질"
+          ],
+          "standard": "WI-103"
+        },
+        {
+          "item": "DRV-730",
+          "ecr": "ECR-108",
+          "requested_at": "2026-12-15T09:10:00+09:00",
+          "reason": "출하 후 LOT 역추적 개선 요청",
+          "ecn": "ECN-108",
+          "description": "포장 라벨에 생산 LOT와 조립처를 함께 표시",
+          "subject": "LOT 라벨 개정",
+          "approved": true,
+          "approved_at": "2026-12-16T10:20:00+09:00",
+          "reviewer": "설계팀장",
+          "sent": true,
+          "sent_at": "2026-12-16T14:30:00+09:00",
+          "mail": "MAIL-108",
+          "recipients": [
+            "생산기술",
+            "생산",
+            "품질"
+          ],
+          "standard": "WI-108"
+        },
+        {
+          "item": "DRV-730",
+          "ecr": "ECR-109",
+          "requested_at": "2026-12-18T09:10:00+09:00",
+          "reason": "포장 단위 추가 요청",
+          "ecn": "ECN-109",
+          "description": "소량 포장용 별도 표준 등록",
+          "subject": "소량 포장 추가",
+          "approved": true,
+          "approved_at": "2026-12-19T10:20:00+09:00",
+          "reviewer": "설계팀장",
+          "sent": false,
+          "sent_at": null,
+          "mail": null,
+          "recipients": [
+            "생산기술",
+            "생산",
+            "품질"
+          ],
+          "standard": "WI-109"
+        }
+      ],
+      "lots": [
+        {
+          "number": "LOT-C31",
+          "order": "WO-C31",
+          "record": "MES-C31",
+          "started_at": "2026-12-16T11:00:00+09:00",
+          "applied": "ECN-103",
+          "quantity": 750,
+          "customer": "한솔모션",
+          "delivery": "DN-C31",
+          "shipped_at": "2026-12-17T16:30:00+09:00",
+          "status": "적용",
+          "expected": "ECN-103"
+        },
+        {
+          "number": "LOT-C32",
+          "order": "WO-C32",
+          "record": "MES-C32",
+          "started_at": "2026-12-20T08:00:00+09:00",
+          "applied": "ECN-108",
+          "quantity": 950,
+          "customer": null,
+          "delivery": null,
+          "shipped_at": null,
+          "status": "적용",
+          "expected": "ECN-108"
+        }
+      ],
+      "latest": "ECN-108"
+    }
+  ]
+}

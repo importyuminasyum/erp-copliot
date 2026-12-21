@@ -1,0 +1,173 @@
+{
+  "batch_no": "R-2411-07",
+  "item_code": "RD-80",
+  "nodes": [
+    {
+      "id": "lot:R-2411-07",
+      "kind": "lot",
+      "label": "R-2411-07",
+      "item_code": "RD-80",
+      "level": 0
+    },
+    {
+      "id": "unit:JM3-2428-2",
+      "kind": "unit",
+      "label": "JM3-2428-2",
+      "item_code": "JM-3",
+      "item_name": "JM-3 관절 모듈",
+      "made_at": "2026-11-17 15:35:07.557070",
+      "made_by": "MAT-STE-2026-00001",
+      "warehouse": "Stores - ETA",
+      "level": 1
+    },
+    {
+      "id": "unit:JM3-2428-3",
+      "kind": "unit",
+      "label": "JM3-2428-3",
+      "item_code": "JM-3",
+      "item_name": "JM-3 관절 모듈",
+      "made_at": "2026-11-17 15:35:07.847474",
+      "made_by": "MAT-STE-2026-00002",
+      "warehouse": "Stores - ETA",
+      "level": 1
+    },
+    {
+      "id": "unit:JM3-2428-4",
+      "kind": "unit",
+      "label": "JM3-2428-4",
+      "item_code": "JM-3",
+      "item_name": "JM-3 관절 모듈",
+      "made_at": "2026-11-17 15:35:08.095021",
+      "made_by": "MAT-STE-2026-00003",
+      "warehouse": "Stores - ETA",
+      "level": 1
+    },
+    {
+      "id": "unit:JM3-2429-2",
+      "kind": "unit",
+      "label": "JM3-2429-2",
+      "item_code": "JM-3",
+      "item_name": "JM-3 관절 모듈",
+      "made_at": "2026-11-17 15:35:08.321765",
+      "made_by": "MAT-STE-2026-00004",
+      "warehouse": "Stores - ETA",
+      "level": 1
+    },
+    {
+      "id": "unit:JM3-2429-3",
+      "kind": "unit",
+      "label": "JM3-2429-3",
+      "item_code": "JM-3",
+      "item_name": "JM-3 관절 모듈",
+      "made_at": "2026-11-17 15:35:08.611777",
+      "made_by": "MAT-STE-2026-00005",
+      "warehouse": "Stores - ETA",
+      "level": 1
+    },
+    {
+      "id": "unit:JM3-2429-4",
+      "kind": "unit",
+      "label": "JM3-2429-4",
+      "item_code": "JM-3",
+      "item_name": "JM-3 관절 모듈",
+      "made_at": "2026-11-17 15:35:08.933833",
+      "made_by": "MAT-STE-2026-00006",
+      "warehouse": "Stores - ETA",
+      "level": 1
+    },
+    {
+      "id": "unit:RA6-26-0278",
+      "kind": "unit",
+      "label": "RA6-26-0278",
+      "item_code": "RA-6",
+      "item_name": "RA-6 6축 로봇암",
+      "made_at": "2026-11-25 15:35:09.264438",
+      "made_by": "MAT-STE-2026-00007",
+      "warehouse": "Finished Goods - ETA",
+      "shipped": {
+        "delivery_note": "MAT-DN-2026-00001",
+        "date": "2026-11-28 15:35:09.652204",
+        "customer": "세종오토부품(가상)"
+      },
+      "level": 2
+    },
+    {
+      "id": "unit:RA6-26-0279",
+      "kind": "unit",
+      "label": "RA6-26-0279",
+      "item_code": "RA-6",
+      "item_name": "RA-6 6축 로봇암",
+      "made_at": "2026-11-25 15:35:09.489110",
+      "made_by": "MAT-STE-2026-00008",
+      "warehouse": "Finished Goods - ETA",
+      "level": 2
+    },
+    {
+      "id": "customer:세종오토부품(가상)",
+      "kind": "customer",
+      "label": "세종오토부품(가상)",
+      "level": 3
+    }
+  ],
+  "edges": [
+    {
+      "source": "lot:R-2411-07",
+      "target": "unit:JM3-2428-2"
+    },
+    {
+      "source": "lot:R-2411-07",
+      "target": "unit:JM3-2428-3"
+    },
+    {
+      "source": "lot:R-2411-07",
+      "target": "unit:JM3-2428-4"
+    },
+    {
+      "source": "lot:R-2411-07",
+      "target": "unit:JM3-2429-2"
+    },
+    {
+      "source": "lot:R-2411-07",
+      "target": "unit:JM3-2429-3"
+    },
+    {
+      "source": "lot:R-2411-07",
+      "target": "unit:JM3-2429-4"
+    },
+    {
+      "source": "unit:JM3-2428-2",
+      "target": "unit:RA6-26-0278"
+    },
+    {
+      "source": "unit:JM3-2428-3",
+      "target": "unit:RA6-26-0278"
+    },
+    {
+      "source": "unit:JM3-2428-4",
+      "target": "unit:RA6-26-0278"
+    },
+    {
+      "source": "unit:JM3-2429-2",
+      "target": "unit:RA6-26-0279"
+    },
+    {
+      "source": "unit:JM3-2429-3",
+      "target": "unit:RA6-26-0279"
+    },
+    {
+      "source": "unit:JM3-2429-4",
+      "target": "unit:RA6-26-0279"
+    },
+    {
+      "source": "unit:RA6-26-0278",
+      "target": "customer:세종오토부품(가상)"
+    }
+  ],
+  "summary": {
+    "intermediate": 6,
+    "finished": 2,
+    "shipped": 1,
+    "customers": 1
+  },
+  "batch_disabled": false
+}

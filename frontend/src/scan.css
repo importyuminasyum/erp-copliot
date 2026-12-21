@@ -1,0 +1,26 @@
+.scan-view .scan-upload,.scan-tools {display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.scan-upload b,.scan-tools b {margin-right:auto;overflow-wrap:anywhere}
+.scan-view .scan-upload.empty {flex-direction:column;padding:64px 20px;text-align:center;gap:14px}
+.scan-upload.empty strong {font-size:18px}
+.scan-view .scan-upload.empty p {margin:0;color:#526680}
+.scan-view button,.scan-view select,.scan-view input {border-radius:8px;padding:8px 12px;border:1px solid #ccd6e5;background:white;font:inherit;max-width:100%}
+.scan-view button.primary {background:#2559cb;color:white;border:0;padding:11px 15px}
+.scan-view button:disabled {opacity:.6}
+.scan-columns {display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:start}
+.scan-tools {min-height:40px;margin-bottom:14px}
+.scan-tools span {color:#8b4e0d;font-size:13px}
+.scan-view fieldset {border:none;margin:0;padding:0;display:grid;gap:12px;min-width:0}
+.scan-view label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.scan-view fieldset select,.scan-view fieldset input:not([type=checkbox]) {flex:1;min-width:80px}
+.scan-view textarea {display:block;width:100%;min-height:250px;margin-bottom:14px;resize:vertical;border:1px solid #b8cae3;font:14px/1.85 system-ui;padding:12px;color:#102441;border-radius:9px}
+.scan-view small {display:block;white-space:pre-wrap;color:#4f6381;line-height:1.65}
+.scan-sheet {max-height:58vh;overflow:auto;background:#e2eafd;border:1px solid #d7e1f0}
+.scan-sheet>div {position:relative}
+.scan-sheet img {display:block;width:100%}
+.scan-view .scan-sheet button {position:absolute;display:block;min-height:0;padding:0;border:0;background:transparent;border-radius:0}
+.scan-view .scan-sheet button.uncertain {background:#fbbb3633;outline:1px dashed #bc6a02}
+.scan-view .scan-sheet button.active,.scan-view .scan-sheet button:enabled:hover {outline:2px solid #1b65d9;background:#266ce524}
+@media(max-width:930px){.scan-columns {grid-template-columns:1fr}.scan-sheet {max-height:40vh}.scan-view .scan-tools button {padding:6px 9px}}
+
+.scan-codes {font-size:13px;line-height:1.55;color:#78420d;background:#fff6df;border:1px solid #ecdbb5;padding:10px;margin:0 0 12px;border-radius:8px}
+.scan-codes button {display:block;margin-top:5px;max-width:100%;font-size:12px;text-align:left;white-space:normal;overflow-wrap:anywhere}

@@ -1,0 +1,273 @@
+{
+ "method": "LLM qwen3.5:4b + 규칙 교차 확인",
+ "set": "holdout",
+ "at": "2026-12-21 01:40",
+ "total": 10,
+ "seconds": 93.1,
+ "fallbacks": 0,
+ "cached": 0,
+ "scores": {
+  "LOT 번호": 10,
+  "문서 번호": 10,
+  "백래시 값": 10,
+  "최종 판정": 10,
+  "불합격 항목": 10,
+  "불합격 근거 표시": 10
+ },
+ "dangerous": 0,
+ "lucky": [],
+ "by_layout": {
+  "kv": {
+   "correct": 2,
+   "total": 2
+  },
+  "multi": {
+   "correct": 2,
+   "total": 2
+  },
+  "vertical": {
+   "correct": 2,
+   "total": 2
+  },
+  "email": {
+   "correct": 2,
+   "total": 2
+  },
+  "arcsec": {
+   "correct": 2,
+   "total": 2
+  }
+ },
+ "cases": [
+  {
+   "case": "H01",
+   "layout": "kv",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.9,
+   "lot_no": "R-2412-10",
+   "note": "항목: 값 목록, 합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.2553,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H02",
+   "layout": "kv",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.3,
+   "lot_no": "R-2412-11",
+   "note": "항목: 값 목록, 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.4337,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H03",
+   "layout": "multi",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.9,
+   "lot_no": "R-2412-12",
+   "note": "표본 5개 모두 기준 이내",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.8351,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H04",
+   "layout": "multi",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.2,
+   "lot_no": "R-2412-13",
+   "note": "표본 1개가 기준 초과 → 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.3214,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H05",
+   "layout": "vertical",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.6,
+   "lot_no": "R-2412-14",
+   "note": "항목이 열로 가는 표, 합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.4385,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H06",
+   "layout": "vertical",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.5,
+   "lot_no": "R-2412-15",
+   "note": "항목이 열로 가는 표, 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 8.3946,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H07",
+   "layout": "email",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.95,
+   "lot_no": "R-2412-16",
+   "note": "공급사 메일, 합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.7459,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H08",
+   "layout": "email",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.15,
+   "lot_no": "R-2412-17",
+   "note": "공급사 메일, 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 9.8821,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H09",
+   "layout": "arcsec",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 48.0,
+   "lot_no": "R-2412-18",
+   "note": "arcsec 단위, 합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 8.7904,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "H10",
+   "layout": "arcsec",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 75.0,
+   "lot_no": "R-2412-19",
+   "note": "arcsec 단위, 불합격",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 8.9598,
+   "extractor": "LLM (qwen3.5:4b) + 규칙 교차 확인",
+   "used_llm": true,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  }
+ ]
+}

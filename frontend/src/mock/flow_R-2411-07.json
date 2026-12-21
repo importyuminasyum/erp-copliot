@@ -1,0 +1,705 @@
+{
+ "lot": "R-2411-07",
+ "item_code": "RD-80",
+ "erp": "ERPNext",
+ "lot_blocked": false,
+ "depts": [
+  "영업",
+  "설계",
+  "생산기술",
+  "구매",
+  "자재",
+  "품질",
+  "생산",
+  "서비스"
+ ],
+ "stages": [
+  {
+   "id": "supplier",
+   "label": "공급사",
+   "items": [
+    "한빛정밀(가상)"
+   ],
+   "date": null
+  },
+  {
+   "id": "material",
+   "label": "자재 LOT",
+   "items": [
+    "R-2411-07"
+   ],
+   "detail": "RD-80 · 입고 60개 → 재고 54개",
+   "blocked": false,
+   "date": "2026-11-14"
+  },
+  {
+   "id": "level1",
+   "label": "JM-3 관절 모듈",
+   "items": [
+    "JM3-2428-2",
+    "JM3-2428-3",
+    "JM3-2428-4",
+    "JM3-2429-2",
+    "JM3-2429-3",
+    "JM3-2429-4"
+   ],
+   "date": "2026-11-17",
+   "gap_days": 3
+  },
+  {
+   "id": "level2",
+   "label": "RA-6 6축 로봇암",
+   "items": [
+    "RA6-26-0278",
+    "RA6-26-0279"
+   ],
+   "date": "2026-11-25",
+   "gap_days": 8
+  },
+  {
+   "id": "customer",
+   "label": "고객",
+   "items": [
+    "세종오토부품(가상)"
+   ],
+   "date": "2026-11-28",
+   "gap_days": 3
+  }
+ ],
+ "docs": [
+  {
+   "id": "receipt:MAT-PRE-2026-00001",
+   "kind": "receipt",
+   "label": "입고",
+   "dept": "자재",
+   "stage": "material",
+   "number": "MAT-PRE-2026-00001",
+   "numbers": [
+    "MAT-PRE-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-11-14",
+   "status": "제출",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/purchase-receipt/MAT-PRE-2026-00001",
+   "note": "한빛정밀(가상)",
+   "value": "RD-80 60개 입고",
+   "place": "재고 › 입고"
+  },
+  {
+   "id": "incoming_inspection:MAT-QA-2026-00001",
+   "kind": "incoming_inspection",
+   "label": "입고 검사",
+   "dept": "품질",
+   "stage": "material",
+   "number": "MAT-QA-2026-00001",
+   "numbers": [
+    "MAT-QA-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-11-14",
+   "status": "합격",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/quality-inspection/MAT-QA-2026-00001",
+   "note": null,
+   "value": "백래시 (arcmin) 0.8 / 기준 1 이하",
+   "place": "품질 › 품질 검사"
+  },
+  {
+   "id": "supplier_cert:QC-2411-009_합격.pdf",
+   "kind": "supplier_cert",
+   "label": "공급사 성적서",
+   "dept": "구매",
+   "stage": "material",
+   "number": "QC-2411-009_합격.pdf",
+   "numbers": [
+    "QC-2411-009_합격.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/QC-2411-009_합격.pdf",
+   "note": null,
+   "value": null,
+   "place": "입고 검사 서류에 첨부"
+  },
+  {
+   "id": "production:MAT-STE-2026-00001",
+   "kind": "production",
+   "label": "생산 실적",
+   "dept": "생산",
+   "stage": "level1",
+   "number": "MAT-STE-2026-00001 외 5건",
+   "numbers": [
+    "MAT-STE-2026-00001",
+    "MAT-STE-2026-00002",
+    "MAT-STE-2026-00003",
+    "MAT-STE-2026-00004",
+    "MAT-STE-2026-00005",
+    "MAT-STE-2026-00006"
+   ],
+   "count": 6,
+   "date": "2026-11-17",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/stock-entry/MAT-STE-2026-00001",
+   "note": "JM-3 관절 모듈 6개",
+   "value": null,
+   "place": "재고 › 재고 이동(생산)"
+  },
+  {
+   "id": "production:MAT-STE-2026-00007",
+   "kind": "production",
+   "label": "생산 실적",
+   "dept": "생산",
+   "stage": "level2",
+   "number": "MAT-STE-2026-00007 외 1건",
+   "numbers": [
+    "MAT-STE-2026-00007",
+    "MAT-STE-2026-00008"
+   ],
+   "count": 2,
+   "date": "2026-11-25",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/stock-entry/MAT-STE-2026-00007",
+   "note": "RA-6 6축 로봇암 2개",
+   "value": null,
+   "place": "재고 › 재고 이동(생산)"
+  },
+  {
+   "id": "delivery:MAT-DN-2026-00001",
+   "kind": "delivery",
+   "label": "출하",
+   "dept": "영업",
+   "stage": "customer",
+   "number": "MAT-DN-2026-00001",
+   "numbers": [
+    "MAT-DN-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-11-28",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/delivery-note/MAT-DN-2026-00001",
+   "note": "RA6-26-0278 → 세종오토부품(가상)",
+   "value": null,
+   "place": "재고 › 출하"
+  },
+  {
+   "id": "customer_claim:SER-WRN-2026-00001",
+   "kind": "customer_claim",
+   "label": "고객 클레임",
+   "dept": "서비스",
+   "stage": "customer",
+   "number": "SER-WRN-2026-00001",
+   "numbers": [
+    "SER-WRN-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-12-05",
+   "status": "Open",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/warranty-claim/SER-WRN-2026-00001",
+   "note": "RA6-26-0278 · 세종오토부품(가상)",
+   "value": "3축 관절 진동·소음 (가상)",
+   "place": "지원 › 보증 클레임",
+   "serial": "RA6-26-0278"
+  },
+  {
+   "id": "nonconformance:QA-NC-00001",
+   "kind": "nonconformance",
+   "label": "부적합 보고",
+   "dept": "품질",
+   "stage": "material",
+   "number": "QA-NC-00001",
+   "numbers": [
+    "QA-NC-00001"
+   ],
+   "count": 1,
+   "date": "2026-12-18",
+   "status": "Open",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/non-conformance/QA-NC-00001",
+   "note": "R-2411-07 감속기 백래시 재검사 불합격 (가상)",
+   "value": null,
+   "place": "품질 › 부적합"
+  },
+  {
+   "id": "drawing:DWG-JM3-RevB_관절모듈_도면.pdf",
+   "kind": "drawing",
+   "label": "도면",
+   "dept": "설계",
+   "stage": "level1",
+   "number": "DWG-JM3-RevB_관절모듈_도면.pdf",
+   "numbers": [
+    "DWG-JM3-RevB_관절모듈_도면.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/DWG-JM3-RevB_관절모듈_도면.pdf",
+   "note": "품목 JM-3",
+   "value": null,
+   "place": "품목 서류에 첨부",
+   "item_code": "JM-3"
+  },
+  {
+   "id": "design_change:ECN-2611-004_설계변경.pdf",
+   "kind": "design_change",
+   "label": "설계 변경 통지",
+   "dept": "설계",
+   "stage": "level1",
+   "number": "ECN-2611-004_설계변경.pdf",
+   "numbers": [
+    "ECN-2611-004_설계변경.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/ECN-2611-004_설계변경.pdf",
+   "note": "BOM BOM-JM-3-001",
+   "value": null,
+   "place": "BOM 서류에 첨부",
+   "item_code": "JM-3",
+   "reference": "ECN-2611-004"
+  },
+  {
+   "id": "recheck_report:QC-2412-003",
+   "kind": "recheck_report",
+   "label": "재검사 성적서",
+   "dept": "품질",
+   "stage": "material",
+   "number": "QC-2412-003",
+   "numbers": [
+    "QC-2412-003"
+   ],
+   "count": 1,
+   "date": "2026-12-02",
+   "status": "불합격",
+   "where": "outside",
+   "where_label": "ERP 밖 파일",
+   "url": "/agent/runs/6cdcac5d5dd4/document",
+   "note": "QC-2412-003_재검사_불합격.pdf",
+   "value": "백래시 1.4 arcmin — 기준 1 이하 → 불합격",
+   "place": "ERP 밖 (Copilot에 업로드)"
+  },
+  {
+   "id": "change_request:#1",
+   "kind": "change_request",
+   "label": "변경 요청",
+   "dept": "품질",
+   "stage": "material",
+   "number": "#1",
+   "numbers": [
+    "#1"
+   ],
+   "count": 1,
+   "date": "2026-12-16",
+   "status": "대기",
+   "where": "copilot",
+   "where_label": "Copilot 기록",
+   "url": null,
+   "note": "LOT R-2411-07 사용 중지 (RD-80)",
+   "value": null,
+   "place": "Copilot 변경 요청"
+  },
+  {
+   "id": "change_request:#2",
+   "kind": "change_request",
+   "label": "변경 요청",
+   "dept": "품질",
+   "stage": "material",
+   "number": "#2",
+   "numbers": [
+    "#2"
+   ],
+   "count": 1,
+   "date": "2026-12-18",
+   "status": "대기",
+   "where": "copilot",
+   "where_label": "Copilot 기록",
+   "url": null,
+   "note": "LOT R-2411-07 사용 중지 (RD-80)",
+   "value": null,
+   "place": "Copilot 변경 요청"
+  }
+ ],
+ "links": [
+  {
+   "source": "receipt:MAT-PRE-2026-00001",
+   "target": "incoming_inspection:MAT-QA-2026-00001",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "supplier_cert:QC-2411-009_합격.pdf",
+   "target": "incoming_inspection:MAT-QA-2026-00001",
+   "via": "attachment",
+   "via_label": "첨부",
+   "strength": "strong"
+  },
+  {
+   "source": "receipt:MAT-PRE-2026-00001",
+   "target": "production:MAT-STE-2026-00001",
+   "via": "lot",
+   "via_label": "LOT",
+   "strength": "strong"
+  },
+  {
+   "source": "production:MAT-STE-2026-00001",
+   "target": "production:MAT-STE-2026-00007",
+   "via": "serial",
+   "via_label": "시리얼",
+   "strength": "strong"
+  },
+  {
+   "source": "production:MAT-STE-2026-00007",
+   "target": "delivery:MAT-DN-2026-00001",
+   "via": "serial",
+   "via_label": "시리얼",
+   "strength": "strong"
+  },
+  {
+   "source": "delivery:MAT-DN-2026-00001",
+   "target": "customer_claim:SER-WRN-2026-00001",
+   "via": "serial",
+   "via_label": "시리얼",
+   "strength": "strong"
+  },
+  {
+   "source": "stage:material",
+   "target": "nonconformance:QA-NC-00001",
+   "via": "text",
+   "via_label": "본문 글자",
+   "strength": "weak"
+  },
+  {
+   "source": "drawing:DWG-JM3-RevB_관절모듈_도면.pdf",
+   "target": "production:MAT-STE-2026-00001",
+   "via": "item",
+   "via_label": "품목",
+   "strength": "strong"
+  },
+  {
+   "source": "design_change:ECN-2611-004_설계변경.pdf",
+   "target": "production:MAT-STE-2026-00001",
+   "via": "item",
+   "via_label": "품목",
+   "strength": "strong"
+  },
+  {
+   "source": "recheck_report:QC-2412-003",
+   "target": "stage:material",
+   "via": "ai",
+   "via_label": "AI가 문서에서 읽음",
+   "strength": "weak"
+  },
+  {
+   "source": "recheck_report:QC-2412-003",
+   "target": "change_request:#1",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "recheck_report:QC-2412-003",
+   "target": "change_request:#2",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  }
+ ],
+ "missing": [
+  {
+   "kind": "material_request",
+   "label": "구매 요청",
+   "dept": "구매",
+   "why": "발주서가 없어 구매 요청까지 이어 갈 수 없어요"
+  },
+  {
+   "kind": "purchase_order",
+   "label": "발주서",
+   "dept": "구매",
+   "why": "입고 서류의 발주서 칸이 비어 있어요"
+  },
+  {
+   "kind": "inspection_standard",
+   "label": "검사 기준",
+   "dept": "품질",
+   "why": "입고 검사에 검사 기준이 지정돼 있지 않아요"
+  },
+  {
+   "kind": "work_order",
+   "label": "작업 지시",
+   "dept": "생산",
+   "why": "생산 서류의 작업 지시 칸이 비어 있어요"
+  },
+  {
+   "kind": "sales_order",
+   "label": "수주",
+   "dept": "영업",
+   "why": "출하 서류의 수주 칸이 비어 있어요"
+  }
+ ],
+ "actions": [
+  {
+   "priority": 1,
+   "owner": "자재·품질",
+   "what": "LOT R-2411-07 남은 재고 54개 격리, 한빛정밀(가상)에 교환·반품 요청",
+   "why": "사용 중지만으로는 실물이 섞일 수 있음"
+  },
+  {
+   "priority": 1,
+   "owner": "영업·서비스",
+   "what": "세종오토부품(가상)에 로봇 RA6-26-0278 품질 문제 통보, 현장 점검 일정 협의",
+   "why": "관절 모듈 JM3-2428-2, JM3-2428-3, JM3-2428-4에 불합격 감속기 사용"
+  },
+  {
+   "priority": 2,
+   "owner": "생산",
+   "what": "재고 로봇 RA6-26-0279 출하 보류, 관절 모듈 JM3-2429-2, JM3-2429-3, JM3-2429-4 감속기 교체 후 재검사",
+   "why": "아직 출하 전이라 공장 안에서 고칠 수 있음"
+  },
+  {
+   "priority": 3,
+   "owner": "품질",
+   "what": "RD-80 다음 입고부터 백래시 전수 검사로 강화, 공급사 시정조치 요구",
+   "why": "같은 원인의 재발 방지"
+  }
+ ],
+ "summary": {
+  "docs": 19,
+  "depts": 7,
+  "strong": 10,
+  "weak": 2,
+  "missing": 5,
+  "outside": 4
+ },
+ "_note": "예시 데이터: 백엔드가 없을 때 보여 줌. 실제 ERPNext 결과를 저장 (POST /dev/flow-mock 또는 scripts/save_flow_mock.py)",
+ "trace": {
+  "nodes": [
+   {
+    "id": "lot:R-2411-07",
+    "kind": "lot",
+    "label": "R-2411-07",
+    "item_code": "RD-80",
+    "level": 0
+   },
+   {
+    "id": "unit:JM3-2428-2",
+    "kind": "unit",
+    "label": "JM3-2428-2",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 17:23:10.224053",
+    "made_by": "MAT-STE-2026-00001",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2428-3",
+    "kind": "unit",
+    "label": "JM3-2428-3",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 17:23:10.386843",
+    "made_by": "MAT-STE-2026-00002",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2428-4",
+    "kind": "unit",
+    "label": "JM3-2428-4",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 17:23:10.474682",
+    "made_by": "MAT-STE-2026-00003",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-2",
+    "kind": "unit",
+    "label": "JM3-2429-2",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 17:23:10.566356",
+    "made_by": "MAT-STE-2026-00004",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-3",
+    "kind": "unit",
+    "label": "JM3-2429-3",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 17:23:10.657855",
+    "made_by": "MAT-STE-2026-00005",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-4",
+    "kind": "unit",
+    "label": "JM3-2429-4",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 17:23:10.749178",
+    "made_by": "MAT-STE-2026-00006",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:RA6-26-0278",
+    "kind": "unit",
+    "label": "RA6-26-0278",
+    "item_code": "RA-6",
+    "item_name": "RA-6 6축 로봇암",
+    "made_at": "2026-11-25 17:23:10.840282",
+    "made_by": "MAT-STE-2026-00007",
+    "warehouse": "Finished Goods - ETA",
+    "shipped": {
+     "delivery_note": "MAT-DN-2026-00001",
+     "date": "2026-11-28 17:23:11.000337",
+     "customer": "세종오토부품(가상)"
+    },
+    "level": 2
+   },
+   {
+    "id": "unit:RA6-26-0279",
+    "kind": "unit",
+    "label": "RA6-26-0279",
+    "item_code": "RA-6",
+    "item_name": "RA-6 6축 로봇암",
+    "made_at": "2026-11-25 17:23:10.918186",
+    "made_by": "MAT-STE-2026-00008",
+    "warehouse": "Finished Goods - ETA",
+    "level": 2
+   },
+   {
+    "id": "customer:세종오토부품(가상)",
+    "kind": "customer",
+    "label": "세종오토부품(가상)",
+    "level": 3
+   }
+  ],
+  "edges": [
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-2"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-3"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-4"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-2"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-3"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-4"
+   },
+   {
+    "source": "unit:JM3-2428-2",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2428-3",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2428-4",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2429-2",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:JM3-2429-3",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:JM3-2429-4",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:RA6-26-0278",
+    "target": "customer:세종오토부품(가상)"
+   }
+  ]
+ },
+ "outputs": [
+  {
+   "id": "unit:RA6-26-0278",
+   "serial": "RA6-26-0278",
+   "customer": "세종오토부품(가상)",
+   "delivery": "MAT-DN-2026-00001"
+  },
+  {
+   "id": "unit:RA6-26-0279",
+   "serial": "RA6-26-0279",
+   "customer": null,
+   "delivery": null
+  }
+ ],
+ "received_qty": 60.0,
+ "stock_qty": 54.0,
+ "engineering": [
+  {
+   "item": "JM-3",
+   "files": [
+    "drawing:DWG-JM3-RevB_관절모듈_도면.pdf",
+    "design_change:ECN-2611-004_설계변경.pdf"
+   ],
+   "latest": null,
+   "state": "배포 이력 미연결",
+   "orders": [],
+   "production": [
+    "MAT-STE-2026-00001",
+    "MAT-STE-2026-00002",
+    "MAT-STE-2026-00003",
+    "MAT-STE-2026-00004",
+    "MAT-STE-2026-00005",
+    "MAT-STE-2026-00006"
+   ]
+  },
+  {
+   "item": "RA-6",
+   "files": [],
+   "latest": null,
+   "state": "배포 이력 미연결",
+   "orders": [],
+   "production": [
+    "MAT-STE-2026-00007",
+    "MAT-STE-2026-00008"
+   ]
+  }
+ ]
+}

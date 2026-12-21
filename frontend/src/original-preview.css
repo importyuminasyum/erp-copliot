@@ -1,0 +1,33 @@
+.original-view { display:flex; flex-direction:column; gap:7px; min-width:0; color:#172f54; font-size:14px; }
+.original-view small { font-size:12px; line-height:1.4; color:#536783; }
+.original-top, .original-tools { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; }
+.original-view button, .original-view select { color:#254ea6; font:inherit; font-size:13px; min-height:32px; border:1px solid #cbd9ef; border-radius:7px; background:white; padding:4px 8px; }
+.original-view .original-top button { background:#eff5ff; font-weight:600; }
+.original-view select { width:100%; }
+.original-view button:disabled { opacity:.45; cursor:default; }
+.original-view button:hover:not(:disabled) { background:#e1edff; }
+.original-tools { justify-content:flex-start; margin:2px 0; font-size:12px; }
+.original-tools button { padding:2px 6px; min-width:29px; }
+.original-tools button:nth-child(4), .original-tools .single-page { margin-left:auto; }
+.original-view .original-tools button { border:1px solid #d3deed; border-radius:6px; background:#f8faff; }
+.original-view .original-tools button:disabled { background:#eee; }
+.original-view .original-tools button:hover:not(:disabled) { background:#e3ecff; }
+.original-surface { border-radius:6px; border:1px solid #ccd7e6; overflow:auto; max-height:clamp(210px,calc(100dvh - 393px),920px); background:#eef2f8; overscroll-behavior:contain; }
+.original-surface canvas, .original-surface img { margin:auto; max-width:none; display:block; background:white; }
+.original-surface iframe { border:0; display:block; width:100%; height:clamp(210px,calc(100dvh - 398px),915px); background:#fff; }
+.original-request { padding:12px; font-size:13px; line-height:1.65; background:#fff; }
+.original-request h4 { margin:0 0 5px; }
+.original-view [role=alert] { color:#a22a22; }
+.flow-inspector .fl-panel button.go { width:100%; padding:9px 12px; border:none; background:#2656bb; color:white; }
+.flow-inspector .fl-panel button.go:hover { background:#183f9a; }
+.flow-inspector.active:has(.original-wide), .fl-wrap > .fl-panel:has(.original-wide) {
+  position:fixed; inset:14px 14px auto auto; width:min(780px,calc(100vw - 28px)); z-index:20;
+  min-height:0; max-height:calc(100dvh - 28px); box-shadow:0 12px 50px #11234040; border:1px solid #a5bde6;
+}
+.original-wide .original-surface { max-height:calc(100dvh - 260px); }
+.original-wide .original-surface iframe { height:calc(100dvh - 266px); }
+@media(max-width:679px) {
+  .flow-inspector.active:has(.original-view) { max-height:77dvh; }
+  .original-surface { max-height:44dvh; }
+  .original-surface iframe { height:43dvh; }
+}

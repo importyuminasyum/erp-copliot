@@ -1,0 +1,28 @@
+{
+  "source": "McCann, M. & Johnston, A. (2008). SECOM. UCI Machine Learning Repository.",
+  "doi": "https://doi.org/10.24432/C54305",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "download": "https://archive.ics.uci.edu/static/public/179/secom.zip",
+  "months": [
+    {
+      "month": "2008-07",
+      "pass": 49,
+      "fail": 14
+    },
+    {
+      "month": "2008-08",
+      "pass": 504,
+      "fail": 51
+    },
+    {
+      "month": "2008-09",
+      "pass": 573,
+      "fail": 17
+    },
+    {
+      "month": "2008-10",
+      "pass": 337,
+      "fail": 22
+    }
+  ]
+}

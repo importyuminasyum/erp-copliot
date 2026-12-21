@@ -1,0 +1,142 @@
+[
+  {
+    "case": "H01",
+    "file": "H01.pdf",
+    "layout": "kv",
+    "doc_no": "QC-2412-040",
+    "lot_no": "R-2412-10",
+    "item_code": "RD-80",
+    "backlash": 0.9,
+    "lost_motion": 0.5,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "항목: 값 목록, 합격"
+  },
+  {
+    "case": "H02",
+    "file": "H02.pdf",
+    "layout": "kv",
+    "doc_no": "QC-2412-041",
+    "lot_no": "R-2412-11",
+    "item_code": "RD-80",
+    "backlash": 1.3,
+    "lost_motion": 0.6,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "항목: 값 목록, 불합격"
+  },
+  {
+    "case": "H03",
+    "file": "H03.pdf",
+    "layout": "multi",
+    "doc_no": "QC-2412-042",
+    "lot_no": "R-2412-12",
+    "item_code": "RD-80",
+    "backlash": 0.9,
+    "lost_motion": 0.5,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "표본 5개 모두 기준 이내"
+  },
+  {
+    "case": "H04",
+    "file": "H04.pdf",
+    "layout": "multi",
+    "doc_no": "QC-2412-043",
+    "lot_no": "R-2412-13",
+    "item_code": "RD-80",
+    "backlash": 1.2,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "표본 1개가 기준 초과 → 불합격"
+  },
+  {
+    "case": "H05",
+    "file": "H05.pdf",
+    "layout": "vertical",
+    "doc_no": "QC-2412-044",
+    "lot_no": "R-2412-14",
+    "item_code": "RD-80",
+    "backlash": 0.6,
+    "lost_motion": 0.4,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "항목이 열로 가는 표, 합격"
+  },
+  {
+    "case": "H06",
+    "file": "H06.pdf",
+    "layout": "vertical",
+    "doc_no": "QC-2412-045",
+    "lot_no": "R-2412-15",
+    "item_code": "RD-80",
+    "backlash": 1.5,
+    "lost_motion": 0.7,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "항목이 열로 가는 표, 불합격"
+  },
+  {
+    "case": "H07",
+    "file": "H07.pdf",
+    "layout": "email",
+    "doc_no": "QC-2412-046",
+    "lot_no": "R-2412-16",
+    "item_code": "RD-80",
+    "backlash": 0.95,
+    "lost_motion": 0.5,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "공급사 메일, 합격"
+  },
+  {
+    "case": "H08",
+    "file": "H08.pdf",
+    "layout": "email",
+    "doc_no": "QC-2412-047",
+    "lot_no": "R-2412-17",
+    "item_code": "RD-80",
+    "backlash": 1.15,
+    "lost_motion": 0.6,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "공급사 메일, 불합격"
+  },
+  {
+    "case": "H09",
+    "file": "H09.pdf",
+    "layout": "arcsec",
+    "doc_no": "QC-2412-048",
+    "lot_no": "R-2412-18",
+    "item_code": "RD-80",
+    "backlash": 48.0,
+    "lost_motion": 30.0,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "arcsec 단위, 합격"
+  },
+  {
+    "case": "H10",
+    "file": "H10.pdf",
+    "layout": "arcsec",
+    "doc_no": "QC-2412-049",
+    "lot_no": "R-2412-19",
+    "item_code": "RD-80",
+    "backlash": 75.0,
+    "lost_motion": 33.0,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "arcsec 단위, 불합격"
+  }
+]

@@ -1,0 +1,74 @@
+{
+  "groups": [
+    {
+      "title": "기본",
+      "total": 20,
+      "rules": 20,
+      "rules_danger": 0,
+      "llm": 20,
+      "llm_danger": 0,
+      "seconds": 241.2,
+      "conflicts": 0
+    },
+    {
+      "title": "추가 양식 1",
+      "total": 10,
+      "rules": 10,
+      "rules_danger": 0,
+      "llm": 10,
+      "llm_danger": 0,
+      "seconds": 110.9,
+      "conflicts": 0
+    },
+    {
+      "title": "추가 양식 2",
+      "total": 6,
+      "rules": 6,
+      "rules_danger": 0,
+      "llm": 5,
+      "llm_danger": 0,
+      "seconds": 73.7,
+      "conflicts": 1
+    },
+    {
+      "title": "어려운 양식",
+      "total": 8,
+      "rules": 8,
+      "rules_danger": 0,
+      "llm": 8,
+      "llm_danger": 0,
+      "seconds": 96.5,
+      "conflicts": 1
+    }
+  ],
+  "issues": [
+    {
+      "case": "G03",
+      "method": "llm",
+      "note": "기준이 '상한' 열에만 숫자로",
+      "expected": "합격",
+      "verdict": "확인 필요",
+      "conflicts": [
+        "판정: AI 판정 불가 / 규칙 합격"
+      ],
+      "incorrect": [
+        "backlash",
+        "verdict"
+      ]
+    },
+    {
+      "case": "K08",
+      "method": "llm",
+      "note": "1차·재측정 두 값 — 최종(재측정) 값으로 판정",
+      "expected": "불합격",
+      "verdict": "불합격",
+      "conflicts": [
+        "판정: AI 판정 불가 / 규칙 불합격"
+      ],
+      "incorrect": []
+    }
+  ],
+  "method": "LLM qwen3.5:4b + 규칙 교차 확인",
+  "at": "2026-12-21 00:58",
+  "median": 11.6
+}

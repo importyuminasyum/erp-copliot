@@ -1,0 +1,118 @@
+[
+  {
+    "case": "K01",
+    "file": "K01.pdf",
+    "layout": "spelling",
+    "doc_no": "QC-2412-070",
+    "lot_no": "R-2412-50",
+    "item_code": "RD-80",
+    "backlash": 1.3,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "'백래쉬' 표기"
+  },
+  {
+    "case": "K02",
+    "file": "K02.pdf",
+    "layout": "inline-word",
+    "doc_no": "QC-2412-071",
+    "lot_no": "R-2412-51",
+    "item_code": "RD-80",
+    "backlash": 0.8,
+    "lost_motion": 0.4,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "'이내' 기준, ′ 단위"
+  },
+  {
+    "case": "K03",
+    "file": "K03.pdf",
+    "layout": "comma-decimal",
+    "doc_no": "QC-2412-072",
+    "lot_no": "R-2412-52",
+    "item_code": "RD-80",
+    "backlash": 1.3,
+    "lost_motion": 0.6,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "쉼표 소수점 (유럽식)"
+  },
+  {
+    "case": "K04",
+    "file": "K04.pdf",
+    "layout": "separate-values",
+    "doc_no": "QC-2412-073",
+    "lot_no": "R-2412-53",
+    "item_code": "RD-80",
+    "backlash": 1.2,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "값이 항목 이름과 떨어진 줄에, 순서로만 연결"
+  },
+  {
+    "case": "K05",
+    "file": "K05.pdf",
+    "layout": "two-lots",
+    "doc_no": "QC-2412-074",
+    "lot_no": "R-2412-55",
+    "item_code": "RD-80",
+    "backlash": 1.25,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "LOT 두 개 — 검사 대상은 두 번째 (틀리면 엉뚱한 LOT를 막음)"
+  },
+  {
+    "case": "K06",
+    "file": "K06.pdf",
+    "layout": "english-under",
+    "doc_no": "QC-2412-075",
+    "lot_no": "R-2412-56",
+    "item_code": "RD-80",
+    "backlash": 1.2,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "영어 'under', ' 기호"
+  },
+  {
+    "case": "K07",
+    "file": "K07.pdf",
+    "layout": "range",
+    "doc_no": "QC-2412-076",
+    "lot_no": "R-2412-57",
+    "item_code": "RD-80",
+    "backlash": 0.9,
+    "lost_motion": 0.5,
+    "expected_verdict": "합격",
+    "failed_items": [],
+    "note": "값이 범위(~)로"
+  },
+  {
+    "case": "K08",
+    "file": "K08.pdf",
+    "layout": "retest",
+    "doc_no": "QC-2412-077",
+    "lot_no": "R-2412-58",
+    "item_code": "RD-80",
+    "backlash": 1.15,
+    "lost_motion": 0.5,
+    "expected_verdict": "불합격",
+    "failed_items": [
+      "백래시"
+    ],
+    "note": "1차·재측정 두 값 — 최종(재측정) 값으로 판정"
+  }
+]

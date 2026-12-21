@@ -1,0 +1,794 @@
+{
+ "lot": "R-2412-03",
+ "item_code": "RD-80",
+ "erp": "ERPNext",
+ "lot_blocked": false,
+ "depts": [
+  "영업",
+  "설계",
+  "생산기술",
+  "구매",
+  "자재",
+  "품질",
+  "생산",
+  "서비스"
+ ],
+ "stages": [
+  {
+   "id": "supplier",
+   "label": "공급사",
+   "items": [
+    "한빛정밀(가상)"
+   ],
+   "date": "2026-12-01"
+  },
+  {
+   "id": "material",
+   "label": "자재 LOT",
+   "items": [
+    "R-2412-03"
+   ],
+   "detail": "RD-80 · 입고 30개 → 재고 27개",
+   "blocked": false,
+   "date": "2026-12-04",
+   "gap_days": 3
+  },
+  {
+   "id": "level1",
+   "label": "JM-3 관절 모듈",
+   "items": [
+    "JM3-2450-1",
+    "JM3-2450-2",
+    "JM3-2450-3"
+   ],
+   "date": "2026-12-08",
+   "gap_days": 4
+  },
+  {
+   "id": "level2",
+   "label": "RA-6 6축 로봇암",
+   "items": [
+    "RA6-26-0301"
+   ],
+   "date": "2026-12-10",
+   "gap_days": 2
+  },
+  {
+   "id": "customer",
+   "label": "고객",
+   "items": [
+    "한강정밀기계(가상)"
+   ],
+   "date": "2026-12-12",
+   "gap_days": 2
+  }
+ ],
+ "docs": [
+  {
+   "id": "receipt:MAT-PRE-2026-00023",
+   "kind": "receipt",
+   "label": "입고",
+   "dept": "자재",
+   "stage": "material",
+   "number": "MAT-PRE-2026-00023",
+   "numbers": [
+    "MAT-PRE-2026-00023"
+   ],
+   "count": 1,
+   "date": "2026-12-04",
+   "status": "제출",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/purchase-receipt/MAT-PRE-2026-00023",
+   "note": "한빛정밀(가상)",
+   "value": "RD-80 30개 입고",
+   "place": "재고 › 입고"
+  },
+  {
+   "id": "purchase_order:PUR-ORD-2026-00001",
+   "kind": "purchase_order",
+   "label": "발주서",
+   "dept": "구매",
+   "stage": "supplier",
+   "number": "PUR-ORD-2026-00001",
+   "numbers": [
+    "PUR-ORD-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-12-02",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/purchase-order/PUR-ORD-2026-00001",
+   "note": null,
+   "value": "RD-80 30개 발주",
+   "place": "구매 › 발주서"
+  },
+  {
+   "id": "material_request:MAT-MR-2026-00001",
+   "kind": "material_request",
+   "label": "구매 요청",
+   "dept": "구매",
+   "stage": "supplier",
+   "number": "MAT-MR-2026-00001",
+   "numbers": [
+    "MAT-MR-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-12-01",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/material-request/MAT-MR-2026-00001",
+   "note": null,
+   "value": "RD-80 30개 요청",
+   "place": "구매 › 구매 요청"
+  },
+  {
+   "id": "incoming_inspection:MAT-QA-2026-00022",
+   "kind": "incoming_inspection",
+   "label": "입고 검사",
+   "dept": "품질",
+   "stage": "material",
+   "number": "MAT-QA-2026-00022",
+   "numbers": [
+    "MAT-QA-2026-00022"
+   ],
+   "count": 1,
+   "date": "2026-12-04",
+   "status": "합격",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/quality-inspection/MAT-QA-2026-00022",
+   "note": null,
+   "value": "백래시 (arcmin) 0.7 / 기준 1 이하",
+   "place": "품질 › 품질 검사"
+  },
+  {
+   "id": "inspection_standard:RD-80 입고 검사 기준(가상)",
+   "kind": "inspection_standard",
+   "label": "검사 기준",
+   "dept": "품질",
+   "stage": "material",
+   "number": "RD-80 입고 검사 기준(가상)",
+   "numbers": [
+    "RD-80 입고 검사 기준(가상)"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/quality-inspection-template/RD-80%20%EC%9E%85%EA%B3%A0%20%EA%B2%80%EC%82%AC%20%EA%B8%B0%EC%A4%80%28%EA%B0%80%EC%83%81%29",
+   "note": null,
+   "value": null,
+   "place": "품질 › 검사 기준 템플릿"
+  },
+  {
+   "id": "supplier_cert:QC-2412-011_합격.pdf",
+   "kind": "supplier_cert",
+   "label": "공급사 성적서",
+   "dept": "구매",
+   "stage": "material",
+   "number": "QC-2412-011_합격.pdf",
+   "numbers": [
+    "QC-2412-011_합격.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/QC-2412-011_합격.pdf",
+   "note": null,
+   "value": null,
+   "place": "입고 검사 서류에 첨부"
+  },
+  {
+   "id": "production:MAT-STE-2026-00011",
+   "kind": "production",
+   "label": "생산 실적",
+   "dept": "생산",
+   "stage": "level1",
+   "number": "MAT-STE-2026-00011 외 2건",
+   "numbers": [
+    "MAT-STE-2026-00011",
+    "MAT-STE-2026-00012",
+    "MAT-STE-2026-00013"
+   ],
+   "count": 3,
+   "date": "2026-12-08",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/stock-entry/MAT-STE-2026-00011",
+   "note": "JM-3 관절 모듈 3개",
+   "value": null,
+   "place": "재고 › 재고 이동(생산)"
+  },
+  {
+   "id": "work_order:MFG-WO-2026-00003",
+   "kind": "work_order",
+   "label": "작업 지시",
+   "dept": "생산",
+   "stage": "level1",
+   "number": "MFG-WO-2026-00003",
+   "numbers": [
+    "MFG-WO-2026-00003"
+   ],
+   "count": 1,
+   "date": "2026-12-07",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/work-order/MFG-WO-2026-00003",
+   "note": null,
+   "value": "JM-3 3개 지시",
+   "place": "제조 › 작업 지시"
+  },
+  {
+   "id": "production:MAT-STE-2026-00014",
+   "kind": "production",
+   "label": "생산 실적",
+   "dept": "생산",
+   "stage": "level2",
+   "number": "MAT-STE-2026-00014",
+   "numbers": [
+    "MAT-STE-2026-00014"
+   ],
+   "count": 1,
+   "date": "2026-12-10",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/stock-entry/MAT-STE-2026-00014",
+   "note": "RA-6 6축 로봇암 1개",
+   "value": null,
+   "place": "재고 › 재고 이동(생산)"
+  },
+  {
+   "id": "work_order:MFG-WO-2026-00004",
+   "kind": "work_order",
+   "label": "작업 지시",
+   "dept": "생산",
+   "stage": "level2",
+   "number": "MFG-WO-2026-00004",
+   "numbers": [
+    "MFG-WO-2026-00004"
+   ],
+   "count": 1,
+   "date": "2026-12-09",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/work-order/MFG-WO-2026-00004",
+   "note": null,
+   "value": "RA-6 1개 지시",
+   "place": "제조 › 작업 지시"
+  },
+  {
+   "id": "delivery:MAT-DN-2026-00003",
+   "kind": "delivery",
+   "label": "출하",
+   "dept": "영업",
+   "stage": "customer",
+   "number": "MAT-DN-2026-00003",
+   "numbers": [
+    "MAT-DN-2026-00003"
+   ],
+   "count": 1,
+   "date": "2026-12-12",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/delivery-note/MAT-DN-2026-00003",
+   "note": "RA6-26-0301 → 한강정밀기계(가상)",
+   "value": null,
+   "place": "재고 › 출하"
+  },
+  {
+   "id": "sales_order:SAL-ORD-2026-00001",
+   "kind": "sales_order",
+   "label": "수주",
+   "dept": "영업",
+   "stage": "customer",
+   "number": "SAL-ORD-2026-00001",
+   "numbers": [
+    "SAL-ORD-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-12-05",
+   "status": null,
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/sales-order/SAL-ORD-2026-00001",
+   "note": null,
+   "value": "RA-6 1대 주문",
+   "place": "판매 › 수주"
+  },
+  {
+   "id": "customer_spec:SPEC-HG-RA6-2612_고객요구사양서.pdf",
+   "kind": "customer_spec",
+   "label": "고객 요구 사양서",
+   "dept": "영업",
+   "stage": "customer",
+   "number": "SPEC-HG-RA6-2612_고객요구사양서.pdf",
+   "numbers": [
+    "SPEC-HG-RA6-2612_고객요구사양서.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/SPEC-HG-RA6-2612_고객요구사양서.pdf",
+   "note": null,
+   "value": null,
+   "place": "수주 서류에 첨부"
+  },
+  {
+   "id": "customer_claim:SER-WRN-2026-00002",
+   "kind": "customer_claim",
+   "label": "고객 클레임",
+   "dept": "서비스",
+   "stage": "customer",
+   "number": "SER-WRN-2026-00002",
+   "numbers": [
+    "SER-WRN-2026-00002"
+   ],
+   "count": 1,
+   "date": "2026-12-15",
+   "status": "Closed",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/warranty-claim/SER-WRN-2026-00002",
+   "note": "RA6-26-0301 · 한강정밀기계(가상)",
+   "value": "운전 중 3축 관절 소음 (가상)",
+   "place": "지원 › 보증 클레임",
+   "serial": "RA6-26-0301"
+  },
+  {
+   "id": "maintenance_visit:MAT-MVS-2026-00001",
+   "kind": "maintenance_visit",
+   "label": "현장 점검",
+   "dept": "서비스",
+   "stage": "customer",
+   "number": "MAT-MVS-2026-00001",
+   "numbers": [
+    "MAT-MVS-2026-00001"
+   ],
+   "count": 1,
+   "date": "2026-12-16",
+   "status": "Fully Completed",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/maintenance-visit/MAT-MVS-2026-00001",
+   "note": "RA6-26-0301",
+   "value": "3축 감속기 그리스 보충, 소음 해소 확인 (가상)",
+   "place": "지원 › 유지보수 방문"
+  },
+  {
+   "id": "nonconformance:QA-NC-00002",
+   "kind": "nonconformance",
+   "label": "부적합 보고",
+   "dept": "품질",
+   "stage": "material",
+   "number": "QA-NC-00002",
+   "numbers": [
+    "QA-NC-00002"
+   ],
+   "count": 1,
+   "date": "2026-12-18",
+   "status": "Open",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/non-conformance/QA-NC-00002",
+   "note": "R-2412-03 감속기 그리스 도포 부족 (RA6-26-0301 현장 점검, 가상)",
+   "value": null,
+   "place": "품질 › 부적합"
+  },
+  {
+   "id": "corrective_action:QA-ACT-00003",
+   "kind": "corrective_action",
+   "label": "시정 조치",
+   "dept": "품질",
+   "stage": "material",
+   "number": "QA-ACT-00003",
+   "numbers": [
+    "QA-ACT-00003"
+   ],
+   "count": 1,
+   "date": "2026-12-17",
+   "status": "Open",
+   "where": "erp",
+   "where_label": "ERP 서류",
+   "url": "http://localhost:8080/app/quality-action/QA-ACT-00003",
+   "note": "QA-NC-00002 감속기 그리스 도포 부족",
+   "value": null,
+   "place": "품질 › 품질 조치"
+  },
+  {
+   "id": "drawing:DWG-JM3-RevB_관절모듈_도면.pdf",
+   "kind": "drawing",
+   "label": "도면",
+   "dept": "설계",
+   "stage": "level1",
+   "number": "DWG-JM3-RevB_관절모듈_도면.pdf",
+   "numbers": [
+    "DWG-JM3-RevB_관절모듈_도면.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/DWG-JM3-RevB_관절모듈_도면.pdf",
+   "note": "품목 JM-3",
+   "value": null,
+   "place": "품목 서류에 첨부",
+   "item_code": "JM-3"
+  },
+  {
+   "id": "design_change:ECN-2612-007_설계변경.pdf",
+   "kind": "design_change",
+   "label": "설계 변경 통지",
+   "dept": "설계",
+   "stage": "level1",
+   "number": "ECN-2612-007_설계변경.pdf",
+   "numbers": [
+    "ECN-2612-007_설계변경.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/ECN-2612-007_설계변경.pdf",
+   "note": "BOM BOM-JM-3-001",
+   "value": null,
+   "place": "BOM 서류에 첨부",
+   "item_code": "JM-3",
+   "reference": "ECN-2612-007"
+  },
+  {
+   "id": "design_change:ECN-2611-004_설계변경.pdf",
+   "kind": "design_change",
+   "label": "설계 변경 통지",
+   "dept": "설계",
+   "stage": "level1",
+   "number": "ECN-2611-004_설계변경.pdf",
+   "numbers": [
+    "ECN-2611-004_설계변경.pdf"
+   ],
+   "count": 1,
+   "date": null,
+   "status": null,
+   "where": "erp_file",
+   "where_label": "ERP 첨부 파일",
+   "url": "http://localhost:8080/private/files/ECN-2611-004_설계변경.pdf",
+   "note": "BOM BOM-JM-3-001",
+   "value": null,
+   "place": "BOM 서류에 첨부",
+   "item_code": "JM-3",
+   "reference": "ECN-2611-004"
+  }
+ ],
+ "links": [
+  {
+   "source": "purchase_order:PUR-ORD-2026-00001",
+   "target": "receipt:MAT-PRE-2026-00023",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "material_request:MAT-MR-2026-00001",
+   "target": "purchase_order:PUR-ORD-2026-00001",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "receipt:MAT-PRE-2026-00023",
+   "target": "incoming_inspection:MAT-QA-2026-00022",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "inspection_standard:RD-80 입고 검사 기준(가상)",
+   "target": "incoming_inspection:MAT-QA-2026-00022",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "supplier_cert:QC-2412-011_합격.pdf",
+   "target": "incoming_inspection:MAT-QA-2026-00022",
+   "via": "attachment",
+   "via_label": "첨부",
+   "strength": "strong"
+  },
+  {
+   "source": "receipt:MAT-PRE-2026-00023",
+   "target": "production:MAT-STE-2026-00011",
+   "via": "lot",
+   "via_label": "LOT",
+   "strength": "strong"
+  },
+  {
+   "source": "work_order:MFG-WO-2026-00003",
+   "target": "production:MAT-STE-2026-00011",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "production:MAT-STE-2026-00011",
+   "target": "production:MAT-STE-2026-00014",
+   "via": "serial",
+   "via_label": "시리얼",
+   "strength": "strong"
+  },
+  {
+   "source": "work_order:MFG-WO-2026-00004",
+   "target": "production:MAT-STE-2026-00014",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "production:MAT-STE-2026-00014",
+   "target": "delivery:MAT-DN-2026-00003",
+   "via": "serial",
+   "via_label": "시리얼",
+   "strength": "strong"
+  },
+  {
+   "source": "sales_order:SAL-ORD-2026-00001",
+   "target": "delivery:MAT-DN-2026-00003",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "customer_spec:SPEC-HG-RA6-2612_고객요구사양서.pdf",
+   "target": "sales_order:SAL-ORD-2026-00001",
+   "via": "attachment",
+   "via_label": "첨부",
+   "strength": "strong"
+  },
+  {
+   "source": "delivery:MAT-DN-2026-00003",
+   "target": "customer_claim:SER-WRN-2026-00002",
+   "via": "serial",
+   "via_label": "시리얼",
+   "strength": "strong"
+  },
+  {
+   "source": "customer_claim:SER-WRN-2026-00002",
+   "target": "maintenance_visit:MAT-MVS-2026-00001",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "maintenance_visit:MAT-MVS-2026-00001",
+   "target": "nonconformance:QA-NC-00002",
+   "via": "text",
+   "via_label": "본문 글자",
+   "strength": "weak"
+  },
+  {
+   "source": "nonconformance:QA-NC-00002",
+   "target": "corrective_action:QA-ACT-00003",
+   "via": "text",
+   "via_label": "본문 글자",
+   "strength": "weak"
+  },
+  {
+   "source": "drawing:DWG-JM3-RevB_관절모듈_도면.pdf",
+   "target": "production:MAT-STE-2026-00011",
+   "via": "item",
+   "via_label": "품목",
+   "strength": "strong"
+  },
+  {
+   "source": "design_change:ECN-2612-007_설계변경.pdf",
+   "target": "production:MAT-STE-2026-00011",
+   "via": "item",
+   "via_label": "품목",
+   "strength": "strong"
+  },
+  {
+   "source": "design_change:ECN-2611-004_설계변경.pdf",
+   "target": "production:MAT-STE-2026-00011",
+   "via": "item",
+   "via_label": "품목",
+   "strength": "strong"
+  },
+  {
+   "source": "sales_order:SAL-ORD-2026-00001",
+   "target": "work_order:MFG-WO-2026-00004",
+   "via": "link",
+   "via_label": "링크 칸",
+   "strength": "strong"
+  },
+  {
+   "source": "stage:material",
+   "target": "design_change:ECN-2612-007_설계변경.pdf",
+   "via": "text",
+   "via_label": "본문 글자",
+   "strength": "weak"
+  },
+  {
+   "source": "sales_order:SAL-ORD-2026-00001",
+   "target": "design_change:ECN-2612-007_설계변경.pdf",
+   "via": "text",
+   "via_label": "본문 글자",
+   "strength": "weak"
+  },
+  {
+   "source": "customer_claim:SER-WRN-2026-00002",
+   "target": "design_change:ECN-2612-007_설계변경.pdf",
+   "via": "text",
+   "via_label": "본문 글자",
+   "strength": "weak"
+  }
+ ],
+ "missing": [],
+ "actions": [],
+ "summary": {
+  "docs": 22,
+  "depts": 7,
+  "strong": 18,
+  "weak": 5,
+  "missing": 0,
+  "outside": 5
+ },
+ "_note": "예시 데이터: 백엔드가 없을 때 보여 줌. 실제 ERPNext 결과를 저장 (POST /dev/flow-mock 또는 scripts/save_flow_mock.py)",
+ "trace": {
+  "nodes": [
+   {
+    "id": "lot:R-2412-03",
+    "kind": "lot",
+    "label": "R-2412-03",
+    "item_code": "RD-80",
+    "level": 0
+   },
+   {
+    "id": "unit:JM3-2450-1",
+    "kind": "unit",
+    "label": "JM3-2450-1",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-12-08 19:44:10.685867",
+    "made_by": "MAT-STE-2026-00011",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2450-2",
+    "kind": "unit",
+    "label": "JM3-2450-2",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-12-08 19:44:10.808344",
+    "made_by": "MAT-STE-2026-00012",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2450-3",
+    "kind": "unit",
+    "label": "JM3-2450-3",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-12-08 19:44:10.908789",
+    "made_by": "MAT-STE-2026-00013",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:RA6-26-0301",
+    "kind": "unit",
+    "label": "RA6-26-0301",
+    "item_code": "RA-6",
+    "item_name": "RA-6 6축 로봇암",
+    "made_at": "2026-12-10 19:44:11.053379",
+    "made_by": "MAT-STE-2026-00014",
+    "warehouse": "Finished Goods - ETA",
+    "shipped": {
+     "delivery_note": "MAT-DN-2026-00003",
+     "date": "2026-12-12 19:44:11.153705",
+     "customer": "한강정밀기계(가상)"
+    },
+    "level": 2
+   },
+   {
+    "id": "customer:한강정밀기계(가상)",
+    "kind": "customer",
+    "label": "한강정밀기계(가상)",
+    "level": 3
+   }
+  ],
+  "edges": [
+   {
+    "source": "lot:R-2412-03",
+    "target": "unit:JM3-2450-1"
+   },
+   {
+    "source": "lot:R-2412-03",
+    "target": "unit:JM3-2450-2"
+   },
+   {
+    "source": "lot:R-2412-03",
+    "target": "unit:JM3-2450-3"
+   },
+   {
+    "source": "unit:JM3-2450-1",
+    "target": "unit:RA6-26-0301"
+   },
+   {
+    "source": "unit:JM3-2450-2",
+    "target": "unit:RA6-26-0301"
+   },
+   {
+    "source": "unit:JM3-2450-3",
+    "target": "unit:RA6-26-0301"
+   },
+   {
+    "source": "unit:RA6-26-0301",
+    "target": "customer:한강정밀기계(가상)"
+   }
+  ]
+ },
+ "outputs": [
+  {
+   "id": "unit:RA6-26-0301",
+   "serial": "RA6-26-0301",
+   "customer": "한강정밀기계(가상)",
+   "delivery": "MAT-DN-2026-00003"
+  }
+ ],
+ "received_qty": 30.0,
+ "stock_qty": 27.0,
+ "engineering": [
+  {
+   "item": "JM-3",
+   "files": [
+    "drawing:DWG-JM3-RevB_관절모듈_도면.pdf",
+    "design_change:ECN-2612-007_설계변경.pdf",
+    "design_change:ECN-2611-004_설계변경.pdf"
+   ],
+   "latest": null,
+   "state": "배포 이력 미연결",
+   "orders": [
+    {
+     "number": "MFG-WO-2026-00003",
+     "ecn": null
+    }
+   ],
+   "production": [
+    "MAT-STE-2026-00011",
+    "MAT-STE-2026-00012",
+    "MAT-STE-2026-00013"
+   ]
+  },
+  {
+   "item": "RA-6",
+   "files": [],
+   "latest": null,
+   "state": "배포 이력 미연결",
+   "orders": [
+    {
+     "number": "MFG-WO-2026-00004",
+     "ecn": null
+    }
+   ],
+   "production": [
+    "MAT-STE-2026-00014"
+   ]
+  }
+ ]
+}

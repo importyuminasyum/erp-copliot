@@ -1,0 +1,66 @@
+.flow-page { max-width: 1650px; margin: auto; }
+.fl-viewbar, .fl-shortcuts, .overview-panel header, .process-title > div, .process-totals, .fl-viewbar .fl-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.fl-viewbar, .overview-panel header { justify-content: space-between; }
+.fl-viewbar .fl-mode { gap: 2px; }
+.fl-shortcuts { gap: 14px; }
+.flow-path-picker {
+  max-width:175px; background:#fff; color:#244ea3; border:1px solid #b8cdf2;
+  padding:6px 9px; border-radius:7px; font:inherit; font-size:13px; font-weight:600;
+}
+@media(max-width:760px) {
+  .flow-page .fl-shortcuts { flex-wrap:wrap; gap:8px; }
+  .flow-path-picker { max-width:132px; }
+}
+.fl-shortcuts a, .overview-panel header a { color: #2853b4; font-weight: 600; text-decoration: none; border: 0; background: transparent; padding: 4px 0; font-size: 13px; }
+.fl-shortcuts a:hover, .overview-panel header a:hover { text-decoration: underline; }
+.fl-current { background: #e5eeff; color: #1e459b; padding: 6px 10px; border: 1px solid #bfd1f6; border-radius: 7px; }
+.process-overview { display:grid; row-gap:12px; grid-template-columns:minmax(0,1fr); align-items:start; }
+.process-foot { grid-column:1; }
+.fl-current[aria-pressed=true] { color:white; background:#284ba4; }
+.flow-divider {
+  align-self:stretch; display:flex; justify-content:center; align-items:flex-start;
+  cursor:col-resize; touch-action:none; user-select:none; position:relative;
+  color:#4365a6; outline-offset:-2px; border-radius:8px;
+}
+.flow-divider::before { content:''; position:absolute; inset-block:5px; width:2px; border-radius:3px; background:#cad6e9; }
+.flow-divider span {
+  display:grid; place-items:center; position:sticky; top:calc(50dvh - 8px); z-index:2; height:54px; width:20px;
+  border-radius:10px; background:#fff; border:1px solid #b9cae3; box-shadow:0 2px 5px #19367014;
+}
+.flow-divider:is(:hover,:focus-visible,.dragging)::before { background:#4169c5; width:3px; }
+.flow-divider:is(:hover,:focus-visible,.dragging) span { background:#2856b9; border-color:#2856b9; color:white; }
+.flow-divider.dragging span::after {
+  content:attr(data-size); position:absolute; bottom:calc(100% + 6px); font-size:12px; font-weight:600;
+  background:#203754; color:white; white-space:nowrap; border-radius:6px; padding:4px 7px;
+}
+body:has(.flow-divider.dragging) { cursor:col-resize; user-select:none; }
+.process-overview:has(.flow-divider.dragging) iframe { pointer-events:none; }
+@media (max-width:679px) {
+  .flow-divider { display:none; }
+}
+.overview-panel { min-width: 0; background: #fff; border: 1px solid #dce4ef; box-shadow: 0 2px 4px #18285405; border-radius: 15px; }
+.overview-panel h3 { margin: 0; font-size: 16px; letter-spacing: -.03em; }
+.process-title { padding: 13px 20px; border-bottom: 1px solid #e6ebf3; }
+.process-title h3 { font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.process-title .pill { font-size: 12px; padding: 3px 9px; }
+.process-title .green { color: #106841; }
+.process-totals { font-size: 14px; color: #465a78; }
+.process-totals button { border-radius: 7px; border: 1px solid #d9e2f3; padding: 5px 11px; background: #f1f6ff; color: #274ea6; }
+.process-totals .has-gap { color: #b03823; background: #fff1eb; border-color: #f8caba; }
+.process-totals button:hover { border-color: currentColor; }
+.process-foot { color:#556680; font-size:13px; padding-left:2px; }
+@media (max-width:760px) {
+  .process-title { padding:8px 13px; gap:6px; }
+  .process-totals { font-size:13px; gap:5px; }
+  .process-totals button { padding:4px 7px; }
+  .fl-shortcuts { gap:12px; }
+  .flow-page .fl-viewbar { gap:4px; }
+  .fl-viewbar .fl-mode button { font-size:13px; padding:7px 10px; }
+}
+
+.fl-viewbar .fl-space { display:inline-flex; gap:5px; align-items:center; font-weight:650; }
+.fl-viewbar .fl-space[aria-pressed=true] { color:#fff; background:#163661; }
+@media(max-width:520px) {
+  .flow-page .fl-viewbar .fl-mode { display:grid; grid-template-columns:1fr 1fr; width:100%; }
+  .fl-viewbar .fl-space { justify-content:center; }
+}

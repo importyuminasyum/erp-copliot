@@ -1,0 +1,55 @@
+{
+  "item_code": "RA-6",
+  "item_name": "RA-6 6축 로봇암",
+  "qty": 1,
+  "tracking": "시리얼",
+  "stock": 1.0,
+  "bom": "BOM-RA-6-001",
+  "children": [
+    {
+      "item_code": "JM-3",
+      "item_name": "JM-3 관절 모듈",
+      "qty": 3.0,
+      "tracking": "시리얼",
+      "stock": 0.0,
+      "bom": "BOM-JM-3-001",
+      "children": [
+        {
+          "item_code": "RD-80",
+          "item_name": "RD-80 감속기",
+          "qty": 1.0,
+          "tracking": "LOT",
+          "stock": 54.0,
+          "bom": null,
+          "children": [],
+          "batches": [
+            {
+              "batch_no": "R-2411-07",
+              "disabled": false,
+              "qty": 54.0,
+              "date": "2026-12-10"
+            }
+          ]
+        },
+        {
+          "item_code": "SV-400",
+          "item_name": "SV-400 서보모터",
+          "qty": 1.0,
+          "tracking": "시리얼",
+          "stock": 0.0,
+          "bom": null,
+          "children": []
+        },
+        {
+          "item_code": "EN-17",
+          "item_name": "EN-17 엔코더",
+          "qty": 1.0,
+          "tracking": "없음",
+          "stock": 0.0,
+          "bom": null,
+          "children": []
+        }
+      ]
+    }
+  ]
+}

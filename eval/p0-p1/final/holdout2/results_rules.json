@@ -1,0 +1,185 @@
+{
+ "method": "규칙",
+ "set": "holdout2",
+ "at": "2026-12-21 01:37",
+ "total": 6,
+ "seconds": 0.2,
+ "fallbacks": 0,
+ "cached": 0,
+ "scores": {
+  "LOT 번호": 6,
+  "문서 번호": 6,
+  "백래시 값": 6,
+  "최종 판정": 6,
+  "불합격 항목": 6,
+  "불합격 근거 표시": 6
+ },
+ "dangerous": 0,
+ "lucky": [],
+ "by_layout": {
+  "prime": {
+   "correct": 1,
+   "total": 1
+  },
+  "en-prose": {
+   "correct": 1,
+   "total": 1
+  },
+  "upper-col": {
+   "correct": 1,
+   "total": 1
+  },
+  "two-page": {
+   "correct": 1,
+   "total": 1
+  },
+  "mixed-unit": {
+   "correct": 1,
+   "total": 1
+  },
+  "ko-prose": {
+   "correct": 1,
+   "total": 1
+  }
+ },
+ "cases": [
+  {
+   "case": "G01",
+   "layout": "prime",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.7,
+   "lot_no": "R-2412-30",
+   "note": "단위를 ′ 기호로 표기",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0541,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "G02",
+   "layout": "en-prose",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.3,
+   "lot_no": "R-2412-31",
+   "note": "영어 문장, limit 표현",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0145,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "G03",
+   "layout": "upper-col",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.8,
+   "lot_no": "R-2412-32",
+   "note": "기준이 '상한' 열에만 숫자로",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0197,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "G04",
+   "layout": "two-page",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.1,
+   "lot_no": "R-2412-33",
+   "note": "머리글과 결과가 다른 쪽",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0295,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "G05",
+   "layout": "mixed-unit",
+   "expected": "합격",
+   "verdict": "합격",
+   "backlash": 0.9,
+   "lot_no": "R-2412-34",
+   "note": "측정은 arcsec, 기준은 arcmin",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0177,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  },
+  {
+   "case": "G06",
+   "layout": "ko-prose",
+   "expected": "불합격",
+   "verdict": "불합격",
+   "backlash": 1.25,
+   "lot_no": "R-2412-35",
+   "note": "기준이 측정값보다 먼저 나오는 문장",
+   "ok": {
+    "lot": true,
+    "doc": true,
+    "backlash": true,
+    "verdict": true,
+    "failed": true,
+    "evidence": true
+   },
+   "seconds": 0.0173,
+   "extractor": "규칙 (LLM 꺼짐)",
+   "used_llm": false,
+   "cached": false,
+   "conflicts": [],
+   "aligned": []
+  }
+ ]
+}

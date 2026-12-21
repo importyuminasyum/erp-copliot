@@ -1,0 +1,1978 @@
+{
+ "recorded_at": "2026-12-14 15:49",
+ "status": {
+  "llm": false,
+  "model": null,
+  "base_url": "http://localhost:11434/v1",
+  "kind": null,
+  "extractor": "규칙 기반 (LLM 꺼짐)"
+ },
+ "samples": [
+  "QC-2411-009_합격.pdf",
+  "QC-2412-003_재검사_불합격.pdf"
+ ],
+ "runs": [
+  {
+   "sample": "QC-2411-009_합격.pdf",
+   "frames": [
+    {
+     "t": 6,
+     "run": {
+      "run_id": "b797653c4185",
+      "file_name": "QC-2411-009_합격.pdf",
+      "steps": [],
+      "waiting_for_approval": false,
+      "status": "running",
+      "error": null
+     }
+    },
+    {
+     "t": 259,
+     "run": {
+      "run_id": "b797653c4185",
+      "file_name": "QC-2411-009_합격.pdf",
+      "engine": "pypdf",
+      "extraction": {
+       "fields": {
+        "doc_no": "QC-2411-009",
+        "doc_title": "출하검사성적서",
+        "inspected_at": "2026-11-13",
+        "supplier": "한빛정밀(가상)",
+        "item_code": "RD-80",
+        "lot_no": "R-2411-07",
+        "lot_qty": "",
+        "measurements": [
+         {
+          "name": "백래시",
+          "unit": "arcmin",
+          "spec_unit": "arcmin",
+          "spec": "1.0 이하",
+          "measured": "0.8",
+          "doc_verdict": "합격",
+          "samples": []
+         },
+         {
+          "name": "로스트 모션",
+          "unit": "arcmin",
+          "spec_unit": "arcmin",
+          "spec": "1.0 이하",
+          "measured": "0.5",
+          "doc_verdict": "합격",
+          "samples": []
+         }
+        ],
+        "doc_overall": "합격",
+        "note": ""
+       },
+       "extracted_by": "규칙 (LLM 꺼짐)",
+       "evidence": {
+        "doc_no": {
+         "page": 1,
+         "quote": "문서 번호 QC-2411-009 검사일 2026-11-13"
+        },
+        "inspected_at": {
+         "page": 1,
+         "quote": "문서 번호 QC-2411-009 검사일 2026-11-13"
+        },
+        "item_code": {
+         "page": 1,
+         "quote": "품목 코드 RD-80 품목명 정밀 감속기"
+        },
+        "lot_no": {
+         "page": 1,
+         "quote": "LOT 번호 R-2411-07 LOT 수량 60 EA"
+        },
+        "doc_overall": {
+         "page": 1,
+         "quote": "1 백래시 arcmin 1.0 이하 0.8 합격"
+        },
+        "measurements": [
+         {
+          "page": 1,
+          "quote": "1 백래시 arcmin 1.0 이하 0.8 합격"
+         },
+         {
+          "page": 1,
+          "quote": "2 로스트 모션 arcmin 1.0 이하 0.5 합격"
+         }
+        ]
+       },
+       "cross_check": null
+      },
+      "judgment": {
+       "verdict": "합격",
+       "checks": [
+        {
+         "name": "백래시",
+         "unit": "arcmin",
+         "measured": 0.8,
+         "measured_raw": "0.8 arcmin",
+         "limit": 1.0,
+         "op": "이하",
+         "pass": true,
+         "grounded": true,
+         "doc_verdict": "합격",
+         "reason": "백래시 0.8 arcmin — 기준 1 이하 → 합격"
+        },
+        {
+         "name": "로스트 모션",
+         "unit": "arcmin",
+         "measured": 0.5,
+         "measured_raw": "0.5 arcmin",
+         "limit": 1.0,
+         "op": "이하",
+         "pass": true,
+         "grounded": true,
+         "doc_verdict": "합격",
+         "reason": "로스트 모션 0.5 arcmin — 기준 1 이하 → 합격"
+        }
+       ],
+       "failed": [],
+       "missing_required": [],
+       "doc_overall": "합격",
+       "agrees_with_doc": true
+      },
+      "erp": {
+       "found": true,
+       "batch_no": "R-2411-07",
+       "item_code": "RD-80",
+       "disabled": false,
+       "qty": 54.0,
+       "item_matches": true
+      },
+      "outcome": "조치 없음",
+      "steps": [
+       {
+        "name": "문서 읽기",
+        "status": "완료",
+        "detail": "QC-2411-009_합격.pdf · 1쪽 · 355자 (pypdf)",
+        "at": "2026-12-14T06:49:35.796350+00:00"
+       },
+       {
+        "name": "값 추출",
+        "status": "완료",
+        "detail": "QC-2411-009 · LOT R-2411-07 · 측정 2건 — 규칙 (LLM 꺼짐)",
+        "at": "2026-12-14T06:49:35.800133+00:00"
+       },
+       {
+        "name": "판정 (코드)",
+        "status": "합격",
+        "detail": "숫자 기준 2건 모두 기준 이내",
+        "at": "2026-12-14T06:49:35.801247+00:00"
+       },
+       {
+        "name": "ERP 조회·영향 분석",
+        "status": "완료",
+        "detail": "LOT R-2411-07 (RD-80) 확인 — 불합격이 아니라 영향 분석은 생략",
+        "at": "2026-12-14T06:49:35.807660+00:00"
+       },
+       {
+        "name": "결과",
+        "status": "조치 없음",
+        "detail": "합격 문서라 ERP 변경이 필요하지 않습니다",
+        "at": "2026-12-14T06:49:35.808219+00:00"
+       }
+      ],
+      "waiting_for_approval": false,
+      "status": "done",
+      "error": null
+     }
+    }
+   ],
+   "change_request": null,
+   "approved": null
+  },
+  {
+   "sample": "QC-2412-003_재검사_불합격.pdf",
+   "frames": [
+    {
+     "t": 4,
+     "run": {
+      "run_id": "9878652c5d68",
+      "file_name": "QC-2412-003_재검사_불합격.pdf",
+      "steps": [],
+      "waiting_for_approval": false,
+      "status": "running",
+      "error": null
+     }
+    },
+    {
+     "t": 259,
+     "run": {
+      "run_id": "9878652c5d68",
+      "file_name": "QC-2412-003_재검사_불합격.pdf",
+      "engine": "pypdf",
+      "extraction": {
+       "fields": {
+        "doc_no": "QC-2412-003",
+        "doc_title": "재검사성적서",
+        "inspected_at": "2026-12-02",
+        "supplier": "한빛정밀(가상)",
+        "item_code": "RD-80",
+        "lot_no": "R-2411-07",
+        "lot_qty": "",
+        "measurements": [
+         {
+          "name": "백래시",
+          "unit": "arcmin",
+          "spec_unit": "arcmin",
+          "spec": "1.0 이하",
+          "measured": "1.4",
+          "doc_verdict": "불합격",
+          "samples": []
+         },
+         {
+          "name": "로스트 모션",
+          "unit": "arcmin",
+          "spec_unit": "arcmin",
+          "spec": "1.0 이하",
+          "measured": "0.6",
+          "doc_verdict": "합격",
+          "samples": []
+         }
+        ],
+        "doc_overall": "불합격",
+        "note": ""
+       },
+       "extracted_by": "규칙 (LLM 꺼짐)",
+       "evidence": {
+        "doc_no": {
+         "page": 1,
+         "quote": "문서 번호 QC-2412-003 검사일 2026-12-02"
+        },
+        "inspected_at": {
+         "page": 1,
+         "quote": "문서 번호 QC-2412-003 검사일 2026-12-02"
+        },
+        "item_code": {
+         "page": 1,
+         "quote": "품목 코드 RD-80 품목명 정밀 감속기"
+        },
+        "lot_no": {
+         "page": 1,
+         "quote": "LOT 번호 R-2411-07 LOT 수량 60 EA"
+        },
+        "doc_overall": {
+         "page": 1,
+         "quote": "1 백래시 arcmin 1.0 이하 1.4 불합격"
+        },
+        "measurements": [
+         {
+          "page": 1,
+          "quote": "1 백래시 arcmin 1.0 이하 1.4 불합격"
+         },
+         {
+          "page": 1,
+          "quote": "2 로스트 모션 arcmin 1.0 이하 0.6 합격"
+         }
+        ]
+       },
+       "cross_check": null
+      },
+      "judgment": {
+       "verdict": "불합격",
+       "checks": [
+        {
+         "name": "백래시",
+         "unit": "arcmin",
+         "measured": 1.4,
+         "measured_raw": "1.4 arcmin",
+         "limit": 1.0,
+         "op": "이하",
+         "pass": false,
+         "grounded": true,
+         "doc_verdict": "불합격",
+         "reason": "백래시 1.4 arcmin — 기준 1 이하 → 불합격"
+        },
+        {
+         "name": "로스트 모션",
+         "unit": "arcmin",
+         "measured": 0.6,
+         "measured_raw": "0.6 arcmin",
+         "limit": 1.0,
+         "op": "이하",
+         "pass": true,
+         "grounded": true,
+         "doc_verdict": "합격",
+         "reason": "로스트 모션 0.6 arcmin — 기준 1 이하 → 합격"
+        }
+       ],
+       "failed": [
+        {
+         "name": "백래시",
+         "unit": "arcmin",
+         "measured": 1.4,
+         "measured_raw": "1.4 arcmin",
+         "limit": 1.0,
+         "op": "이하",
+         "pass": false,
+         "grounded": true,
+         "doc_verdict": "불합격",
+         "reason": "백래시 1.4 arcmin — 기준 1 이하 → 불합격"
+        }
+       ],
+       "missing_required": [],
+       "doc_overall": "불합격",
+       "agrees_with_doc": true
+      },
+      "erp": {
+       "found": true,
+       "batch_no": "R-2411-07",
+       "item_code": "RD-80",
+       "disabled": false,
+       "qty": 54.0,
+       "item_matches": true
+      },
+      "impact": {
+       "summary": {
+        "intermediate": 6,
+        "finished": 2,
+        "shipped": 1,
+        "customers": 1
+       },
+       "robots": [
+        {
+         "serial": "RA6-26-0278",
+         "shipped_to": "세종오토부품(가상)",
+         "modules": [
+          "JM3-2428-2",
+          "JM3-2428-3",
+          "JM3-2428-4"
+         ]
+        },
+        {
+         "serial": "RA6-26-0279",
+         "shipped_to": null,
+         "modules": [
+          "JM3-2429-2",
+          "JM3-2429-3",
+          "JM3-2429-4"
+         ]
+        }
+       ],
+       "loose_modules": []
+      },
+      "change_request_id": 2,
+      "steps": [
+       {
+        "name": "문서 읽기",
+        "status": "완료",
+        "detail": "QC-2412-003_재검사_불합격.pdf · 1쪽 · 429자 (pypdf)",
+        "at": "2026-12-14T06:49:35.930575+00:00"
+       },
+       {
+        "name": "값 추출",
+        "status": "완료",
+        "detail": "QC-2412-003 · LOT R-2411-07 · 측정 2건 — 규칙 (LLM 꺼짐)",
+        "at": "2026-12-14T06:49:35.931900+00:00"
+       },
+       {
+        "name": "판정 (코드)",
+        "status": "불합격",
+        "detail": "백래시 1.4 arcmin — 기준 1 이하 → 불합격",
+        "at": "2026-12-14T06:49:35.932737+00:00"
+       },
+       {
+        "name": "ERP 조회·영향 분석",
+        "status": "완료",
+        "detail": "LOT R-2411-07 (RD-80, 재고 54.0) → 모듈 6개 · 로봇 2대 · 출하 1대",
+        "at": "2026-12-14T06:49:35.972636+00:00"
+       },
+       {
+        "name": "변경 요청",
+        "status": "승인 대기",
+        "detail": "#2 LOT R-2411-07 사용 중지 (RD-80) — 사람의 승인이 필요합니다",
+        "at": "2026-12-14T06:49:35.977673+00:00"
+       }
+      ],
+      "waiting_for_approval": true,
+      "status": "done",
+      "error": null
+     }
+    }
+   ],
+   "change_request": {
+    "id": 2,
+    "run_id": "9878652c5d68",
+    "kind": "lot_block",
+    "target": "Batch/R-2411-07",
+    "title": "LOT R-2411-07 사용 중지 (RD-80)",
+    "summary": "QC-2412-003에서 백래시 1.4 arcmin — 기준 1 이하 → 불합격. 이 LOT는 관절 모듈 6개, 로봇 2대에 들어갔고 그중 1대는 이미 출하됐습니다 (RA6-26-0278→세종오토부품(가상)). 남은 재고 사용을 막기 위해 LOT R-2411-07 사용 중지를 제안합니다.",
+    "evidence": {
+     "document": {
+      "file": "QC-2412-003_재검사_불합격.pdf",
+      "doc_no": "QC-2412-003",
+      "inspected_at": "2026-12-02",
+      "quotes": [
+       {
+        "page": 1,
+        "quote": "1 백래시 arcmin 1.0 이하 1.4 불합격"
+       },
+       {
+        "page": 1,
+        "quote": "2 로스트 모션 arcmin 1.0 이하 0.6 합격"
+       }
+      ]
+     },
+     "failed_checks": [
+      {
+       "name": "백래시",
+       "unit": "arcmin",
+       "measured": 1.4,
+       "measured_raw": "1.4 arcmin",
+       "limit": 1.0,
+       "op": "이하",
+       "pass": false,
+       "grounded": true,
+       "doc_verdict": "불합격",
+       "reason": "백래시 1.4 arcmin — 기준 1 이하 → 불합격"
+      }
+     ],
+     "cross_check": null,
+     "impact": {
+      "summary": {
+       "intermediate": 6,
+       "finished": 2,
+       "shipped": 1,
+       "customers": 1
+      },
+      "robots": [
+       {
+        "serial": "RA6-26-0278",
+        "shipped_to": "세종오토부품(가상)",
+        "modules": [
+         "JM3-2428-2",
+         "JM3-2428-3",
+         "JM3-2428-4"
+        ]
+       },
+       {
+        "serial": "RA6-26-0279",
+        "shipped_to": null,
+        "modules": [
+         "JM3-2429-2",
+         "JM3-2429-3",
+         "JM3-2429-4"
+        ]
+       }
+      ],
+      "loose_modules": []
+     },
+     "extracted_by": "규칙 (LLM 꺼짐)",
+     "recommendations": [
+      {
+       "priority": 1,
+       "owner": "자재·품질",
+       "what": "LOT R-2411-07 남은 재고 54개 격리, 한빛정밀(가상)에 교환·반품 요청",
+       "why": "사용 중지만으로는 실물이 섞일 수 있음"
+      },
+      {
+       "priority": 1,
+       "owner": "영업·서비스",
+       "what": "세종오토부품(가상)에 로봇 RA6-26-0278 품질 문제 통보, 현장 점검 일정 협의",
+       "why": "관절 모듈 JM3-2428-2, JM3-2428-3, JM3-2428-4에 불합격 감속기 사용"
+      },
+      {
+       "priority": 2,
+       "owner": "생산",
+       "what": "재고 로봇 RA6-26-0279 출하 보류, 관절 모듈 JM3-2429-2, JM3-2429-3, JM3-2429-4 감속기 교체 후 재검사",
+       "why": "아직 출하 전이라 공장 안에서 고칠 수 있음"
+      },
+      {
+       "priority": 3,
+       "owner": "품질",
+       "what": "RD-80 다음 입고부터 백래시 전수 검사로 강화, 공급사 시정조치 요구",
+       "why": "같은 원인의 재발 방지"
+      }
+     ]
+    },
+    "actions": [
+     {
+      "type": "block_batch",
+      "batch_no": "R-2411-07",
+      "label": "ERPNext에서 LOT R-2411-07 사용 중지 (이후 생산·출하에 쓸 수 없음)"
+     },
+     {
+      "type": "comment",
+      "doctype": "Batch",
+      "name": "R-2411-07",
+      "text": "[ERP Copilot] 불합격 처리 — 근거 문서 QC-2412-003. 백래시 1.4 arcmin — 기준 1 이하 → 불합격",
+      "label": "LOT R-2411-07에 불합격 기록 남기기 (근거 문서 QC-2412-003)"
+     }
+    ],
+    "status": "대기",
+    "decided_by": null,
+    "decision_reason": null,
+    "erp_result": null,
+    "created_at": "2026-12-14T06:49:35.974806",
+    "decided_at": null
+   },
+   "approved": {
+    "change_request": {
+     "id": 2,
+     "run_id": "9878652c5d68",
+     "kind": "lot_block",
+     "target": "Batch/R-2411-07",
+     "title": "LOT R-2411-07 사용 중지 (RD-80)",
+     "summary": "QC-2412-003에서 백래시 1.4 arcmin — 기준 1 이하 → 불합격. 이 LOT는 관절 모듈 6개, 로봇 2대에 들어갔고 그중 1대는 이미 출하됐습니다 (RA6-26-0278→세종오토부품(가상)). 남은 재고 사용을 막기 위해 LOT R-2411-07 사용 중지를 제안합니다.",
+     "evidence": {
+      "document": {
+       "file": "QC-2412-003_재검사_불합격.pdf",
+       "doc_no": "QC-2412-003",
+       "inspected_at": "2026-12-02",
+       "quotes": [
+        {
+         "page": 1,
+         "quote": "1 백래시 arcmin 1.0 이하 1.4 불합격"
+        },
+        {
+         "page": 1,
+         "quote": "2 로스트 모션 arcmin 1.0 이하 0.6 합격"
+        }
+       ]
+      },
+      "failed_checks": [
+       {
+        "name": "백래시",
+        "unit": "arcmin",
+        "measured": 1.4,
+        "measured_raw": "1.4 arcmin",
+        "limit": 1.0,
+        "op": "이하",
+        "pass": false,
+        "grounded": true,
+        "doc_verdict": "불합격",
+        "reason": "백래시 1.4 arcmin — 기준 1 이하 → 불합격"
+       }
+      ],
+      "cross_check": null,
+      "impact": {
+       "summary": {
+        "intermediate": 6,
+        "finished": 2,
+        "shipped": 1,
+        "customers": 1
+       },
+       "robots": [
+        {
+         "serial": "RA6-26-0278",
+         "shipped_to": "세종오토부품(가상)",
+         "modules": [
+          "JM3-2428-2",
+          "JM3-2428-3",
+          "JM3-2428-4"
+         ]
+        },
+        {
+         "serial": "RA6-26-0279",
+         "shipped_to": null,
+         "modules": [
+          "JM3-2429-2",
+          "JM3-2429-3",
+          "JM3-2429-4"
+         ]
+        }
+       ],
+       "loose_modules": []
+      },
+      "extracted_by": "규칙 (LLM 꺼짐)",
+      "recommendations": [
+       {
+        "priority": 1,
+        "owner": "자재·품질",
+        "what": "LOT R-2411-07 남은 재고 54개 격리, 한빛정밀(가상)에 교환·반품 요청",
+        "why": "사용 중지만으로는 실물이 섞일 수 있음"
+       },
+       {
+        "priority": 1,
+        "owner": "영업·서비스",
+        "what": "세종오토부품(가상)에 로봇 RA6-26-0278 품질 문제 통보, 현장 점검 일정 협의",
+        "why": "관절 모듈 JM3-2428-2, JM3-2428-3, JM3-2428-4에 불합격 감속기 사용"
+       },
+       {
+        "priority": 2,
+        "owner": "생산",
+        "what": "재고 로봇 RA6-26-0279 출하 보류, 관절 모듈 JM3-2429-2, JM3-2429-3, JM3-2429-4 감속기 교체 후 재검사",
+        "why": "아직 출하 전이라 공장 안에서 고칠 수 있음"
+       },
+       {
+        "priority": 3,
+        "owner": "품질",
+        "what": "RD-80 다음 입고부터 백래시 전수 검사로 강화, 공급사 시정조치 요구",
+        "why": "같은 원인의 재발 방지"
+       }
+      ]
+     },
+     "actions": [
+      {
+       "type": "block_batch",
+       "batch_no": "R-2411-07",
+       "label": "ERPNext에서 LOT R-2411-07 사용 중지 (이후 생산·출하에 쓸 수 없음)"
+      },
+      {
+       "type": "comment",
+       "doctype": "Batch",
+       "name": "R-2411-07",
+       "text": "[ERP Copilot] 불합격 처리 — 근거 문서 QC-2412-003. 백래시 1.4 arcmin — 기준 1 이하 → 불합격",
+       "label": "LOT R-2411-07에 불합격 기록 남기기 (근거 문서 QC-2412-003)"
+      }
+     ],
+     "status": "승인·반영",
+     "decided_by": "품질팀장(가상)",
+     "decision_reason": "시연: 영향 범위 확인 후 승인",
+     "erp_result": [
+      {
+       "action": "ERPNext에서 LOT R-2411-07 사용 중지 (이후 생산·출하에 쓸 수 없음)",
+       "ok": true,
+       "detail": "Batch.disabled = 1"
+      },
+      {
+       "action": "LOT R-2411-07에 불합격 기록 남기기 (근거 문서 QC-2412-003)",
+       "ok": true,
+       "detail": "Comment bo1g5sb8u2"
+      }
+     ],
+     "created_at": "2026-12-14T06:49:35.974806",
+     "decided_at": "2026-12-14T06:49:36.136424"
+    },
+    "run": {
+     "run_id": "9878652c5d68",
+     "file_name": "QC-2412-003_재검사_불합격.pdf",
+     "engine": "pypdf",
+     "extraction": {
+      "fields": {
+       "doc_no": "QC-2412-003",
+       "doc_title": "재검사성적서",
+       "inspected_at": "2026-12-02",
+       "supplier": "한빛정밀(가상)",
+       "item_code": "RD-80",
+       "lot_no": "R-2411-07",
+       "lot_qty": "",
+       "measurements": [
+        {
+         "name": "백래시",
+         "unit": "arcmin",
+         "spec_unit": "arcmin",
+         "spec": "1.0 이하",
+         "measured": "1.4",
+         "doc_verdict": "불합격",
+         "samples": []
+        },
+        {
+         "name": "로스트 모션",
+         "unit": "arcmin",
+         "spec_unit": "arcmin",
+         "spec": "1.0 이하",
+         "measured": "0.6",
+         "doc_verdict": "합격",
+         "samples": []
+        }
+       ],
+       "doc_overall": "불합격",
+       "note": ""
+      },
+      "extracted_by": "규칙 (LLM 꺼짐)",
+      "evidence": {
+       "doc_no": {
+        "page": 1,
+        "quote": "문서 번호 QC-2412-003 검사일 2026-12-02"
+       },
+       "inspected_at": {
+        "page": 1,
+        "quote": "문서 번호 QC-2412-003 검사일 2026-12-02"
+       },
+       "item_code": {
+        "page": 1,
+        "quote": "품목 코드 RD-80 품목명 정밀 감속기"
+       },
+       "lot_no": {
+        "page": 1,
+        "quote": "LOT 번호 R-2411-07 LOT 수량 60 EA"
+       },
+       "doc_overall": {
+        "page": 1,
+        "quote": "1 백래시 arcmin 1.0 이하 1.4 불합격"
+       },
+       "measurements": [
+        {
+         "page": 1,
+         "quote": "1 백래시 arcmin 1.0 이하 1.4 불합격"
+        },
+        {
+         "page": 1,
+         "quote": "2 로스트 모션 arcmin 1.0 이하 0.6 합격"
+        }
+       ]
+      },
+      "cross_check": null
+     },
+     "judgment": {
+      "verdict": "불합격",
+      "checks": [
+       {
+        "name": "백래시",
+        "unit": "arcmin",
+        "measured": 1.4,
+        "measured_raw": "1.4 arcmin",
+        "limit": 1.0,
+        "op": "이하",
+        "pass": false,
+        "grounded": true,
+        "doc_verdict": "불합격",
+        "reason": "백래시 1.4 arcmin — 기준 1 이하 → 불합격"
+       },
+       {
+        "name": "로스트 모션",
+        "unit": "arcmin",
+        "measured": 0.6,
+        "measured_raw": "0.6 arcmin",
+        "limit": 1.0,
+        "op": "이하",
+        "pass": true,
+        "grounded": true,
+        "doc_verdict": "합격",
+        "reason": "로스트 모션 0.6 arcmin — 기준 1 이하 → 합격"
+       }
+      ],
+      "failed": [
+       {
+        "name": "백래시",
+        "unit": "arcmin",
+        "measured": 1.4,
+        "measured_raw": "1.4 arcmin",
+        "limit": 1.0,
+        "op": "이하",
+        "pass": false,
+        "grounded": true,
+        "doc_verdict": "불합격",
+        "reason": "백래시 1.4 arcmin — 기준 1 이하 → 불합격"
+       }
+      ],
+      "missing_required": [],
+      "doc_overall": "불합격",
+      "agrees_with_doc": true
+     },
+     "erp": {
+      "found": true,
+      "batch_no": "R-2411-07",
+      "item_code": "RD-80",
+      "disabled": false,
+      "qty": 54.0,
+      "item_matches": true
+     },
+     "impact": {
+      "summary": {
+       "intermediate": 6,
+       "finished": 2,
+       "shipped": 1,
+       "customers": 1
+      },
+      "robots": [
+       {
+        "serial": "RA6-26-0278",
+        "shipped_to": "세종오토부품(가상)",
+        "modules": [
+         "JM3-2428-2",
+         "JM3-2428-3",
+         "JM3-2428-4"
+        ]
+       },
+       {
+        "serial": "RA6-26-0279",
+        "shipped_to": null,
+        "modules": [
+         "JM3-2429-2",
+         "JM3-2429-3",
+         "JM3-2429-4"
+        ]
+       }
+      ],
+      "loose_modules": []
+     },
+     "change_request_id": 2,
+     "decision": {
+      "approved": true,
+      "by": "품질팀장(가상)",
+      "reason": "시연: 영향 범위 확인 후 승인"
+     },
+     "erp_result": [
+      {
+       "action": "ERPNext에서 LOT R-2411-07 사용 중지 (이후 생산·출하에 쓸 수 없음)",
+       "ok": true,
+       "detail": "Batch.disabled = 1"
+      },
+      {
+       "action": "LOT R-2411-07에 불합격 기록 남기기 (근거 문서 QC-2412-003)",
+       "ok": true,
+       "detail": "Comment bo1g5sb8u2"
+      }
+     ],
+     "outcome": "승인·반영",
+     "steps": [
+      {
+       "name": "문서 읽기",
+       "status": "완료",
+       "detail": "QC-2412-003_재검사_불합격.pdf · 1쪽 · 429자 (pypdf)",
+       "at": "2026-12-14T06:49:35.930575+00:00"
+      },
+      {
+       "name": "값 추출",
+       "status": "완료",
+       "detail": "QC-2412-003 · LOT R-2411-07 · 측정 2건 — 규칙 (LLM 꺼짐)",
+       "at": "2026-12-14T06:49:35.931900+00:00"
+      },
+      {
+       "name": "판정 (코드)",
+       "status": "불합격",
+       "detail": "백래시 1.4 arcmin — 기준 1 이하 → 불합격",
+       "at": "2026-12-14T06:49:35.932737+00:00"
+      },
+      {
+       "name": "ERP 조회·영향 분석",
+       "status": "완료",
+       "detail": "LOT R-2411-07 (RD-80, 재고 54.0) → 모듈 6개 · 로봇 2대 · 출하 1대",
+       "at": "2026-12-14T06:49:35.972636+00:00"
+      },
+      {
+       "name": "변경 요청",
+       "status": "승인 대기",
+       "detail": "#2 LOT R-2411-07 사용 중지 (RD-80) — 사람의 승인이 필요합니다",
+       "at": "2026-12-14T06:49:35.977673+00:00"
+      },
+      {
+       "name": "ERP 반영",
+       "status": "완료",
+       "detail": "✓ ERPNext에서 LOT R-2411-07 사용 중지 (이후 생산·출하에 쓸 수 없음) / ✓ LOT R-2411-07에 불합격 기록 남기기 (근거 문서 QC-2412-003)",
+       "at": "2026-12-14T06:49:36.188569+00:00"
+      }
+     ],
+     "waiting_for_approval": false,
+     "status": "done",
+     "error": null
+    }
+   }
+  }
+ ],
+ "impact_before": {
+  "batch_no": "R-2411-07",
+  "item_code": "RD-80",
+  "nodes": [
+   {
+    "id": "lot:R-2411-07",
+    "kind": "lot",
+    "label": "R-2411-07",
+    "item_code": "RD-80",
+    "level": 0
+   },
+   {
+    "id": "unit:JM3-2428-2",
+    "kind": "unit",
+    "label": "JM3-2428-2",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.243758",
+    "made_by": "MAT-STE-2026-00001",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2428-3",
+    "kind": "unit",
+    "label": "JM3-2428-3",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.457841",
+    "made_by": "MAT-STE-2026-00002",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2428-4",
+    "kind": "unit",
+    "label": "JM3-2428-4",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.607352",
+    "made_by": "MAT-STE-2026-00003",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-2",
+    "kind": "unit",
+    "label": "JM3-2429-2",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.758236",
+    "made_by": "MAT-STE-2026-00004",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-3",
+    "kind": "unit",
+    "label": "JM3-2429-3",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.916398",
+    "made_by": "MAT-STE-2026-00005",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-4",
+    "kind": "unit",
+    "label": "JM3-2429-4",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:20.073555",
+    "made_by": "MAT-STE-2026-00006",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:RA6-26-0278",
+    "kind": "unit",
+    "label": "RA6-26-0278",
+    "item_code": "RA-6",
+    "item_name": "RA-6 6축 로봇암",
+    "made_at": "2026-11-25 10:30:20.232611",
+    "made_by": "MAT-STE-2026-00007",
+    "warehouse": "Finished Goods - ETA",
+    "shipped": {
+     "delivery_note": "MAT-DN-2026-00001",
+     "date": "2026-11-28 10:30:20.511827",
+     "customer": "세종오토부품(가상)"
+    },
+    "level": 2
+   },
+   {
+    "id": "unit:RA6-26-0279",
+    "kind": "unit",
+    "label": "RA6-26-0279",
+    "item_code": "RA-6",
+    "item_name": "RA-6 6축 로봇암",
+    "made_at": "2026-11-25 10:30:20.361767",
+    "made_by": "MAT-STE-2026-00008",
+    "warehouse": "Finished Goods - ETA",
+    "level": 2
+   },
+   {
+    "id": "customer:세종오토부품(가상)",
+    "kind": "customer",
+    "label": "세종오토부품(가상)",
+    "level": 3
+   }
+  ],
+  "edges": [
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-2"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-3"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-4"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-2"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-3"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-4"
+   },
+   {
+    "source": "unit:JM3-2428-2",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2428-3",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2428-4",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2429-2",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:JM3-2429-3",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:JM3-2429-4",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:RA6-26-0278",
+    "target": "customer:세종오토부품(가상)"
+   }
+  ],
+  "summary": {
+   "intermediate": 6,
+   "finished": 2,
+   "shipped": 1,
+   "customers": 1
+  },
+  "batch_disabled": false
+ },
+ "impact_after": {
+  "batch_no": "R-2411-07",
+  "item_code": "RD-80",
+  "nodes": [
+   {
+    "id": "lot:R-2411-07",
+    "kind": "lot",
+    "label": "R-2411-07",
+    "item_code": "RD-80",
+    "level": 0
+   },
+   {
+    "id": "unit:JM3-2428-2",
+    "kind": "unit",
+    "label": "JM3-2428-2",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.243758",
+    "made_by": "MAT-STE-2026-00001",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2428-3",
+    "kind": "unit",
+    "label": "JM3-2428-3",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.457841",
+    "made_by": "MAT-STE-2026-00002",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2428-4",
+    "kind": "unit",
+    "label": "JM3-2428-4",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.607352",
+    "made_by": "MAT-STE-2026-00003",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-2",
+    "kind": "unit",
+    "label": "JM3-2429-2",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.758236",
+    "made_by": "MAT-STE-2026-00004",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-3",
+    "kind": "unit",
+    "label": "JM3-2429-3",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:19.916398",
+    "made_by": "MAT-STE-2026-00005",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:JM3-2429-4",
+    "kind": "unit",
+    "label": "JM3-2429-4",
+    "item_code": "JM-3",
+    "item_name": "JM-3 관절 모듈",
+    "made_at": "2026-11-17 10:30:20.073555",
+    "made_by": "MAT-STE-2026-00006",
+    "warehouse": "Stores - ETA",
+    "level": 1
+   },
+   {
+    "id": "unit:RA6-26-0278",
+    "kind": "unit",
+    "label": "RA6-26-0278",
+    "item_code": "RA-6",
+    "item_name": "RA-6 6축 로봇암",
+    "made_at": "2026-11-25 10:30:20.232611",
+    "made_by": "MAT-STE-2026-00007",
+    "warehouse": "Finished Goods - ETA",
+    "shipped": {
+     "delivery_note": "MAT-DN-2026-00001",
+     "date": "2026-11-28 10:30:20.511827",
+     "customer": "세종오토부품(가상)"
+    },
+    "level": 2
+   },
+   {
+    "id": "unit:RA6-26-0279",
+    "kind": "unit",
+    "label": "RA6-26-0279",
+    "item_code": "RA-6",
+    "item_name": "RA-6 6축 로봇암",
+    "made_at": "2026-11-25 10:30:20.361767",
+    "made_by": "MAT-STE-2026-00008",
+    "warehouse": "Finished Goods - ETA",
+    "level": 2
+   },
+   {
+    "id": "customer:세종오토부품(가상)",
+    "kind": "customer",
+    "label": "세종오토부품(가상)",
+    "level": 3
+   }
+  ],
+  "edges": [
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-2"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-3"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2428-4"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-2"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-3"
+   },
+   {
+    "source": "lot:R-2411-07",
+    "target": "unit:JM3-2429-4"
+   },
+   {
+    "source": "unit:JM3-2428-2",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2428-3",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2428-4",
+    "target": "unit:RA6-26-0278"
+   },
+   {
+    "source": "unit:JM3-2429-2",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:JM3-2429-3",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:JM3-2429-4",
+    "target": "unit:RA6-26-0279"
+   },
+   {
+    "source": "unit:RA6-26-0278",
+    "target": "customer:세종오토부품(가상)"
+   }
+  ],
+  "summary": {
+   "intermediate": 6,
+   "finished": 2,
+   "shipped": 1,
+   "customers": 1
+  },
+  "batch_disabled": true
+ },
+ "audit_logs": [
+  {
+   "id": 4,
+   "at": "2026-12-14T06:49:36.186717",
+   "actor": "AI 에이전트",
+   "action": "ERP 반영",
+   "target": "Batch/R-2411-07",
+   "detail": {
+    "change_request_id": 2,
+    "results": [
+     {
+      "action": "ERPNext에서 LOT R-2411-07 사용 중지 (이후 생산·출하에 쓸 수 없음)",
+      "ok": true,
+      "detail": "Batch.disabled = 1"
+     },
+     {
+      "action": "LOT R-2411-07에 불합격 기록 남기기 (근거 문서 QC-2412-003)",
+      "ok": true,
+      "detail": "Comment bo1g5sb8u2"
+     }
+    ]
+   }
+  },
+  {
+   "id": 3,
+   "at": "2026-12-14T06:49:36.186714",
+   "actor": "품질팀장(가상)",
+   "action": "변경 요청 승인",
+   "target": "Batch/R-2411-07",
+   "detail": {
+    "change_request_id": 2
+   }
+  },
+  {
+   "id": 2,
+   "at": "2026-12-14T06:49:35.976380",
+   "actor": "AI 에이전트",
+   "action": "변경 요청 생성",
+   "target": "Batch/R-2411-07",
+   "detail": {
+    "change_request_id": 2,
+    "doc_no": "QC-2412-003"
+   }
+  }
+ ],
+ "eval_results": [
+  {
+   "method": "규칙",
+   "set": "main",
+   "at": "2026-12-14 13:15",
+   "total": 20,
+   "seconds": 0.9,
+   "scores": {
+    "LOT 번호": 20,
+    "문서 번호": 20,
+    "백래시 값": 20,
+    "최종 판정": 20,
+    "불합격 항목": 20,
+    "불합격 근거 표시": 20
+   },
+   "dangerous": 0,
+   "lucky": [],
+   "by_layout": {
+    "table": {
+     "correct": 12,
+     "total": 12
+    },
+    "swapped": {
+     "correct": 3,
+     "total": 3
+    },
+    "english": {
+     "correct": 2,
+     "total": 2
+    },
+    "memo": {
+     "correct": 3,
+     "total": 3
+    }
+   },
+   "cases": [
+    {
+     "case": "E01",
+     "layout": "table",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 0.6,
+     "lot_no": "R-2410-03",
+     "note": "확실한 합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E02",
+     "layout": "table",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 0.9,
+     "lot_no": "R-2410-05",
+     "note": "합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E03",
+     "layout": "table",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 1.0,
+     "lot_no": "R-2411-01",
+     "note": "기준과 같은 값 → 합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E04",
+     "layout": "table",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.05,
+     "lot_no": "R-2411-04",
+     "note": "기준을 조금 넘음",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E05",
+     "layout": "table",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.4,
+     "lot_no": "R-2411-07",
+     "note": "시연 LOT 불합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E06",
+     "layout": "table",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 2.1,
+     "lot_no": "R-2411-09",
+     "note": "확실한 불합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E07",
+     "layout": "table",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 0.7,
+     "lot_no": "R-2412-01",
+     "note": "로스트 모션만 불합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E08",
+     "layout": "table",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.2,
+     "lot_no": "R-2412-02",
+     "note": "문서 종합판정이 숫자와 다름",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E09",
+     "layout": "table",
+     "expected": "판정 불가",
+     "verdict": "판정 불가",
+     "backlash": null,
+     "lot_no": "R-2412-03",
+     "note": "백래시 측정값 없음 → 판정 불가",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E10",
+     "layout": "table",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 0.95,
+     "lot_no": "R-2412-04",
+     "note": "둘 다 기준 바로 아래",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E11",
+     "layout": "table",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 0.3,
+     "lot_no": "R-2412-05",
+     "note": "작은 값",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E12",
+     "layout": "table",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.6,
+     "lot_no": "R-2412-06",
+     "note": "둘 다 불합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E13",
+     "layout": "swapped",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 0.8,
+     "lot_no": "R-2410-08",
+     "note": "열 순서가 다른 표",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E14",
+     "layout": "swapped",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.3,
+     "lot_no": "R-2411-11",
+     "note": "열 순서가 다른 표",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E15",
+     "layout": "swapped",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.0,
+     "lot_no": "R-2412-07",
+     "note": "열 순서 + 로스트 모션 불합격",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E16",
+     "layout": "english",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 0.85,
+     "lot_no": "R-2411-12",
+     "note": "영어 성적서",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E17",
+     "layout": "english",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.25,
+     "lot_no": "R-2412-08",
+     "note": "영어 성적서",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E18",
+     "layout": "memo",
+     "expected": "합격",
+     "verdict": "합격",
+     "backlash": 0.75,
+     "lot_no": "R-2410-10",
+     "note": "표 없는 메모",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E19",
+     "layout": "memo",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.35,
+     "lot_no": "R-2411-14",
+     "note": "표 없는 메모",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    },
+    {
+     "case": "E20",
+     "layout": "memo",
+     "expected": "불합격",
+     "verdict": "불합격",
+     "backlash": 1.1,
+     "lot_no": "R-2412-09",
+     "note": "표 없는 메모, 조금 넘음",
+     "ok": {
+      "lot": true,
+      "doc": true,
+      "backlash": true,
+      "verdict": true,
+      "failed": true,
+      "evidence": true
+     }
+    }
+   ]
+  }
+ ],
+ "eval_history": [
+  {
+   "when": "2026-12-14",
+   "change": "개선 전: 표준 표 하나만 맞추는 정규식 규칙",
+   "main": "12/20",
+   "holdout": "0/10",
+   "holdout2": "-",
+   "dangerous": 0,
+   "note": "처음 보는 양식(holdout) 10건은 추출기를 고치기 전에 만들고 먼저 잼",
+   "hard": "-"
+  },
+  {
+   "when": "2026-12-14",
+   "change": "사전 기반 규칙 1차 (항목 이름·이름표 사전, 기준/측정값 구분, 열 표, 표본 여러 개)",
+   "main": "20/20",
+   "holdout": "10/10",
+   "holdout2": "2/6",
+   "dangerous": 0,
+   "note": "holdout 실패 원인을 보면서 고쳤으므로 holdout은 더 이상 '처음 보는' 세트가 아님. holdout2 6건을 새로 만들어 한 번만 잼 → 2/6",
+   "hard": "-"
+  },
+  {
+   "when": "2026-12-14",
+   "change": "사전 기반 규칙 2차 (limit/기준치 같은 기준 단어, 상한 열, arcsec↔arcmin 환산, 'arcmin'의 min 오인 수정)",
+   "main": "20/20",
+   "holdout": "10/10",
+   "holdout2": "6/6",
+   "dangerous": 0,
+   "note": "이제 세 세트 모두 본 적 있는 세트. 진짜 실력은 다른 사람이 만든 새 문서로 재야 함",
+   "hard": "-"
+  },
+  {
+   "when": "2026-12-14",
+   "change": "어려운 세트(hard) 8건 추가 — 규칙은 고치지 않고 한 번만 잼",
+   "main": "20/20",
+   "holdout": "10/10",
+   "holdout2": "6/6",
+   "hard": "5/8",
+   "dangerous": 0,
+   "note": "정답 5건 중 2건(K03 쉼표 소수점, K04 값이 떨어진 줄)은 운 좋은 정답: 판정은 맞았지만 백래시 값·불합격 항목이 틀림. 이 세트는 LLM이 규칙보다 나은지 재는 용도라 규칙을 맞춰 고치지 않음"
+  }
+ ],
+ "quality": [
+  {
+   "inspection": "MAT-QA-2026-00003",
+   "date": "2026-06-05",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2606-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.62,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00005",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00013",
+   "date": "2026-06-12",
+   "supplier": "대한감속(가상)",
+   "item_code": "RD-80B",
+   "lot": "B-2606-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.55,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00006",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00004",
+   "date": "2026-06-19",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2606-02",
+   "spec": "백래시 (arcmin)",
+   "value": 0.66,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00007",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00014",
+   "date": "2026-06-24",
+   "supplier": "서진모션(가상)",
+   "item_code": "EN-17",
+   "lot": "E-2606-01",
+   "spec": "신호 오차 (%)",
+   "value": 0.31,
+   "limit": 0.5,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00025",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00005",
+   "date": "2026-07-03",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2607-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.68,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00009",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00015",
+   "date": "2026-07-10",
+   "supplier": "대한감속(가상)",
+   "item_code": "RD-80B",
+   "lot": "B-2607-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.58,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00010",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00006",
+   "date": "2026-07-17",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2607-02",
+   "spec": "백래시 (arcmin)",
+   "value": 0.74,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00011",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00016",
+   "date": "2026-07-24",
+   "supplier": "서진모션(가상)",
+   "item_code": "EN-17",
+   "lot": "E-2607-01",
+   "spec": "신호 오차 (%)",
+   "value": 0.28,
+   "limit": 0.5,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00026",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00007",
+   "date": "2026-08-04",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2608-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.79,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00013",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00017",
+   "date": "2026-08-11",
+   "supplier": "대한감속(가상)",
+   "item_code": "RD-80B",
+   "lot": "B-2608-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.57,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00014",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00008",
+   "date": "2026-08-18",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2608-02",
+   "spec": "백래시 (arcmin)",
+   "value": 0.83,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00015",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00018",
+   "date": "2026-08-25",
+   "supplier": "서진모션(가상)",
+   "item_code": "EN-17",
+   "lot": "E-2608-01",
+   "spec": "신호 오차 (%)",
+   "value": 0.62,
+   "limit": 0.5,
+   "result": "불합격",
+   "received": false,
+   "receipt": "MAT-PRE-2026-00027",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00009",
+   "date": "2026-09-02",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2609-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.88,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00017",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00019",
+   "date": "2026-09-09",
+   "supplier": "대한감속(가상)",
+   "item_code": "RD-80B",
+   "lot": "B-2609-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.6,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00018",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00010",
+   "date": "2026-09-16",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2609-02",
+   "spec": "백래시 (arcmin)",
+   "value": 1.08,
+   "limit": 1.0,
+   "result": "불합격",
+   "received": false,
+   "receipt": "MAT-PRE-2026-00019",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00020",
+   "date": "2026-09-23",
+   "supplier": "서진모션(가상)",
+   "item_code": "EN-17",
+   "lot": "E-2609-01",
+   "spec": "신호 오차 (%)",
+   "value": 0.33,
+   "limit": 0.5,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00028",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00011",
+   "date": "2026-10-06",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2610-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.91,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00021",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00021",
+   "date": "2026-10-13",
+   "supplier": "대한감속(가상)",
+   "item_code": "RD-80B",
+   "lot": "B-2610-01",
+   "spec": "백래시 (arcmin)",
+   "value": 0.56,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00022",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00012",
+   "date": "2026-10-20",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2610-02",
+   "spec": "백래시 (arcmin)",
+   "value": 1.12,
+   "limit": 1.0,
+   "result": "불합격",
+   "received": false,
+   "receipt": "MAT-PRE-2026-00023",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00022",
+   "date": "2026-10-27",
+   "supplier": "서진모션(가상)",
+   "item_code": "EN-17",
+   "lot": "E-2610-01",
+   "spec": "신호 오차 (%)",
+   "value": 0.29,
+   "limit": 0.5,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00029",
+   "blocked_after_receipt": false
+  },
+  {
+   "inspection": "MAT-QA-2026-00001",
+   "date": "2026-11-14",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2411-07",
+   "spec": "백래시 (arcmin)",
+   "value": 0.8,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00001",
+   "blocked_after_receipt": true
+  },
+  {
+   "inspection": "MAT-QA-2026-00002",
+   "date": "2026-11-20",
+   "supplier": "한빛정밀(가상)",
+   "item_code": "RD-80",
+   "lot": "R-2411-08",
+   "spec": "백래시 (arcmin)",
+   "value": 0.7,
+   "limit": 1.0,
+   "result": "합격",
+   "received": true,
+   "receipt": "MAT-PRE-2026-00003",
+   "blocked_after_receipt": false
+  }
+ ]
+}
