@@ -104,7 +104,7 @@ def test_approval_and_flow(demo, decision):
     approved = decision == "approve"
     assert response.json()["status"] == ("승인·반영" if approved else "거절")
     assert client.post(route, json=payload).status_code == 409
-    assert erp.events == ["lookup", "trace"] + (["lookup", "block", "comment"] if approved else [])
+    assert erp.events == ["lookup", "trace"] + (["lookup", "trace", "block", "comment"] if approved else [])
     assert bool(client.get(flow).json()["actions"]) == approved
 
 
@@ -211,7 +211,7 @@ def test_partial_recovery_checks_comment_first(demo, monkeypatch, committed):
     assert run(client)["existing_request_id"] == cid
     assert client.post(endpoint+"/recover", json=payload).status_code == 409
     monkeypatch.setattr(erp, "get_doc", lambda *_: {"name": LOT, "item": "RD-80", "disabled": 1})
-    monkeypatch.setattr(erp, "get_list", lambda *a, **kw: added, raising=False)
+    monkeypatch.setattr(erp, "batch_comments", lambda *a: added, raising=False)
     monkeypatch.setattr(erp, "add_comment", original)
     cr = client.post(endpoint+"/recover", json={**payload, "by": "담당자"}).json()
     assert cr["status"] == "승인·반영" and cr["decided_by"] == "승인자"
@@ -241,9 +241,96 @@ def test_absent_block_reconciles_without_automatic_reapproval(demo, monkeypatch)
     cid = run(client)["change_request_id"]
     payload = {"by": "검토자", "reason": "상태 확인"}
     monkeypatch.setattr(erp, "set_batch_disabled", lambda *_: {"disabled": 0})
-    monkeypatch.setattr(erp, "get_list", lambda *a, **kw: [], raising=False)
+    monkeypatch.setattr(erp, "batch_comments", lambda *a: [], raising=False)
     endpoint = f"/change-requests/{cid}"
     assert client.post(endpoint+"/approve", json=payload).json()["status"] == "반영 확인 필요"
     assert client.post(endpoint+"/recover", json=payload).json()["status"] == "반영 실패"
     assert run(client)["change_request_id"] != cid
     assert "comment" not in erp.events
+
+
+def _new_shipment(customer, note="DN-1"):
+    return [
+        {"reference_doctype": "Stock Entry", "reference_name": "SE-A", "item_code": "RD-80",
+         "batch_no": LOT, "qty": -1},
+        {"reference_doctype": "Stock Entry", "reference_name": "SE-A", "item_code": "JM-3",
+         "serial_no": "A", "qty": 1},
+        {"reference_doctype": "Delivery Note", "reference_name": note, "item_code": "JM-3",
+         "serial_no": "A", "qty": -1, "customer": customer},
+    ]
+
+
+def test_changed_shipments_require_fresh_approval(demo, monkeypatch):
+    client, erp = demo
+    result = run(client)
+    cid = result["change_request_id"]
+    path, body = f"/change-requests/{cid}/approve", {"by": "검토자"}
+    monkeypatch.setattr(erp, "trace_forward", lambda *_: _new_shipment("고객1"))
+    pending = client.post(path, json=body).json()
+    assert pending["status"] == "대기" and pending["decided_at"] is None
+    assert pending["evidence"]["review"]["before"]["summary"]["shipped"] == 0
+    assert pending["evidence"]["impact"]["robots"][0]["shipped_to"] == "고객1"
+    assert client.get("/agent/runs/" + result["run_id"]).json()["waiting_for_approval"]
+    assert client.post(path, json=body).status_code == 409
+    # 출하 수량은 그대로지만 고객 또는 전표가 달라진 경우도 새로 확인한다.
+    for version, customer, note in [(1, "고객2", "DN-1"), (2, "고객2", "DN-2")]:
+        monkeypatch.setattr(erp, "trace_forward", lambda *_: _new_shipment(customer, note))
+        body["review_version"] = version
+        pending = client.post(path, json=body).json()
+        assert pending["status"] == "대기" and pending["evidence"]["review"]["version"] == version+1
+        assert client.post(path, json=body).status_code == 409
+    assert not {"block", "comment"}.intersection(erp.events)
+    assert "고객2" in str(pending["evidence"]["recommendations"])
+    assert "고객1" not in pending["summary"]
+    logs = [e for e in client.get("/audit-logs").json() if e["detail"].get("change_request_id") == cid]
+    assert [e["action"] for e in logs[:3]] == ["영향 변경 재확인 요청"]*3
+    saved = client.post(path, json={**body, "review_version": 3}).json()
+    assert saved["status"] == "승인·반영"
+    assert erp.events.count("block") == erp.events.count("comment") == 1
+    assert client.post(path, json=body).status_code == 409
+
+
+def test_stock_change_can_be_rejected_without_writes(demo, monkeypatch):
+    client, erp = demo
+    cid = run(client)["change_request_id"]
+    base = f"/change-requests/{cid}"
+    monkeypatch.setattr(erp, "get_doc", lambda *_: {"name": LOT, "item": "RD-80", "disabled": 0, "batch_qty": 0})
+    pending = client.post(base+"/approve", json={"by": "담당"}).json()
+    assert pending["status"] == "대기"
+    assert pending["evidence"]["review"]["previous_qty"] == 54
+    assert pending["evidence"]["stock_qty"] == 0
+    assert client.post(base+"/reject", json={"by": "담당", "reason": "재고 변동"}).json()["status"] == "거절"
+    assert not {"block", "comment"}.intersection(erp.events)
+
+
+def test_trace_failure_never_writes(demo, monkeypatch):
+    client, erp = demo
+    cid = run(client)["change_request_id"]
+
+    def timeout(*_):
+        raise httpx.ReadTimeout("ERP timeout")
+
+    monkeypatch.setattr(erp, "trace_forward", timeout)
+    result = client.post(f"/change-requests/{cid}/approve", json={"by": "담당"}).json()
+    assert result["status"] == "반영 실패" and "영향" in result["erp_result"][0]["detail"]
+    assert not {"block", "comment"}.intersection(erp.events)
+
+
+def test_approval_checks_path_when_counts_do_not_change(demo, monkeypatch):
+    client, erp = demo
+    rows = _new_shipment("고객1")
+    rows[0] = {"reference_doctype": "Stock Entry", "reference_name": "SE-A",
+               "item_code": "M", "serial_no": "M1", "qty": -1}
+    rows += [{"reference_doctype": "Stock Entry", "reference_name": "SE-M", "item_code": "RD-80",
+              "batch_no": LOT, "qty": -1},
+             {"reference_doctype": "Stock Entry", "reference_name": "SE-M", "item_code": "M",
+              "serial_no": "M1", "qty": 1}]
+    monkeypatch.setattr(erp, "trace_forward", lambda *_: rows)
+    cid = run(client)["change_request_id"]
+    rows[0]["serial_no"] = rows[-1]["serial_no"] = "M2"
+    cr = client.post(f"/change-requests/{cid}/approve", json={"by": "검토자"}).json()
+    assert cr["status"] == "대기"
+    review = cr["evidence"]["review"]
+    assert review["before"]["summary"] == cr["evidence"]["impact"]["summary"]
+    assert "M1 → A" in review["removed_paths"] and "M2 → A" in review["added_paths"]
+    assert not {"block", "comment"}.intersection(erp.events)

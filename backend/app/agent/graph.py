@@ -46,6 +46,7 @@ class State(TypedDict, total=False):
     change_request_id: int
     existing_request_id: int
     decision: dict
+    recheck: bool
     erp_result: list
     outcome: str
     steps: Annotated[list[dict], operator.add]
@@ -75,7 +76,9 @@ def extract_fields(s: State) -> dict:
 def judge_doc(s: State) -> dict:
     j = judge_extraction(s["extraction"])
     detail = "; ".join(c["reason"] for c in j["failed"]) or f"숫자 기준 {len(j['checks'])}건 모두 기준 이내"
-    if j["verdict"] in ("판정 불가", "확인 필요"):
+    if j.get("review_reasons"):
+        detail = " · ".join(j["review_reasons"])
+    elif j["verdict"] in ("판정 불가", "확인 필요"):
         detail = "필수 측정값이나 근거를 확인해 주세요."
     cc = j.get("cross_check")
     if cc:
@@ -111,10 +114,30 @@ def _review_reason(s: State) -> str | None:
             return "소수점과 자릿수 구분이 모호한 수치가 있습니다. 원본을 확인하세요."
     cc = j.get("cross_check")
     if cc and not cc["agree"]:
-        return "AI와 규칙의 결과가 다릅니다. " + ", ".join(cc["conflicts"])
+        return "AI와 규칙의 결과가 다릅니다. " + ", ".join(cc["conflicts"] + j.get("review_reasons", []))
+    if j.get("review_reasons"):
+        return " · ".join(j["review_reasons"])
     if j["agrees_with_doc"] is False and j["verdict"] in ("합격", "불합격"):
         return f"문서 종합 판정({j['doc_overall']})과 수치 판정({j['verdict']})이 다릅니다."
     return None
+
+
+def _approval_impact(erp, batch: dict) -> dict:
+    lot, item = batch["name"], batch["item"]
+    rows = erp.trace_forward(item, lot)
+    if not isinstance(rows, list):
+        raise TraceConflict("ERP 추적 결과를 확인할 수 없습니다.")
+    g = build_impact(rows, lot, item)
+    if settings.PRODUCTION:
+        from ..flow.erpnext import visible_deliveries
+        visible_deliveries(erp, g)
+        if g["summary"].get("shipping_restricted"):
+            raise TraceConflict("출하 전표 열람이 제한되어 영향 범위를 확정할 수 없습니다.")
+    impact = summarize(g)
+    # 정렬된 원본 연결까지 보관한다. 출하 건수가 같아도 고객·전표·투입 관계가 바뀔 수 있다.
+    impact["shipments"] = [{"serial": n["label"], **n["shipped"]} for n in g["nodes"] if n.get("shipped")]
+    impact["paths"] = g["edges"]
+    return impact
 
 
 def look_up_erp(s: State) -> dict:
@@ -136,11 +159,10 @@ def look_up_erp(s: State) -> dict:
     out: dict = {"erp": info}
     if s["judgment"]["verdict"] == "불합격":
         try:
-            g = build_impact(erp.trace_forward(b["item"], lot), lot, b["item"])
+            out["impact"] = _approval_impact(erp, b)
         except TraceConflict as e:
             return {"erp": info, **_hold(str(e))}
-        out["impact"] = summarize(g)
-        sm = g["summary"]
+        sm = out["impact"]["summary"]
         detail = f"LOT {lot} ({b['item']}, 재고 {b.get('batch_qty')}) → 중간품 {sm['intermediate']}개 · 완제품 {sm['finished']}개 · 출하 기록 {sm['shipped']}개"
     else:
         detail = f"LOT {lot} ({b['item']}) 확인 — 불합격이 아니라 영향 분석은 생략"
@@ -151,29 +173,37 @@ def look_up_erp(s: State) -> dict:
 _proposal_lock = Lock()
 
 
-def propose(s: State) -> dict:
-    f, j, imp = s["extraction"]["fields"], s["judgment"], s["impact"]
-    lot, doc_no = f["lot_no"], f.get("doc_no", "")
-    reason = "; ".join(c["reason"] for c in j["failed"])
+def _summary(lot, doc_no, reason, imp, disabled):
     shipped = [r for r in imp["robots"] if r["shipped_to"]]
     summary = (
         f"{doc_no}에서 {reason}. 이 LOT는 관절 모듈 {imp['summary']['intermediate']}개, 로봇 {imp['summary']['finished']}대에 "
         f"들어갔고 그중 {len(shipped)}대는 이미 출하됐습니다"
         + (f" ({', '.join(r['serial'] + '→' + r['shipped_to'] for r in shipped)})" if shipped else "")
-        + (f". LOT {lot}는 이미 사용 중지 상태라, 이번 문서를 근거로 불합격 기록만 추가합니다." if s["erp"].get("disabled")
+        + (f". LOT {lot}는 이미 사용 중지 상태라, 이번 문서를 근거로 불합격 기록만 추가합니다." if disabled
            else f". 남은 재고 사용을 막기 위해 LOT {lot} 사용 중지를 제안합니다.")
     )
     if settings.PRODUCTION:
         sm = imp["summary"]
         summary = (f"{doc_no}에서 {reason}. LOT {lot}의 추적 결과는 중간품 {sm['intermediate']}개, "
                    f"완제품 {sm['finished']}개, 출하 기록 {sm['shipped']}개입니다. "
-                   + ("기존 사용 중지 LOT에 검사 기록만 추가합니다." if s["erp"]["disabled"] else "LOT 사용 중지를 제안합니다."))
+                   + ("기존 사용 중지 LOT에 검사 기록만 추가합니다." if disabled else "LOT 사용 중지를 제안합니다."))
+    return summary
+
+
+def propose(s: State) -> dict:
+    f, j, imp = s["extraction"]["fields"], s["judgment"], s["impact"]
+    lot, doc_no = f["lot_no"], f.get("doc_no", "")
+    reason = "; ".join(c["reason"] for c in j["failed"])
+    summary = _summary(lot, doc_no, reason, imp, s["erp"]["disabled"])
     cc = j.get("cross_check")
     if os.getenv("LLM_SUMMARY", "0") == "1" and llm.available():  # 선택: 문장만 다듬음 (느려짐). 숫자·판정은 코드가 정한 값
         try:
-            summary = llm.chat_text(
+            candidate = llm.chat_text(
                 "너는 품질 담당자에게 보고하는 비서다. 주어진 사실만 써서 3문장 이내 한국어로 다듬어라. 숫자를 바꾸지 마라.",
                 summary)
+            # 승인 문구의 대상·판정·수량·조치는 모델이 추가하거나 생략할 수 없다.
+            if candidate.split() == summary.split():
+                summary = candidate
         except Exception:
             pass
     with _proposal_lock, SessionLocal() as db:
@@ -198,6 +228,7 @@ def propose(s: State) -> dict:
                    else f"LOT {lot} 사용 중지 ({f.get('item_code')})"), summary=summary,
             evidence={"document": {"file": s["file_name"], "doc_no": doc_no, "item_code": f["item_code"], "inspected_at": f.get("inspected_at"),
                                    "quotes": [c["evidence"] for c in j["failed"]]},
+                      "stock_qty": s["erp"].get("qty"), "checked_at": now().isoformat(),
                       "failed_checks": j["failed"], "cross_check": cc, "impact": imp, "extracted_by": s["extraction"]["extracted_by"],
                       "recommendations": recommend(lot, f.get("item_code", ""), s["erp"].get("qty"), f.get("supplier", ""), imp, j["failed"])},
             actions=changes.lot_block_actions(lot, doc_no, reason, already_blocked=s["erp"].get("disabled", False)),
@@ -215,17 +246,46 @@ def wait_for_approval(s: State) -> dict:
     return {"decision": decision}
 
 
+def _request_review(db, cr, s, impact, qty):
+    old = cr.evidence
+    f, failed = s["extraction"]["fields"], s["judgment"]["failed"]
+    lot, item = f["lot_no"], f["item_code"]
+    previous_qty = old.get("stock_qty", s["erp"].get("qty"))
+    version = old.get("review", {}).get("version", 0) + 1
+    before = old["impact"]
+    checked = now().isoformat()
+    def paths(snapshot):
+        return {(e["source"], e["target"]) for e in snapshot.get("paths", [])}
+
+    def describe(pairs):
+        return [a.partition(":")[2] + " → " + b.partition(":")[2] for a, b in sorted(pairs)]
+
+    review = {"version": version, "previous_qty": previous_qty,
+              "added_paths": describe(paths(impact) - paths(before)),
+              "removed_paths": describe(paths(before) - paths(impact)),
+              "before": {key: before.get(key) for key in ("summary", "shipments")},
+              "previous_at": old.get("checked_at") or cr.created_at.isoformat()}
+    cr.evidence = {**old, "review": review, "impact": impact, "stock_qty": qty, "checked_at": checked,
+                   "recommendations": recommend(lot, item, qty, f.get("supplier", ""), impact, failed)}
+    cr.summary = _summary(lot, f["doc_no"], "; ".join(c["reason"] for c in failed), impact, s["erp"]["disabled"])
+    log(db, s["decision"]["by"], "영향 변경 재확인 요청", cr.target, change_request_id=cr.id,
+        version=version, stock_before=previous_qty, stock_after=qty,
+        shipped_before=before["summary"]["shipped"], shipped_after=impact["summary"]["shipped"])
+    db.commit()
+    return {"impact": impact, "erp": {**s["erp"], "qty": qty}, "recheck": True,
+            **step("승인 전 재조회", "확인 필요", "재고 또는 영향 경로가 달라져 ERP 반영을 보류했습니다. 변경 내용을 확인하세요.")}
+
+
 def apply_or_reject(s: State) -> dict:
     d = s["decision"]
     with SessionLocal() as db:
         cr = db.get(ChangeRequest, s["change_request_id"])
-        cr.decided_by, cr.decision_reason, cr.decided_at = d.get("by"), d.get("reason"), now()
         if not d.get("approved"):
+            cr.decided_by, cr.decision_reason, cr.decided_at = d.get("by"), d.get("reason"), now()
             cr.status = "거절"
             log(db, d.get("by") or "?", "변경 요청 거절", cr.target, change_request_id=cr.id, reason=d.get("reason"))
             db.commit()
-            return {"outcome": "거절", **step("결정", "거절", f"{d.get('by')}: {d.get('reason')}")}
-        log(db, d.get("by") or "?", "변경 요청 승인", cr.target, change_request_id=cr.id)
+            return {"recheck": False, "outcome": "거절", **step("결정", "거절", f"{d.get('by')}: {d.get('reason')}")}
         reason = _review_reason(s)
         f = s["extraction"]["fields"]
         if not reason:
@@ -240,6 +300,19 @@ def apply_or_reject(s: State) -> dict:
                     reason = "승인 시점에 LOT 사용 중지가 해제되었습니다."
             except (KeyError, ERPError, httpx.HTTPError):
                 reason = "승인 시점에 ERP LOT를 확인할 수 없습니다."
+        if not reason:
+            try:
+                impact = _approval_impact(erp, current)
+            except (KeyError, TraceConflict, ERPError, httpx.HTTPError):
+                reason = "승인 시점의 ERP 출하·영향 범위를 확인할 수 없습니다. 권한과 전표를 확인하세요."
+            else:
+                if impact != cr.evidence.get("impact") or current.get("batch_qty") != cr.evidence.get("stock_qty"):
+                    return _request_review(db, cr, s, impact, current.get("batch_qty"))
+                cr.evidence = {**cr.evidence, "checked_at": now().isoformat()}
+        cr.decided_by, cr.decision_reason, cr.decided_at = d.get("by"), d.get("reason"), now()
+        log(db, d.get("by") or "?", "변경 요청 승인", cr.target, change_request_id=cr.id,
+            review_version=cr.evidence.get("review", {}).get("version", 0))
+
         def save_progress(rows):
             cr.status = "부분 반영" if any(r["ok"] for r in rows) else "반영 확인 필요"
             cr.erp_result = rows
@@ -255,7 +328,7 @@ def apply_or_reject(s: State) -> dict:
         cr.status, cr.erp_result = ("승인·반영" if ok else cr.status), results
         log(db, AI, "ERP 반영" if ok else "ERP " + cr.status, cr.target, change_request_id=cr.id, results=results)
         db.commit()
-    return {"erp_result": results, "outcome": cr.status,
+    return {"recheck": False, "erp_result": results, "outcome": cr.status,
             **step("ERP 반영", "완료" if ok else "실패", " / ".join(("✓ " if r["ok"] else "✗ ") + r["action"] for r in results))}
 
 
@@ -296,10 +369,11 @@ def build():
     g.add_edge("extract", "judge")
     g.add_edge("judge", "look_up_erp")
     g.add_conditional_edges("look_up_erp", after_lookup, ["propose", "finish_pass", END])
-    g.add_conditional_edges("propose", lambda s: END if s.get("existing_request_id") else "wait_for_approval",
+    g.add_conditional_edges("propose", lambda s: END if s.get("existing_request_id") or s.get("outcome") else "wait_for_approval",
                             ["wait_for_approval", END])
     g.add_edge("wait_for_approval", "apply_or_reject")
-    g.add_edge("apply_or_reject", END)
+    g.add_conditional_edges("apply_or_reject", lambda s: "wait_for_approval" if s.get("recheck") else END,
+                            ["wait_for_approval", END])
     g.add_edge("finish_pass", END)
     saver = SqliteSaver(sqlite3.connect(DATA_DIR / "agent_checkpoints.db", check_same_thread=False))
     return g.compile(checkpointer=saver)

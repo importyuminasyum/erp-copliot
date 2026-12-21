@@ -3,13 +3,15 @@ import datetime as dt
 import threading
 from contextlib import asynccontextmanager
 
+import httpx
+
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import auth, settings
 from .db import DATA_DIR, ChangeRequest, RunAccess, SessionLocal, log, now
-from .erp import active_client, get_erp
+from .erp import ERPError, active_client, get_erp
 
 UPLOADS = DATA_DIR / "uploads"
 ACTIVE = ("대기", "부분 반영", "반영 확인 필요")
@@ -46,22 +48,64 @@ async def protect(request, call_next):
     return response
 
 
+def _readable(doctype, ids):
+    names = sorted(set(ids))
+    allowed = set()
+    for i in range(0, len(names), 50):
+        rows = get_erp().get_list(doctype, filters=[["name", "in", names[i:i+50]]], fields=["name"], limit=50)
+        allowed.update(r["name"] for r in rows)
+    return allowed
+
+
+def _readable_impact(lot, item, impact):
+    """이전 버전이나 중복 실행의 고객 정보는 현재 조회 권한과 다시 대조한다."""
+    try:
+        if not lot or lot not in _readable("Batch", [lot]):
+            return False
+        if "shipments" in impact:
+            notes = {s["delivery_note"] for s in impact["shipments"]}
+            return notes <= _readable("Delivery Note", notes)
+        # 예전 저장본에는 전표 번호가 없어 시리얼과 고객을 함께 대조해야 한다.
+        from .flow.erpnext import visible_deliveries
+        from .trace import build_impact
+        if not item:
+            return False
+        erp = get_erp()
+        g = build_impact(erp.trace_forward(item, lot), lot, item)
+        visible_deliveries(erp, g)
+        live = {(n["label"], n["shipped"]["customer"]) for n in g["nodes"] if n.get("shipped")}
+        return all((r["serial"], r["shipped_to"]) in live for r in impact["robots"] if r.get("shipped_to"))
+    except (KeyError, ValueError, ERPError, httpx.HTTPError):
+        return False
+
+
 def visible(query):
-    """제출자 또는 같은 부서 승인자이면서 현재 ERP에서 해당 LOT를 읽을 수 있어야 한다."""
+    """저장된 고객 정보도 현재 계정이 출하 전표와 LOT를 읽을 수 있을 때만 공유한다."""
     if not settings.PRODUCTION:
         return query
     user = auth.current()
     records = query.join(RunAccess, RunAccess.run_id == ChangeRequest.run_id).with_entities(
-        ChangeRequest.id, ChangeRequest.target, RunAccess.owner, RunAccess.teams)
-    targets = {cid: target[6:] for cid, target, owner, teams in records
-               if target.startswith("Batch/") and (owner == user["usr"] or (
-                   user["can_approve"] and set(teams).intersection(user["teams"])))}
-    lots = sorted(set(targets.values()))
-    allowed = set()
-    for i in range(0, len(lots), 50):
-        rows = get_erp().get_list("Batch", filters=[["name", "in", lots[i:i+50]]], fields=["name"], limit=50)
-        allowed.update(r["name"] for r in rows)
-    return query.filter(ChangeRequest.id.in_([key for key, lot in targets.items() if lot in allowed]))
+        ChangeRequest.id, ChangeRequest.target, RunAccess.owner, RunAccess.teams, ChangeRequest.evidence)
+    targets, required = {}, {}
+    for cid, target, owner, teams, evidence in records:
+        if not target.startswith("Batch/") or not (owner == user["usr"] or (
+                user["can_approve"] and set(teams).intersection(user["teams"]))):
+            continue
+        impact = evidence.get("impact") or {}
+        before = (evidence.get("review") or {}).get("before") or {}
+        if "shipments" not in impact and any(r.get("shipped_to") for r in impact.get("robots", [])):
+            if not _readable_impact(target[6:], (evidence.get("document") or {}).get("item_code"), impact):
+                continue
+        targets[cid] = target[6:]
+        required[cid] = {s["delivery_note"] for snapshot in (impact, before)
+                         for s in (snapshot.get("shipments") or [])}
+    allowed = _readable("Batch", targets.values())
+    ids = [cid for cid, lot in targets.items() if lot in allowed]
+    try:
+        deliveries = _readable("Delivery Note", (dn for cid in ids for dn in required[cid]))
+    except (KeyError, ERPError, httpx.HTTPError):
+        deliveries = set()
+    return query.filter(ChangeRequest.id.in_([cid for cid in ids if required[cid] <= deliveries]))
 
 
 def require_run(run_id):
@@ -70,8 +114,16 @@ def require_run(run_id):
     with SessionLocal() as db:
         record = db.get(RunAccess, run_id)
         requests = db.query(ChangeRequest).filter_by(run_id=run_id)
-        if record and (visible(requests).first() if requests.first() else record.owner == auth.current()["usr"]):
-            return
+        if record and requests.first():
+            if visible(requests).first():
+                return
+        elif record and record.owner == auth.current()["usr"]:
+            # 중복 제안 보류 등 요청이 생성되지 않은 실행에도 과거 추적 결과가 있을 수 있다.
+            from .agent.graph import snapshot
+            state = snapshot(run_id) or {}
+            batch = state.get("erp") or {}
+            if not state.get("impact") or _readable_impact(batch.get("batch_no"), batch.get("item_code"), state["impact"]):
+                return
     raise HTTPException(404, "조회 가능한 실행 기록이 없습니다.")
 
 

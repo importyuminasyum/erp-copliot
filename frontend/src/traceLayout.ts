@@ -62,3 +62,20 @@ export function withSuppliers(flow: Flow) {
   const incoming = lot ? suppliers.map(s => ({ source: s.id, target: lot.id })) : []
   return { suppliers, trace: { nodes, edges: [...incoming, ...edges] } }
 }
+
+// 생산 시작 당시의 실제 미적용 근거가 있는 하위 제품만 표시한다.
+export function ecnImpacts(flow: Flow) {
+  type Proof = NonNullable<NonNullable<Flow['engineering']>[number]['proofs']>[number]
+  const affected = new Map<string, { item: string; proof: Proof }[]>()
+  for (const row of flow.engineering ?? []) {
+    for (const proof of row.proofs ?? []) {
+      if (proof.status !== '미적용' || !proof.expected || !proof.applied) continue
+      for (const product of proof.products) {
+        const entries = affected.get(product.serial) ?? []
+        entries.push({ item: row.item, proof })
+        affected.set(product.serial, entries)
+      }
+    }
+  }
+  return affected
+}

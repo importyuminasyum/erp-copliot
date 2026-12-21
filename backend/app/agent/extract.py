@@ -188,13 +188,18 @@ def _ground(fields: dict, pages: list[str]) -> dict:
                     return {"page": pno, "quote": "…" + flat[lo:hi].strip() + "…"}
         return None
 
-    ev = {k: locate(fields.get(k, "")) for k in ("doc_no", "inspected_at", "item_code", "lot_no", "doc_overall")}
+    ev = {k: locate(fields.get(k, "")) for k in ("doc_no", "inspected_at", "item_code", "lot_no")}
+    ev.update(rules.verdict_evidence(pages))
     ev["measurements"] = []
+    ev["unverified_rows"] = {}
     for row in fields.get("measurements", []):
         value = measurement(row.get("measured")) or interval(row.get("measured"))
         evidence = locate(row.get("name", ""), value=value) if value else _sample_evidence(row, pages)
         origin = row.get("origin")
         if isinstance(origin, dict) and value:
             evidence = origin
+        if not evidence and row.get("name"):
+            # 항목 위치는 검토용이다. 숫자가 문서에 있다는 근거로 사용하지 않는다.
+            ev["unverified_rows"][row["name"]] = locate(row["name"])
         ev["measurements"].append(evidence)
     return ev

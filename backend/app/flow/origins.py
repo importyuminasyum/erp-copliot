@@ -2,7 +2,9 @@
 from collections import deque
 from dataclasses import dataclass
 
+from .. import settings
 from ..erp import ERPClient, ERPError
+from .erpnext import visible_deliveries
 from ..trace import TraceConflict, build_impact
 
 # 외부에서 ERP 문서 종류·필터를 지정할 수 없게 검색 결과에서 지원하는 항목만 허용한다.
@@ -216,6 +218,10 @@ class Lookup:
                 continue
             if graph is None:
                 graph = build_impact(self.erp.trace_forward(b["item"], lot), lot, b["item"])
+                if settings.PRODUCTION:
+                    visible_deliveries(self.erp, graph)
+                    if graph["summary"].get("shipping_restricted"):
+                        self.unavailable.add("출하")
             n, layers = route(graph, c.serial)
             shipped = (n or {}).get("shipped") or {}
             if (not n or n.get("item_code") != self.serials[c.serial][0]

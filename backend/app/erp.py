@@ -16,6 +16,14 @@ class ERPError(RuntimeError):
     pass
 
 
+class ERPPermissionError(ERPError):
+    """ERP가 현재 사용자의 요청을 명시적으로 거절했다."""
+
+
+class ERPSessionExpired(ERPError):
+    """ERP 세션이 만료되었거나 사용자가 로그아웃했다."""
+
+
 class ERPClient:
     def __init__(self, url: str, user: str, password: str):
         self.url = url.rstrip("/")
@@ -33,13 +41,27 @@ class ERPClient:
             raise ERPError(f"ERPNext 로그인 실패 ({r.status_code})")
         self._logged_in = True
 
-    def _response(self, method: str, path: str, **kw) -> httpx.Response:
+    def _send(self, method: str, path: str, **kw) -> httpx.Response:
         if not self._logged_in:
             self._login()
-        r = self.http.request(method, path, **kw)
-        if r.status_code in (401, 403):  # 세션 만료 시 한 번 재로그인
-            self._login()
+        try:
             r = self.http.request(method, path, **kw)
+            if r.status_code == 401 and self.password and method == "GET":
+                self._login()
+                r = self.http.request(method, path, **kw)
+        except (RuntimeError, httpx.HTTPError) as exc:
+            # 로그아웃이 다른 화면의 조회보다 먼저 끝날 수 있다.
+            if self.http.is_closed:
+                raise ERPSessionExpired("ERP 세션이 종료되었습니다.") from exc
+            raise
+        if r.status_code == 401 and not self.password:
+            raise ERPSessionExpired("ERP 세션이 종료되었습니다.")
+        if r.status_code == 403:
+            raise ERPPermissionError("현재 ERP 계정에 이 작업의 권한이 없습니다.")
+        return r
+
+    def _response(self, method: str, path: str, **kw) -> httpx.Response:
+        r = self._send(method, path, **kw)
         if r.status_code == 404:
             raise KeyError(path)
         if r.status_code != 200:
@@ -56,12 +78,7 @@ class ERPClient:
 
     def get_file(self, file_url: str) -> bytes:
         """첨부 파일 내용 (비공개 파일은 로그인 세션 필요). 업무 흐름에서 문서 본문의 서류 번호를 찾을 때."""
-        if not self._logged_in:
-            self._login()
-        r = self.http.get(file_url)
-        if r.status_code in (401, 403):
-            self._login()
-            r = self.http.get(file_url)
+        r = self._send("GET", file_url)
         if r.status_code != 200:
             raise ERPError(f"첨부 파일을 받을 수 없어요 ({r.status_code})")
         return r.content
@@ -70,8 +87,10 @@ class ERPClient:
         return self._request("GET", f"/api/resource/{doctype}/{name}")["data"]
 
     def get_list(self, doctype: str, filters: list | None = None, fields: list | None = None, limit: int = 500,
-                 parent: str | None = None) -> list[dict]:
+                 parent: str | None = None, *, start: int | None = None) -> list[dict]:
         params = {"limit_page_length": limit}
+        if start is not None:  # 페이지 경계에서 같은 수정 시각의 문서가 섞이지 않도록 고유 키로 정렬
+            params.update(limit_start=start, order_by="name asc")
         if parent:  # 하위 표(예: Quality Inspection Reading)를 읽을 때 상위 문서 종류
             params["parent"] = parent
         if filters:
@@ -114,15 +133,34 @@ class ERPClient:
             {"item_code": item_code, "batches": [batch_no], "traceability_direction": "Forward"},
         )
 
+    def batch_comments(self, lot: str, marker: str) -> list[dict]:
+        """ERP 문서 화면에서 해당 LOT의 댓글만 확인한다. 확인 실패 시 재등록하지 않는다."""
+        info = self._request("GET", "/api/method/frappe.desk.form.load.get_docinfo",
+                             params={"doctype": "Batch", "name": lot}).get("docinfo")
+        if not isinstance(info, dict) or info.get("doctype") != "Batch" or info.get("name") != lot:
+            raise ERPError("ERP 댓글의 대상 LOT를 확인할 수 없습니다.")
+        comments = info.get("comments")
+        if not isinstance(comments, list) or not all(
+            isinstance(row, dict) and row.get("name") and isinstance(row.get("content"), str)
+            for row in comments
+        ):
+            raise ERPError("ERP 댓글 목록을 확인할 수 없습니다.")
+        return [row for row in comments if marker in row["content"]]
+
     # ---- 쓰기: 사람이 승인한 변경 요청을 반영할 때만 호출 (app/changes.py) ----
 
     def set_batch_disabled(self, batch_no: str, disabled: bool) -> dict:
         return self._request("PUT", f"/api/resource/Batch/{batch_no}", json={"disabled": 1 if disabled else 0})["data"]
 
     def add_comment(self, doctype: str, name: str, text: str) -> dict:
-        return self._request("POST", "/api/resource/Comment", json={
-            "comment_type": "Comment", "reference_doctype": doctype, "reference_name": name, "content": text,
-        })["data"]
+        # ERPNext 문서 화면과 동일한 API가 현재 세션의 문서 권한과 작성자를 확인한다.
+        row = self._request("POST", "/api/method/frappe.desk.form.utils.add_comment", json={
+            "reference_doctype": doctype, "reference_name": name, "content": text,
+            "comment_email": self.user, "comment_by": self.user,
+        })["message"]
+        if row.get("reference_doctype") != doctype or row.get("reference_name") != name:
+            raise ERPError("ERP 댓글의 대상 문서가 일치하지 않습니다.")
+        return row
 
 
 active_client: ContextVar[ERPClient | None] = ContextVar("erp_client", default=None)

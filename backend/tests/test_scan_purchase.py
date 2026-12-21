@@ -103,3 +103,12 @@ def test_purchase_guard_before_erp(monkeypatch, extra):
     question = "발주서PUR-ORD-2026-00001" + extra
     r = TestClient(main.app).post("/agent/chat",json={"mode":"erp","question":question})
     assert "읽기 전용" in r.text or "입력 확인" in r.text
+
+
+def test_reviewed_scan_reports_conflict_alongside_numeric_result():
+    review = scans.Review(kind="inspection", confirmed=True, pages=[
+        "품목 코드 RD-80\n백래시 0.8 arcmin (기준 1.0 이하) 불합격"
+    ])
+    result = scans.inspect(review)
+    assert result["checks"][0]["pass"]
+    assert "백래시 항목" in str(result["warnings"]) and "1쪽" in str(result["warnings"])

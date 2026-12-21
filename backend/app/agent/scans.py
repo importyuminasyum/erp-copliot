@@ -112,7 +112,8 @@ def inspect(review: Review):
         judgment = judge(fields, _ground(fields, review.pages))
         return {"report": {k: fields[k] for k in ("doc_no", "item_code", "lot_no")},
                 "checks": judgment["checks"], "missing": judgment["missing_required"],
-                "warnings": [r["review"] for r in fields["measurements"] if r.get("review")]}
+                "warnings": list(dict.fromkeys(judgment["review_reasons"] + [
+                    r["review"] for r in fields["measurements"] if r.get("review")]))}
     return None
 
 

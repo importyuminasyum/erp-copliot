@@ -119,9 +119,19 @@ def profile(client: ERPClient, expected: str | None = None) -> dict:
     if not uid or uid == "Guest" or (expected and uid != expected):
         raise AuthError(401, "ERP 계정을 확인할 수 없습니다.")
     u = client.get_doc("User", uid)
-    roles = {r["role"] for r in u.get("roles", [])}
+    if u.get("name") != uid or not u.get("enabled"):
+        raise AuthError(403, "사용할 수 없는 ERP 계정입니다.")
+    roles = {r["role"] for r in (u.get("roles") or [])}
+    if not roles:
+        # Frappe 16은 일반 사용자의 User.roles를 숨긴다. 같은 ERP 세션의 본인 역할만 조회한다.
+        current_roles = client._request(
+            "GET", "/api/method/frappe.core.doctype.user.user.get_current_user_roles"
+        ).get("message")
+        if not isinstance(current_roles, list) or not all(isinstance(r, str) for r in current_roles):
+            raise AuthError(403, "ERP 역할을 확인할 수 없습니다.")
+        roles = set(current_roles) - {"All", "Guest", "Desk User"}
     teams = sorted(roles & settings.TEAMS)
-    if u.get("name") != uid or not u.get("enabled") or not teams:
+    if not teams:
         raise AuthError(403, "사내 사용 부서 역할이 필요합니다.")
     return {"usr": uid, "name": u.get("full_name") or uid, "roles": sorted(roles),
             "teams": teams, "can_approve": bool(roles.intersection(ROLES)),

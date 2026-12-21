@@ -61,7 +61,7 @@ export function DepartmentBrief({ flow, source, team, pair, onDoc }: Props) {
     {pair?.links.some(l => l.via === 'item') && <p>실제 적용 여부는 승인 후 배포 메일을 보낸 최신 ECN과 생산 기록을 대조해 확인하세요.</p>}
     {brief?.limited.length ? <p>조회 제한으로 제외 · {brief.limited.join(', ')}</p> : null}
     {pair && missing.length > 0 && <b>두 부서의 LOT 전체 기준</b>}
-    {missing.map(m => <div className="dm-missing" key={m.kind}>
+    {missing.map(m => <div className="dm-missing" key={m.kind + ":" + m.why}>
       <b>{pair && m.dept + ' · '}{m.label} 누락</b> · {m.why}
     </div>)}
     {brief && !missing.length && <p>조회 가능한 범위에서 누락 문서가 없습니다.</p>}

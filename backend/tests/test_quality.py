@@ -8,7 +8,7 @@ from app.quality import inspections  # noqa: E402
 
 
 class FakeERP:
-    def get_list(self, doctype, filters=None, fields=None, limit=500, parent=None):
+    def get_list(self, doctype, filters=None, fields=None, limit=500, parent=None, *, start=0):
         return {
             "Quality Inspection": [
                 {"name": "QI-1", "report_date": "2026-12-11", "item_code": "RD-80", "batch_no": "R-2411-07",
@@ -19,9 +19,9 @@ class FakeERP:
                  "status": "Rejected", "reference_name": "PR-3", "remarks": "입고 검사 E-2608-01: 신호 오차 ..."},
             ],
             "Quality Inspection Reading": [
-                {"parent": "QI-1", "specification": "백래시 (arcmin)", "reading_1": "0.8", "max_value": 1.0},
-                {"parent": "QI-2", "specification": "백래시 (arcmin)", "reading_1": "1.08", "max_value": 1.0},
-                {"parent": "QI-3", "specification": "신호 오차 (%)", "reading_1": "0.62", "max_value": 0.5},
+                {"name": "READ-1", "idx": 1, "parent": "QI-1", "specification": "백래시 (arcmin)", "reading_1": "0.8", "max_value": 1.0},
+                {"name": "READ-2", "idx": 1, "parent": "QI-2", "specification": "백래시 (arcmin)", "reading_1": "1.08", "max_value": 1.0},
+                {"name": "READ-3", "idx": 1, "parent": "QI-3", "specification": "신호 오차 (%)", "reading_1": "0.62", "max_value": 0.5},
             ],
             "Purchase Receipt": [
                 {"name": "PR-1", "supplier": "한빛정밀(가상)", "docstatus": 1, "posting_date": "2026-11-14"},
@@ -29,7 +29,7 @@ class FakeERP:
                 {"name": "PR-3", "supplier": "서진모션(가상)", "docstatus": 0, "posting_date": "2026-08-25"},
             ],
             "Batch": [{"name": "R-2411-07"}, {"name": "R-2609-02"}],
-        }[doctype]
+        }[doctype][start:start + limit]
 
 
 def test_inspections():

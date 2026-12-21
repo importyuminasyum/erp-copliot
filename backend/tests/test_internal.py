@@ -28,8 +28,13 @@ def internal(monkeypatch):
                 return httpx.Response(200 if password == "ok" else 401)
             if path.endswith("get_logged_user"):
                 return httpx.Response(200, json={"message": user})
+            if path == "/api/method/frappe.core.doctype.user.user.get_current_user_roles":
+                assert req.method == "GET" and (user == "staff" or not roles[user])
+                return httpx.Response(200, json={"message": roles[user]})
             if "/User/" in path:
-                data = {"enabled": 1, "name": user, "roles": [{"role": r} for r in roles[user]]}
+                # ERPNext 16에서 본인 User 문서의 역할 표가 비어 있는 계정.
+                visible = [] if user == "staff" else roles[user]
+                data = {"enabled": 1, "name": user, "roles": [{"role": r} for r in visible]}
             elif path.endswith("/Batch"):
                 data = [{"name": "R-2411-07"}]
             elif "/Batch/" in path:
@@ -79,6 +84,27 @@ def test_personal_erp_sessions(internal):
     h = login("owner")
     roles["owner"] = []
     assert c.get("/auth/me", headers=h).status_code == 401
+
+
+def test_current_user_roles_are_rechecked_when_user_roles_are_hidden(internal):
+    c, login, roles = internal
+    roles["staff"] = ["A", "Quality Manager", "All", "Guest", "Desk User"]
+    h = login("staff")
+    profile = c.get("/auth/me", headers=h).json()
+    assert profile["roles"] == ["A", "Quality Manager"]
+    assert profile["teams"] == ["A"] and profile["can_approve"] and not profile["can_audit"]
+    roles["staff"] = ["A"]
+    assert not c.get("/auth/me", headers=h).json()["can_approve"]
+    roles["staff"] = ["Quality Manager"]
+    assert c.get("/auth/me", headers=h).status_code == 401
+    assert c.post("/auth/login", json={"usr": "staff", "pwd": "ok"}).status_code == 403
+
+
+@pytest.mark.parametrize("message", [None, "A", {"A": True}, ["A", 1]])
+def test_invalid_current_user_roles_are_denied(internal, message):
+    c, _, roles = internal
+    roles["staff"] = message
+    assert c.post("/auth/login", json={"usr": "staff", "pwd": "ok"}).status_code == 403
 
 
 def test_team_scope_pdf_and_chat(internal):
@@ -237,3 +263,76 @@ def test_scan_and_purchase_use_only_the_active_user(internal, monkeypatch):
     assert all(set(r["detail"]) <= {"pages","counts"} for r in entries)
     assert "시험원본" not in str(entries) and "시험상호" not in str(entries)
     assert set(access.UPLOADS.iterdir()) == prior
+
+
+def test_delivery_visibility_is_rechecked_for_saved_requests(internal, monkeypatch):
+    c, login, _ = internal
+    owner, manager, other = login("owner"), login("manager"), login("sales")
+    with SessionLocal() as db:
+        db.add(RunAccess(run_id="shipment-scope", owner="owner", teams=["A"], filename="f", expires_at=now()))
+        request = ChangeRequest(run_id="shipment-scope", target="Batch/R-2411-07", kind="lot_block",
+                                title="t", summary="고객A", actions=[],
+                                evidence={"impact": {"shipments": [{"delivery_note": "DN-B", "customer": "고객B"}]},
+                                          "review": {"before": {"shipments": [{"delivery_note": "DN-A",
+                                                                                "customer": "고객A"}]}}})
+        db.add(request)
+        db.commit()
+        cid = request.id
+
+    permissions = {"owner": ["DN-A", "DN-B"], "manager": ["DN-B"], "sales": ["DN-A", "DN-B"]}
+    get_list = ERPClient.get_list
+
+    def rows(self, doctype, **kwargs):
+        if doctype == "Delivery Note":
+            return [{"name": n} for n in permissions[self.user]]
+        return get_list(self, doctype, **kwargs)
+
+    monkeypatch.setattr(ERPClient, "get_list", rows)
+    assert [r["id"] for r in c.get("/change-requests", headers=owner).json()] == [cid]
+    for h in (manager, other):
+        assert c.get("/change-requests", headers=h).json() == []
+        assert c.get("/agent/runs/shipment-scope/document", headers=h).status_code == 404
+        assert c.post(f"/change-requests/{cid}/approve", json={}, headers=h).status_code == 404
+    permissions["manager"].append("DN-A")
+    assert len(c.get("/change-requests", headers=manager).json()) == 1
+    permissions["owner"] = []
+    assert c.get("/change-requests", headers=owner).json() == []
+
+
+def test_restricted_shipment_stops_approval_and_hides_customer(internal, monkeypatch):
+    c, login, _ = internal
+    owner = login("owner")
+    lot = "R-2411-07"
+    rows = [{"item_code": "RD-80", "reference_name": "SE", "batch_no": lot, "qty": -1,
+             "reference_doctype": "Stock Entry"},
+            {"item_code": "A", "reference_name": "SE", "serial_no": "S", "qty": 1,
+             "reference_doctype": "Stock Entry"},
+            {"item_code": "A", "reference_name": "DN-HIDDEN", "serial_no": "S", "qty": -1,
+             "reference_doctype": "Delivery Note", "customer": "고객정보"}]
+    monkeypatch.setattr(ERPClient, "trace_forward", lambda *_: rows)
+    monkeypatch.setattr(ERPClient, "get_list", lambda *a, **kw: [])
+    impact = c.get(f"/batches/{lot}/impact", headers=owner).json()
+    assert impact["summary"]["shipping_restricted"] == 1
+    assert "DN-HIDDEN" not in str(impact) and "고객정보" not in str(impact)
+    pdf = next(main.SAMPLES.glob("QC-2412-003*.pdf"))
+    result = c.post("/agent/runs", headers=owner, files={"file": (pdf.name, pdf.read_bytes())},
+                    data={"wait": True}).json()
+    assert result["outcome"] == "사람 확인 필요" and "change_request_id" not in result
+    assert "고객정보" not in str(result) and "DN-HIDDEN" not in str(result)
+
+
+def test_cached_shipments_follow_current_visibility_for_duplicate_and_legacy_runs(internal, monkeypatch):
+    c, login, _ = internal
+    h = login("owner")
+    impact = {"robots": [{"serial": "S", "shipped_to": "고객1"}]}
+    with SessionLocal() as db:
+        for run in ("duplicate", "legacy"):
+            db.add(RunAccess(run_id=run, owner="owner", teams=["A"], filename="f", expires_at=now()))
+        db.add(ChangeRequest(run_id="legacy", target="Batch/R-2411-07", kind="lot_block", title="t",
+                             summary="s", evidence={"document":{"item_code":"RD-80"},"impact":impact}, actions=[]))
+        db.commit()
+    monkeypatch.setattr(main.graph, "snapshot", lambda _: {
+        "impact": impact, "erp": {"batch_no":"R-2411-07", "item_code":"RD-80"}})
+    for run in ("duplicate", "legacy"):
+        assert c.get("/agent/runs/"+run, headers=h).status_code == 404
+    assert c.get("/change-requests", headers=h).json() == []

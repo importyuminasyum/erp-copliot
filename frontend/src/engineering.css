@@ -31,3 +31,7 @@
 .eng-choices button[aria-pressed=true]{background:#2155bf;border-color:#2155bf;color:white}
 .eng-step h4 {font-weight:700}
 .eng-doc b {font-variant-numeric:tabular-nums}
+
+.eng-proof {overflow-wrap:anywhere;line-height:1.6;padding:12px 14px;background:#f5f8fc;border-radius:8px;margin:8px 0 12px;font-size:14px}
+.eng-proof .pill {margin-right:8px}
+.eng-proof p {margin:4px 0}

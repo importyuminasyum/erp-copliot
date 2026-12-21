@@ -1,5 +1,5 @@
 import type { Flow } from './FlowView'
-import { withSuppliers } from './traceLayout.ts'
+import { ecnImpacts, withSuppliers } from './traceLayout.ts'
 
 // 각 업무 구역의 월드 좌표. 카메라 방향이나 필터가 바뀌어도 위치를 유지한다.
 export const areas = {
@@ -62,6 +62,7 @@ function place(key: Area, cells: Cell[]): Block[] {
 
 export function buildSpace(flow: Flow) {
   const { suppliers, trace } = withSuppliers(flow)
+  const ecn = ecnImpacts(flow)
   const levels = flow.stages.filter(s => s.id.startsWith('level'))
   const last = levels[levels.length - 1]?.id
   const productionDocs = new Map<string, Doc>()
@@ -79,16 +80,18 @@ export function buildSpace(flow: Flow) {
   for (const n of trace.nodes) {
     const area = n.kind === 'lot' ? 'material' : n.kind === 'customer' ? 'delivery' :
       'level' + n.level === last ? 'product' : 'assembly'
-    const detail = n.kind === 'lot' ? flow.item_code + (flow.lot_blocked ? ' · 사용 중지' : ' · 사용 가능') :
-      n.kind === 'customer' ? '출하 고객' : n.shipped ? '출하 · ' + n.shipped.customer :
+    const affected = n.kind === 'unit' && ecn.has(n.label)
+    const state = n.kind === 'lot' ? flow.item_code + (flow.lot_blocked ? ' · 사용 중지' : ' · 사용 가능') :
+      n.kind === 'customer' ? '출하 고객' : n.shipping_status === 'restricted' ? '출하 조회 제한' : n.shipped ? '출하 · ' + n.shipped.customer :
         area === 'product' ? '출하 기록 없음' : n.item_name || n.item_code || '생산'
     // 시리얼과 생산 전표의 실제 연결을 보존한다. 그룹 내 정렬 순서로 전표를 추정하지 않는다.
+    const detail = affected ? 'ECN 미적용 영향 · ' + state : state
     const number = n.made_by
     const group = number && productionDocs.get(number)
     const production = group && number ? { docId: group.id, number } : undefined
     cells.push({ id: n.id, kind: n.kind, title: n.label, detail, area, production,
       dept: area === 'material' ? '자재' : area === 'delivery' ? '영업' : '생산',
-      status: n.kind === 'lot' && flow.lot_blocked ? 'attention' : 'record',
+      status: affected ? 'issue' : n.shipping_status === 'restricted' || (n.kind === 'lot' && flow.lot_blocked) ? 'attention' : 'record',
       search: [n.label, n.item_code, n.item_name, n.made_by, detail].join(' ') })
   }
   for (const doc of flow.docs) {

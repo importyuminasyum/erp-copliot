@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 from .. import access
 from ..db import ChangeRequest, SessionLocal
 from ..erp import ERPError
-from . import flow_focus, guidance, llm, purchase
+from . import flow_focus, guidance, llm, purchase, quality_chat
 from .department import Scope, explain
 
 TRAINING = Path(__file__).resolve().parents[3] / "training"
@@ -99,7 +99,7 @@ def intent(q, mode):
         rule = "guide"
     elif re.search(r"승인\s*대기|미결재|결재함|미승인", q):
         rule = "pending"
-    elif re.search(r"품질\s*(이력|추이)|입고\s*(품질|검사)|불량.*입고|공급사별|불량률", q):
+    elif re.search(r"품질\s*(이력|추이)|입고\s*(품질|검사)|불량.*입고|공급사별|불량률|불합격률", q):
         rule = "quality"
     elif re.search(r"공급사|공급업체|납품업체|어디서\s*(입고|납품)", q):
         rule = "supplier"
@@ -220,7 +220,10 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
         for row in data.get("engineering",[]):
             numbers = [visible[k] for k in row["files"] if k in visible]
             latest = row["latest"]
+            proofs = {p["order"]:p for p in row.get("proofs", [])}
             known = {row["item"].upper(), *numbers}
+            for proof in proofs.values():
+                known.update(x.upper() for x in (proof["applied"], proof["expected"]) if x)
             if latest:
                 known.add(latest["number"].upper())
             if keys - known:
@@ -230,7 +233,28 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
             if numbers:
                 lines.append("  연결 문서 "+", ".join(numbers[:8]))
             for order in row["orders"][:5]:
-                lines.append("  작업지시 "+order["number"]+" · 적용 ECN "+(order["ecn"] or "미확인"))
+                number = order["number"]
+                lines.append("  작업지시 "+number+" · 기재 ECN "+(order["ecn"] or "미확인"))
+                proof = proofs.get(number)
+                if not proof:
+                    lines.append("  적용 ECN 미확인 · " + ("생산 실적 조회 제한" if row.get("proof_state") == "limited"
+                                                     else "실제 시작 시각과 적용 증빙 필요"))
+                    continue
+                lines.append(f"  {proof['status']} · 생산 시작 {proof['started_at'] or '미확인'} · "
+                             f"당시 기준 {proof['expected'] or '미확인'} · 실제 적용 {proof['applied'] or '미확인'}")
+                if proof.get("sent_at"):
+                    lines.append(f"  기준 근거 · 승인 {proof['approved_at']} → 메일 발송 {proof['sent_at']}")
+                for product in proof["products"][:5]:
+                    shipment = "출하 기록 없음"
+                    if product["shipping_status"] == "restricted":
+                        shipment = "출하 조회 제한"
+                    elif product["delivery"]:
+                        shipment = (product["customer"] or "고객 미확인") + " · " + product["delivery"]
+                    lines.append(f"  {product['serial']} → {shipment}")
+                if len(proof["products"]) > 5:
+                    lines.append("  연결 제품 중 5건만 표시했습니다.")
+            if len(row["orders"]) > 5:
+                lines.append("  작업지시 중 5건만 표시했습니다.")
             if len(lines)>=24:
                 lines.append("일부 결과만 표시했습니다. 전체 목록은 품번·설계 변경에서 확인하세요.")
                 break
@@ -352,7 +376,10 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
         for i, c in enumerate(j["checks"]):
             if not c["grounded"]:
                 continue
-            lines.append("• " + c["reason"])
+            reason = c["reason"]
+            if label == "확인 필요" and c.get("pass"):
+                reason = reason.replace("→ 합격", "→ 수치 기준 이내")
+            lines.append("• " + reason)
             quote = c.get("evidence") or (run["extraction"]["evidence"]["measurements"][i] if len(j["checks"]) == len(run["extraction"]["evidence"]["measurements"]) else None)
             if quote:
                 lines.append(f"  {quote['page']}쪽  “{quote['quote'][:180]}”")
@@ -362,25 +389,20 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
                "flow_scope": "inspection", "flow_doc": f.get("doc_no")}
         return
     if kind == "quality":
-        records = quality()
-        if lot and (lots or re.search(r"이\s*(LOT|로트)", q, re.I)):
-            records = [r for r in records if r["lot"] == lot]
-            scope = lot
+        scoped = lots or re.search(r"이\s*(LOT|로트)", q, re.I)
+        if scoped and not lot:
+            yield result("입고 검사를 조회할 LOT 번호를 알려 주세요.", "입력 확인")
+            return
+        try:
+            records = quality()
+        except (HTTPException, httpx.HTTPError, ERPError):
+            yield result("입고 검사 이력을 끝까지 확인할 수 없어 집계를 보류했습니다. ERP 조회 권한과 연결 상태를 확인하세요.", "조회 범위")
+            return
+        answer = quality_chat.answer(q, records, lot if scoped else None)
+        if answer is None:
+            yield result(quality_chat.CLARIFY, "입력 확인")
         else:
-            scope = "전체"
-        failed = [r for r in records if r["result"] == "불합격"]
-        lines = [f"{scope} 입고 검사 {len(records)}건 중 불합격은 {len(failed)}건입니다."]
-        if records and re.search(r"불량률|불합격률|비율", q):
-            lines.append(f"불합격률 {len(failed) / len(records):.1%}")
-        if "공급사별" in q:
-            for supplier in sorted({r["supplier"] or "공급사 미상" for r in records}):
-                rows = [r for r in records if (r["supplier"] or "공급사 미상") == supplier]
-                lines.append(f"• {supplier} {len(rows)}건 중 불합격 {sum(r['result'] == '불합격' for r in rows)}건")
-        elif failed:
-            lines.append("최근 불합격 기록")
-        if "공급사별" not in q:
-            lines.extend(f"• {r['date']}  {r['supplier'] or '공급사 미상'} · {r['lot'] or r['inspection']}" for r in failed[-5:])
-        yield result("\n".join(lines), "ERPNext · 입고 검사", "quality")
+            yield result(answer, "ERPNext · 입고 검사", "quality")
         return
     if not lot:
         yield result("조회할 LOT 번호를 알려 주세요.", "입력 확인")
@@ -389,6 +411,7 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
         g = flow(lot)
         suppliers = next((s["items"] for s in g["stages"] if s["id"] == "supplier"), [])
         products = g["outputs"]
+        restricted = {o["id"] for o in products if o.get("shipping_status") == "restricted"}
         node = None
         if kind == "supplier":
             lines = [f"{lot} 공급사 · " + (", ".join(suppliers) or "입고 기록에서 확인되지 않습니다.")]
@@ -397,12 +420,14 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
             elif len(suppliers) > 1:
                 lines.append("같은 LOT에 여러 공급사가 있어 제품별 공급사는 구분할 수 없습니다.")
             lines.extend(f"• {d['number']} · {d.get('note') or '공급사 미확인'}" for d in g["docs"] if d["kind"] == "receipt")
-            lines.extend(f"• {o['serial']} → {o['customer']}" for o in products if o.get("customer"))
+            lines.extend(f"• {o['serial']} → {o['customer']}" for o in products if o.get("customer") and o["id"] not in restricted)
         elif kind == "unshipped":
-            rows = [o for o in products if not o.get("delivery") and not o.get("customer")]
+            rows = [o for o in products if o["id"] not in restricted and not o.get("delivery") and not o.get("customer")]
             lines = [f"{lot} · 완제품 {len(products)}개 중 출하 기록이 없는 제품 {len(rows)}개" if products
                      else f"{lot} · 완제품 기록을 확인할 수 없습니다."]
             lines.extend("• " + o["serial"] for o in rows)
+            if restricted and not rows:
+                lines = [f"{lot} · 조회 범위에서 미출하 여부를 확정할 수 없습니다."]
             if len(rows) == 1:
                 node = rows[0]["id"]
         else:
@@ -428,8 +453,11 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
             if linked:
                 lines.append("연결된 시리얼 · " + ", ".join(linked))
             for o in products:
-                if o["id"] in related:
+                if o["id"] in related and o["id"] not in restricted:
                     lines.append(f"• {o['serial']} → " + (" · ".join(v for v in (o.get("customer"), o.get("delivery")) if v) or "출하 기록 없음"))
+            restricted &= related
+        if restricted:
+            lines.append(f"조회 제한 · 완제품 {len(restricted)}개는 출하 여부 확인 불가")
         yield {**result("\n".join(lines), "ERPNext · 입고 및 출하 기록", "flow"), "node": node, "flow_scope": kind}
         return
     if kind == "stock":
@@ -440,9 +468,12 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
     elif kind == "impact":
         g = impact(lot)
         sm = g["summary"]
-        lines = [f"{lot} → 중간품 {sm['intermediate']}개 · 완제품 {sm['finished']}개 · 출하 {sm['shipped']}개"]
+        status = f"출하 {sm['shipped']}개"
+        if sm.get("shipping_restricted"):
+            status = f"출하 확인 {sm['shipped']}개 · 조회 제한으로 확인 불가 {sm['shipping_restricted']}개"
+        lines = [f"{lot} → 중간품 {sm['intermediate']}개 · 완제품 {sm['finished']}개 · {status}"]
         lines.extend(f"• {n['label']} → {n['shipped']['customer']} ({n['shipped']['delivery_note']})"
-                     for n in g["nodes"] if n.get("shipped"))
+                     for n in g["nodes"] if n.get("shipped") and n.get("shipping_status") != "restricted")
         yield {**result("\n".join(lines), "ERPNext · 시리얼 추적", "impact"), "flow_scope": "shipped"}
     elif kind == "flow":
         g = flow(lot)

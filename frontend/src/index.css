@@ -142,6 +142,10 @@ button:disabled { opacity: .55; cursor: default; }
 .cr-done { border-left: 4px solid #16a34a; }
 .cr-head { display: flex; align-items: center; gap: 10px; }
 .cr-head strong { font-size: 15px; flex: 1; }
+.cr-review { margin-top: 12px; padding: 14px; border: 1px solid #e7b456; border-radius: 10px; background: #fffbeb; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; color: #603708; }
+.cr-review > div { margin-top: 8px; }
+.cr-review label { display: flex; align-items: flex-start; gap: 7px; font-weight: 650; margin-top: 12px; cursor: pointer; }
+.cr-review input { flex: none; width: 16px; height: 16px; margin: 3px 0; }
 .cr-summary { font-size: 14px; line-height: 1.6; margin: 12px 0 0; }
 .actions { list-style: none; padding: 0; margin: 0; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
 .actions span:first-child { display: inline-block; width: 20px; font-weight: 700; }

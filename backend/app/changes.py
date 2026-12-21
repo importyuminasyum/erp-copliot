@@ -62,10 +62,7 @@ def recover(erp: ERPClient, cr) -> list[dict]:
     if not item or batch.get("name") != lot or batch.get("item") != item:
         raise ValueError("LOT·품목·사용 중지 상태가 일치하지 않아 중단했습니다. ERP에서 확인하세요.")
     tag = marker(cr.run_id)
-    found = erp.get_list("Comment", filters=[
-        ["reference_doctype", "=", "Batch"], ["reference_name", "=", lot],
-        ["comment_type", "=", "Comment"], ["content", "like", f"%{tag}%"],
-    ], fields=["name", "content"], limit=2)
+    found = erp.batch_comments(lot, tag)
     if batch.get("disabled") != 1:
         if (batch.get("disabled") == 0 and len(cr.actions) == 2 and not found
                 and not any(r["ok"] for r in cr.erp_result or [])):

@@ -37,6 +37,11 @@ OPS_BEFORE = {"under": "미만", "≤": "이하", "<=": "이하", "<": "미만",
               "max": "이하", "maximum": "이하", "최대": "이하", "min": "이상", "minimum": "이상", "최소": "이상"}
 VERDICT = {"합격": "합격", "불합격": "불합격", "pass": "합격", "fail": "불합격", "ok": "합격", "ng": "불합격",
            "보류": "보류", "적합": "합격", "부적합": "불합격"}
+OVERALL_LABEL = r"(?:종합\s*판정|결론|최종\s*판정|Overall(?:\s*result)?|Conclusion)"
+OVERALL = re.compile(rf"(?:{OVERALL_LABEL}\s*[:：]?|(?:^|[.!?])\s*판정\s*[:：])\s*(\S+)", re.I | re.M)
+CONCLUSION = re.compile(r"(합격|불합격)(?:으로|이라고)\s*판단")
+VERDICT_WORD = re.compile(r"(?P<visual>외관|\bappearance\b)|불합격|부적합|합격|적합|보류|\b(?:PASS|FAIL|OK|NG)\b", re.I)
+NO_FAILURE = re.compile(r"\s*(?:항목|표시|사례|판정)?\s*[이가은는]?\s*[:：]?\s*(?:없|아님|아니|아닙|0\s*건|시\b|건수)")
 NUM = re.compile(rf"(?<![\w#.,/+-])({TOKEN})(?![\w/-]|[.,]\d)")
 # '기준'을 뜻하는 단어. 뒤에 이하/이상이 없으면 상한으로 본다 (백래시·로스트 모션은 작을수록 좋은 항목)
 LIMIT_WORDS = r"(?:limit|spec(?:ification)?|tolerance|기준치|기준|규격|허용치|허용|상한)"
@@ -75,9 +80,21 @@ def _numbers(seg: str, default_unit: str) -> list[dict]:
     return out
 
 
-def _verdict_word(seg: str) -> str:
-    words = re.findall(r"불합격|부적합|합격|적합|보류|\bPASS\b|\bFAIL\b|\bOK\b|\bNG\b", seg, re.I)
-    return VERDICT.get(words[-1].lower(), "") if words else ""
+def _item_verdict(seg: str, *, has_item=True) -> tuple[str, bool]:
+    """수치 항목 뒤 첫 판정만 귀속한다. 뒤이은 외관·기타 항목의 불합격은 별도 검토한다."""
+    recorded = ""
+    for word in VERDICT_WORD.finditer(seg):
+        if word["visual"]:
+            has_item = False
+            continue
+        value = VERDICT[word[0].lower()]
+        if value == "불합격" and NO_FAILURE.match(seg, word.end()):
+            continue
+        if has_item and not recorded:
+            recorded = value
+        elif value == "불합격":
+            return recorded, True
+    return recorded, False
 
 
 def _to(value: float, unit: str, target: str) -> float:
@@ -173,7 +190,8 @@ def measurements(pages: list[str]) -> list[dict]:
                 (s["specs"] if n["op"] else s["values"]).append(n)
             if re.search(r"측정\s*불가|미측정|N/A|not measured|unmeasurable", seg, re.I):
                 s["unmeasured"] = True  # 문서가 '측정 못 함'이라고 적음 → 다른 곳에서 숫자를 끌어오지 않는다
-            v = _verdict_word(seg[ALIAS_RE.search(seg).end():] if ALIAS_RE.search(seg) else seg)
+            # 같은 줄 끝에 붙은 종합 판정을 마지막 검사 항목의 판정으로 쓰지 않는다.
+            v, _ = _item_verdict(OVERALL.sub("", seg[ALIAS_RE.search(seg).end():]))
             if v:
                 s["verdicts"].append(v)
 
@@ -211,6 +229,10 @@ def measurements(pages: list[str]) -> list[dict]:
                     "samples": [v["value"] for v in s["values"]] if len(s["values"]) > 1 else []})
     structured = layout.table(pages, ALIAS_RE, ALIAS_OF, unit0)
     structured.update(layout.retests(pages, ALIAS_RE, ALIAS_OF, _numbers, unit0))
+    for row in structured.values():
+        if row["structure"] == "재측정":
+            final = row["origin"]["quote"].splitlines()[-1]
+            row["doc_verdict"], _ = _item_verdict(OVERALL.sub("", final))
     return [structured.get(ALIAS_OF[row["name"].lower()], row) for row in out]
 
 
@@ -224,14 +246,31 @@ def _field(text: str, key: str) -> str:
 
 
 def overall(text: str) -> str:
-    for pat in (r"(?:종합\s*판정|결론|최종\s*판정|Overall(?:\s*result)?|Conclusion)\s*[:：]?\s*(\S+)",
-                r"(합격|불합격)(?:으로|이라고)\s*판단", r"판정\s*[:：]\s*(\S+)"):
-        m = re.search(pat, text, re.I)
+    for pat in (OVERALL, CONCLUSION):
+        m = pat.search(text)
         if m:
             v = VERDICT.get(m.group(1).strip(".,").lower())
+            if v == "불합격" and NO_FAILURE.match(text, m.end()):
+                continue
             if v:
                 return v
     return ""
+
+
+def verdict_evidence(pages: list[str]) -> dict:
+    """수치 행에 포함되지 않은 불합격 표시와 종합 판정의 원문 위치를 남긴다."""
+    unmatched = []
+    summary = None
+    for page_no, page in enumerate(pages, 1):
+        for line in page.splitlines():
+            quote = {"page": page_no, "quote": line.strip()}
+            if overall(line):
+                summary = summary or quote
+                line = CONCLUSION.sub("", OVERALL.sub("", line))
+            # 첫 구간은 사전 항목 앞의 글, 이후 구간은 각 항목 이름 다음의 글이다.
+            if any(_item_verdict(part, has_item=i > 0)[1] for i, part in enumerate(ALIAS_RE.split(line))):
+                unmatched.append(quote)
+    return {"doc_overall": summary, "unmatched_verdicts": unmatched}
 
 
 def extract(pages: list[str]) -> dict:

@@ -12,19 +12,21 @@ type Where = 'erp' | 'erp_file' | 'outside' | 'copilot'
 type FlowDoc = {
   item_code?: string; reference?: string
   serial?: string | null
+  rows?: { number: string; row_id?: string | null; item_code: string; qty: number | null; uom: string | null
+    order_number?: string | null; request_number?: string | null }[]
   id: string; kind: string; label: string; dept: string; stage: string; number: string; numbers: string[]
   count: number; date: string | null; status: string | null; where: Where; where_label: string
   url: string | null; note: string | null; value: string | null; place: string | null
 }
 type FlowLink = { source: string; target: string; via: string; via_label: string; strength: 'strong' | 'weak' }
 type Stage = { id: string; label: string; items: string[]; detail?: string; blocked?: boolean; date?: string | null; gap_days?: number }
-type Missing = { kind: string; label: string; dept: string; why: string }
+type Missing = { kind: string; label: string; dept: string; why: string; documents?: string[] }
 type Action = { owner: string; what: string; why: string; priority: number }
 export type Flow = {
   engineering?: Register[]
   trace?: Pick<Impact, 'nodes' | 'edges'>
-  stock_qty?: number | null; received_qty?: number | null
-  outputs?: { id: string; serial: string; customer: string | null; delivery: string | null }[]
+  stock_qty?: number | null; received_qty?: number | null; received_uom?: string | null
+  outputs?: { id: string; serial: string; shipping_status?: 'shipped' | 'none' | 'restricted'; customer: string | null; delivery: string | null }[]
   lot: string; item_code: string; erp: string; lot_blocked: boolean; depts: string[]; stages: Stage[]
   unavailable?: { kind: string; label: string }[]
   docs: FlowDoc[]; links: FlowLink[]; missing: Missing[]; actions: Action[]
@@ -424,7 +426,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
               if (!docs.length && !absent.length) return null
               return <section key={stage.id}>
                 <h3>{stage.label}<span>{stage.items.slice(0, 2).join(', ')}{stage.items.length > 2 && ' 외 ' + (stage.items.length - 2) + '개'}</span></h3>
-                {absent.map(m => <div className="fl-row gap-row" key={m.kind}>
+                {absent.map(m => <div className="fl-row gap-row" key={m.kind + ":" + m.why}>
                   <span className="dept-name">{m.dept}</span><strong>{m.label}</strong>
                   <span>{m.why}</span><span className="pill red">누락</span>
                 </div>)}
@@ -460,7 +462,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
                     <div key={s.id} className="fl-cell" data-stage={s.label}>
                       {docs.map(card)}
                       {miss.map((m) => (
-                        <div key={m.kind} className={`fl-doc missing ${near ? 'dim' : ''}`}>
+                        <div key={m.kind + ":" + m.why} className={`fl-doc missing ${near ? 'dim' : ''}`}>
                           <div className="t"><span>{m.label}</span><span className="w">빠짐</span></div>
                           <div className="s">{m.why}</div>
                         </div>
@@ -495,7 +497,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
             <div className="panel">
               <h3 style={{ marginTop: 0, fontSize: 15 }}>빠진 연결</h3>
               {flow.missing.length === 0 ? <p className="muted">조회한 범위에서 빠진 서류가 없어요.</p> : (
-                <ul className="fl-acts">{flow.missing.map((m) => <li key={m.kind}><b>{m.label}</b>{m.why}</li>)}</ul>
+                <ul className="fl-acts">{flow.missing.map((m) => <li key={m.kind + ":" + m.why}><b>{m.label}</b>{m.why}</li>)}</ul>
               )}
               <p className="muted small">연결 원본 · {flow.erp}</p>
             </div>

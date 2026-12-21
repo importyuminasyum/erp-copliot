@@ -12,6 +12,7 @@ export default function DepartmentSummary({ model, failure, marks, onDoc, onNode
   const { width, height } = cam.size
   const { areas, entries, links } = useMemo(() => summarizeSpace(model), [model])
   const impact = useMemo(() => groupImpact(model, failure?.id, pinned), [model, failure?.id, pinned])
+  const restricted = impact.steps.some(s => s.ids.some(id => model.trace.nodes.some(n => n.id === id && n.shipping_status === 'restricted')))
   const answerAreas=new Set(areas.filter(z=>z.blocks.some(b=>marks?.ids.has(b.id))).map(z=>z.key))
   const answerEdges=new Set(marks ? model.edges.filter(e=>marks.ids.has(e.source)&&marks.ids.has(e.target))
     .map(e=>model.byId.get(e.source)?.area+':'+model.byId.get(e.target)?.area) : [])
@@ -62,8 +63,10 @@ export default function DepartmentSummary({ model, failure, marks, onDoc, onNode
       {impact.steps.map(s => <span key={s.column}>{s.name} <b>{s.ids.length===1
         ? model.byId.get(s.ids[0])?.doc?.number || model.byId.get(s.ids[0])?.title
         : s.ids.length+(s.name==='완제품'?'대':s.name==='출하 고객'?'곳':'개')}
-        {s.name==='완제품' && s.ids.length>1 && impact.shipped>0 && ' 중 출하 '+impact.shipped+'대'}</b></span>)}
-      {impact.steps[impact.steps.length-1]?.name === '완제품' && <span>출하 연결 미확인</span>}
+        </b></span>)}
+      {impact.shipped > 0 && <span>출하 확인 <b>{impact.shipped}건</b></span>}
+      {restricted && <span>출하 조회 제한</span>}
+      {!restricted && impact.steps[impact.steps.length-1]?.name === '완제품' && <span>출하 연결 미확인</span>}
     </div>}
     <div className="space-frame department-frame" ref={cam.frame}>
       <svg width="100%" height="100%" role="group" aria-label="부서별 3D 문서 묶음"

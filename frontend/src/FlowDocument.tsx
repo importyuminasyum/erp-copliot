@@ -55,6 +55,14 @@ export default function FlowDocument({ flow, source, doc: d, onSelect, onClose, 
         {d.note && <><dt>메모</dt><dd>{d.note}</dd></>}
         {d.place && <><dt>올린 곳</dt><dd>{d.place}</dd></>}
       </dl>
+      {!!d.rows?.length && <details className="compare-inline">
+        <summary>이 LOT에 연결된 전표 행 {d.rows.length}건</summary>
+        <ul>{d.rows.map((r,i) => <li key={r.row_id || i}>
+          <strong>{r.item_code} · {r.qty ?? '수량 미확인'} {r.uom}</strong>
+          {r.order_number && ' · 발주 ' + r.order_number}{r.request_number && ' · 구매 요청 ' + r.request_number}
+          {r.row_id && <div className="muted small">행 번호 {r.row_id}</div>}
+        </li>)}</ul>
+      </details>}
       {source === 'live' && (d.kind === 'purchase_order' || d.kind === 'receipt') &&
         <details className="compare-inline"><summary>외부 문서와 대조</summary>
           <DocumentCompare compact initialKind={d.kind === 'receipt' ? 'receipt' : 'order'} initialNumber={selectedNumber || d.numbers[0]} />
