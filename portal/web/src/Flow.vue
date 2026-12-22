@@ -6,6 +6,7 @@ import { assignmentStatus } from '../../../frontend/src/progressModel.ts'
 import SplitPanel from './SplitPanel.vue'
 import Space from './Space.vue'
 import {caseSpace} from './caseSpace'
+import Engineering from './Engineering.vue'
 import Trace from './Trace.vue'
 const route=useRoute(),router=useRouter()
 const initial=session.user.teams.map(t=>t.replace(/^시연 /,'')).find(t=>teams.includes(t))
@@ -25,6 +26,7 @@ function find(n=0){
 }
 function getLot(){if(lot.value.trim()) router.push({path:'/flow',query:{lot:lot.value.trim()}})}
 function load(){
+  if (route.query.ecn) return
   if (route.query.lot) return run(()=>api('batch/?'+new URLSearchParams({lot:route.query.lot})))
   if (number) return run(()=>api('workcases/flow/?'+new URLSearchParams({team:team.value,number})))
   run(()=>api('workcases/documents/?'+new URLSearchParams({team:team.value,q:q.value,offset:offset.value})))
@@ -46,8 +48,9 @@ onMounted(load)
 </script>
 <template>
   <div class="heading"><div><p class="eyebrow">ERPNext · 직원별 열람 범위</p><h1>업무 흐름</h1></div>
-    <RouterLink v-if="number||route.query.lot" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
-  <div v-if="!number&&!route.query.lot" class="card">
+    <RouterLink v-if="number||route.query.lot||route.query.ecn" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
+  <Engineering v-if="route.query.ecn && session.mode!=='erp'"/>
+  <div v-else-if="!number&&!route.query.lot" class="card">
     <div class="tabs"><button v-for="t in teams" :key="t" :class="{primary:t===team}" @click="team=t;q='';find()">{{t}}</button></div>
     <form class="filters" @submit.prevent="find()">
       <input v-model="q" aria-label="문서 검색" placeholder="문서 번호나 품번의 일부" maxlength="100"><button class="primary">문서 검색</button>
@@ -55,6 +58,7 @@ onMounted(load)
     <form class="filters" @submit.prevent="getLot">
       <input v-model="lot" aria-label="LOT" placeholder="LOT 번호로 공급사부터 출하 고객까지 추적" maxlength="140" required><button>LOT 추적</button>
       <button v-if="session.mode==='showcase'" type="button" @click="lot='R-2412-03';getLot()">시연 LOT 보기</button>
+      <RouterLink v-if="session.mode==='showcase'" class="button" to="/flow?ecn=1">반도체 ECN 시연</RouterLink>
     </form>
   </div>
   <p v-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>

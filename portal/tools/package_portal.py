@@ -13,7 +13,7 @@ AGENT = {"__init__", "business_document", "compare", "document", "extract", "inb
 
 def include(path):
     name = path.as_posix()
-    if name in {".gitignore", "frontend/showcase-profiles.json", "frontend/src/traceLayout.ts",
+    if name in {".gitignore", "frontend/src/mock/semiconductor.json", "frontend/showcase-profiles.json", "frontend/src/traceLayout.ts",
                 "frontend/src/progressModel.ts", "frontend/src/types.ts", "frontend/src/spaceModel.ts",
                 "frontend/src/spaceProjection.ts", "frontend/src/spaceWires.ts", "frontend/src/spaceLabels.ts"}:
         return True
