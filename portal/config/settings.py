@@ -76,3 +76,7 @@ else:
     os.environ.update(ERP_URL="http://127.0.0.1:1", COPILOT_TEAM_ROLES="local")
 
 NIST_AI = os.getenv("PORTAL_NIST_AI") == "1"
+
+# A site can publish a minimal progress file without granting permission to read ERP originals.
+PROGRESS_DIRECTORY = (BASE_DIR / "workspace" / "showcase_progress.json" if MODE == "showcase"
+                      else os.getenv("PORTAL_PROGRESS_DIRECTORY", "") if MODE == "erp" else "")

@@ -82,7 +82,7 @@ def employee_answer(request, text, scope):
     if scope == "overview":
         data = overview(request)
         return message("ERPNext · 전체 업무 흐름",
-                       "내 배정과 관계없이 열람 가능한 부서별 최근 문서를 확인했습니다. 문서를 누르면 연결된 단계를 볼 수 있습니다.",
+                       "다섯 부서의 진행 목록입니다. ‘열기’ 표시가 있는 문서에서 연결된 업무를 볼 수 있습니다.",
                        overview=data)
     if scope:
         result = inbox_chat.answer(request.erp, scope)

@@ -8,7 +8,7 @@ from app.erp import ERPPermissionError
 from .session import username
 
 
-@override_settings(MODE="showcase", NIST_AI=True)
+@override_settings(MODE="showcase", NIST_AI=True, PROGRESS_DIRECTORY="")
 class UnifiedAgentTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -70,7 +70,7 @@ class UnifiedAgentTests(TestCase):
             response = self.client.post("/api/agent/file/",{"file":f},format="multipart")
         self.assertEqual(response.json()["judgment"]["verdict"],"불합격")
 
-    def test_overview_includes_other_owners_and_excludes_denied_records(self):
+    def test_overview_keeps_listed_numbers_but_excludes_restricted_content(self):
         records = {
             "Purchase Order":[dict(name="PO-1",owner="other",docstatus=1,status="To Receive",
                                     per_received=20,schedule_date="2001-01-01"),{"name":"hidden"}],
@@ -89,14 +89,64 @@ class UnifiedAgentTests(TestCase):
         self.erp.get_list.side_effect=keys
         self.erp.get_doc.side_effect=read
         result = self.chat("전체 업무 흐름 보여줘").json()["overview"]
-        self.assertEqual(result["count"],3)
+        self.assertEqual(result["count"],4)
+        self.assertEqual(result["open_count"],3)
         self.assertEqual(result["late"],2)
-        self.assertNotIn("hidden",str(result))
+        restricted = next(r for g in result["groups"] for r in g["rows"] if r["number"]=="hidden")
+        self.assertFalse(restricted["can_open"])
+        self.assertEqual(restricted["tasks"],[])
         self.assertNotIn("other",str(result))
-        self.assertIn("조회 제한",str(result))
+        self.assertIn("공통 진행 목록",str(result))
         self.assertIn("인계 대기",str(result))
         self.assertNotIn("합격",str(result))
         self.assertEqual(self.client.get("/api/workcases/overview/").json(),result)
+
+    @override_settings(PROGRESS_DIRECTORY=settings.BASE_DIR/"workspace"/"showcase_progress.json")
+    def test_shared_lookup_does_not_grant_doc_access(self):
+        self.erp.get_list.side_effect = ERPPermissionError("denied")
+        data = self.chat("전체 흐름").json()["overview"]
+        self.assertEqual(data["open_count"],0)
+        self.assertTrue(all(g["rows"] for g in data["groups"]))
+        self.assertTrue(data["published"])
+        ref = {"team":"생산","number":"MFG-WO-2026-00001"}
+        page = self.client.get("/api/workcases/documents/",{"team":"생산","q":"wo-2026-00001"}).json()
+        self.assertEqual(page["count"],1)
+        row = page["groups"][0]["rows"][0]
+        self.assertFalse(row["can_open"])
+        self.assertEqual(row["number"],ref["number"])
+        self.assertEqual(page["numbers"],[])
+        self.assertEqual(self.client.get("/api/workcases/flow/",ref).status_code,403)
+        self.assertEqual(self.client.post("/api/agent/ask/",{**ref,"question":"상세"},format="json").status_code,403)
+        self.erp.get_doc.assert_not_called()
+
+    @override_settings(PROGRESS_DIRECTORY=settings.BASE_DIR/"workspace"/"showcase_progress.json")
+    def test_partial_role_and_paging(self):
+        def keys(kind,**kw):
+            if kind!="Item":
+                return []
+            return [{"name":"JM-3","modified":"2026-12-23"},{"name":"NEW","modified":"2026-12-24"}]
+        self.erp.get_list.side_effect=keys
+        self.erp.get_doc.side_effect=lambda kind,name:{"name":name}
+        pages = [self.client.get("/api/workcases/overview/",{"offset":n}).json() for n in [0,4]]
+        rows = [r for page in pages for r in page["groups"][0]["rows"]]
+        self.assertEqual(len(rows),7)
+        self.assertEqual(len({r["number"] for r in rows}),7)
+        self.assertEqual([r["number"] for r in rows if r["can_open"]],["NEW","JM-3"])
+        self.assertTrue(pages[0]["groups"][0]["more"])
+        self.assertFalse(pages[1]["groups"][0]["more"])
+
+    def test_erp_list_fallback_is_minimal(self):
+        def keys(kind,fields,**kw):
+            if fields!=["name"]:
+                raise ERPPermissionError("no extra fields")
+            return [{"name":"Q-1","status":"Rejected","customer":"private"}]
+        self.erp.get_list.side_effect=keys
+        self.erp.get_doc.side_effect=ERPPermissionError("no details")
+        page = self.client.get("/api/workcases/documents/",{"team":"품질"}).json()
+        self.assertEqual(page["count"],1)
+        self.assertEqual(page["open_count"],0)
+        self.assertNotIn("private",str(page))
+        self.assertNotIn("Rejected",str(page))
 
     @override_settings(MODE="local")
     def test_local(self):

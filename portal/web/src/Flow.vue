@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
-import { api,session,useLoad,teams,link } from './api'
+import { api,session,useLoad,teams } from './api'
 import { assignmentStatus } from '../../../frontend/src/progressModel.ts'
 import SplitPanel from './SplitPanel.vue'
 import Space from './Space.vue'
@@ -50,7 +50,7 @@ async function ask() {
 onMounted(load)
 </script>
 <template>
-  <div class="heading"><div><p class="eyebrow">{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 직원별 열람 범위'}}</p><h1>업무 흐름</h1></div>
+  <div class="heading"><div><p class="eyebrow">{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 부서별 문서 진행 상황'}}</p><h1>업무 흐름</h1></div>
     <RouterLink v-if="session.mode!=='local'&&!all&&(number||route.query.lot)" to="/flow?all=1">전체 업무 흐름</RouterLink>
     <RouterLink v-if="session.mode!=='local'&&(number||route.query.lot||route.query.ecn)" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
   <Engineering v-if="session.mode==='local'||(route.query.ecn && session.mode==='showcase')"/>
@@ -69,16 +69,6 @@ onMounted(load)
   <p v-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>
   <p v-if="pending">ERP 문서와 연결 관계를 확인하고 있습니다…</p>
   <Overview v-if="data?.groups" class="card" :data="data"/>
-  <section class="card" v-if="data?.numbers">
-    <h2>{{team}} · 열람 가능한 문서</h2>
-    <p v-if="data.limited" class="hint">열람이 제한된 항목이 있습니다.</p>
-    <p class="muted" v-if="!data.numbers.length">검색 조건에 맞는 문서가 없습니다.</p>
-    <div class="doclist">
-      <RouterLink class="button" v-for="n in data.numbers" :key="n" :to="link({team,number:n})">{{n}} →</RouterLink>
-    </div>
-    <div class="pager"><button v-if="offset" @click="find(Math.max(0,offset-data.page_size))">이전</button>
-      <button v-if="data.more" @click="find(offset+data.page_size)">다음</button></div>
-  </section>
   <Trace v-if="data?.docs" :flow="data"/>
   <template v-if="data?.steps">
     <div class="line"><h2>{{team}} · {{number}}</h2><span>단계를 선택하면 근거가 열립니다.</span></div>

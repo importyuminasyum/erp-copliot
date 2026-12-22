@@ -58,8 +58,10 @@ class SessionTests(TestCase):
 
     @patch("app.auth.resolve", return_value=(object(), {"usr":"staff"}))
     def test_recheck_permissions_and_reset(self, resolve):
-        with patch("app.flow.workcases.documents", side_effect=ERPPermissionError()):
-            self.assertEqual(self.client.get("/api/workcases/documents/", {"team":"설계"}).status_code, 403)
+        with patch("workspace.overview.employee_list", side_effect=ERPPermissionError()):
+            response = self.client.get("/api/workcases/documents/", {"team":"설계"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["numbers"], [])
         self.assertIsNone(auth.identity.get())
         self.assertIsNone(active_client.get())
         self.assertEqual(self.client.get("/api/workcases/flow/", {"team":"생산","number":""}).status_code, 400)

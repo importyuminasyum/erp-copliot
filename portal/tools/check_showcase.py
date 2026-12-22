@@ -23,9 +23,10 @@ def verify(role, team):
             assert inbox["scope"] == "personal"
             listing = c.get("workcases/documents/", params={"team":team})
             if role == "quality":
-                assert listing.status_code == 403 and not listing.json().get("numbers")
+                assert listing.status_code == 200 and not listing.json()["numbers"]
+                assert listing.json()["count"] > 0
                 assert c.post("agent/ask/", json={"question":"오늘 할 일"}).raise_for_status().json()["text"]
-                print(role, "OK · 등록자 검사 목록 열람 제한", flush=True)
+                print(role, "OK · 등록자 검사 목록 조회 · 상세 제한", flush=True)
                 return
             page = listing.raise_for_status().json()
             assert page["numbers"], team
@@ -45,8 +46,9 @@ def verify(role, team):
                 print("구매 인쇄",c.get("workcases/original/", params=params).raise_for_status().status_code,flush=True)
                 for target in ("영업","품질"):
                     response = c.get("workcases/documents/",params={"team":target})
-                    assert response.status_code == 403 and not response.json().get("numbers")
-                    print("구매 →",target,response.status_code,len(response.json().get("numbers",[])),flush=True)
+                    assert response.status_code == 200 and not response.json()["numbers"]
+                    assert response.json()["count"] > 0
+                    print("구매 →",target,response.status_code,response.json()["count"],flush=True)
             if role == "manager":
                 flow = c.get("batch/", params={"lot":"R-2412-03"}).raise_for_status().json()
                 print("LOT documents:",len(flow["docs"]),"links:",len(flow["links"]),flush=True)

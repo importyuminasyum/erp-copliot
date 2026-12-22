@@ -9,7 +9,7 @@ urlpatterns = [
     path("engineering/", engineering.engineering),
     path("workcases/overview/", overview.summary),
     path("home/inbox/", views.inbox),
-    path("workcases/documents/", views.documents),
+    path("workcases/documents/", overview.documents),
     path("workcases/flow/", views.flow),
     path("workcases/original/", views.original),
     path("batch/original/", views.batch_original),

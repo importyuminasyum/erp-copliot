@@ -68,17 +68,6 @@ def inbox(request):
 
 @api_view(["GET"])
 @employee_view
-def documents(request):
-    query = request.query_params
-    team = query.get("team")
-    offset = query.get("offset", "0")
-    if team not in workcases.ROOTS or not offset.isdecimal() or len(offset) > 8:
-        raise ValidationError("부서와 조회 위치를 확인하세요.")
-    return Response(workcases.documents(request.erp, team, query.get("q", "").strip()[:100], int(offset)))
-
-
-@api_view(["GET"])
-@employee_view
 def flow(request):
     case = workcases.CaseRef(**request.query_params.dict())
     data = progress(request.erp, workcases.workflow(request.erp, case))

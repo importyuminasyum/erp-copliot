@@ -1,16 +1,17 @@
-"""Cross-department overview of readable ERP documents, independent of personal inbox ownership."""
-from datetime import date
+"""Employee-wide document directory. Detail access is checked independently per record."""
 import httpx
+from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from app.erp import ERPError, ERPPermissionError, ERPSessionExpired
-from app.flow.workcases import ROOTS
-from app.flow.workcase_model import read
+from app.flow.workcases import ROOTS, PAGE_SIZE
+from app.flow.workcase_model import read, valid_number
 from app.home_assignments import GUIDE, _due as task_due, _sender
 from app.home_pending import OPEN, _due, _evidence
 from .events import record
+from .directory import directory, list_fields
 from .views import employee_view
 
 PAGE = 4
@@ -70,48 +71,114 @@ def attach_tasks(erp, index, today):
     return limited
 
 
-def overview(request, offset=0, query=""):
-    erp = request.erp
-    today = date.today()
-    groups, index = [], {}
+def employee_list(erp, kind, query, start, limit):
     filters = [["name","like","%"+query+"%"]] if query else []
-    for team in ORDER:
-        kind = ROOTS[team]
-        group = {"team":team, "title":GUIDE[team][0], "rows":[], "more":False, "notice":""}
-        groups.append(group)
-        try:
-            keys = erp.get_list(kind, fields=["name"], filters=filters, limit=PAGE+1, start=offset, recent=True)
-            group["more"] = len(keys) > PAGE
-            for key in keys[:PAGE]:
-                doc, denied = read(erp, kind, key.get("name"))
-                if denied or not doc:
-                    group["notice"] = "일부 열람 제한 또는 미확인"
-                    continue
-                row = describe(team, doc, today)
-                group["rows"].append(row)
-                index[kind,doc["name"]] = row
-        except ERPSessionExpired:
-            raise
-        except ERPPermissionError:
-            group["notice"] = "조회 제한"
-        except (ERPError, KeyError, httpx.HTTPError):
-            group["notice"] = "조회 실패"
     try:
-        limited = attach_tasks(erp, index, today)
+        return erp.get_list(kind, fields=["name","modified","docstatus"], filters=filters,
+                            limit=limit, start=start, recent=True)
+    except ERPPermissionError:
+        # Some roles can list names but cannot request additional columns.
+        return erp.get_list(kind, fields=["name"], filters=filters, limit=limit, start=start, recent=True)
+
+
+def department(erp, team, offset, size, query, today, shared):
+    kind = ROOTS[team]
+    group = {"team":team, "title":GUIDE[team][0], "rows":[], "notice":""}
+    catalog = {name:entry for (area,name),entry in shared.items()
+               if area==team and query.casefold() in name.casefold()}
+    # To select the first N distinct rows of a union, only the first N ERP keys are needed.
+    start = 0 if catalog else offset
+    skip = offset - start
+    keys = []
+    try:
+        keys = employee_list(erp, kind, query, start, skip+size+1)
+    except ERPSessionExpired:
+        raise
+    except ERPPermissionError:
+        if not shared:
+            group["notice"] = "공통 진행 목록이 연결되지 않았습니다."
+    except (ERPError, KeyError, httpx.HTTPError):
+        group["notice"] = "ERP 목록을 확인할 수 없습니다."
+    live = {r["name"]:list_fields(team,r) for r in keys if valid_number(r.get("name"))}
+    # Stable ordering within a department follows ERP modified desc, name asc.
+    merged = {**catalog, **live}
+    names = sorted(sorted(merged), key=lambda n:merged[n]["modified"] or catalog.get(n,{}).get("modified",""),
+                   reverse=True)
+    group["more"] = len(names) > skip+size
+    for name in names[skip:skip+size]:
+        doc = None
+        if name in live:
+            try:
+                doc, _ = read(erp, kind, name)
+            except ERPSessionExpired:
+                raise
+            except (ERPError, httpx.HTTPError):
+                group["notice"] = "일부 문서의 열기 권한을 확인하지 못했습니다."
+        if doc:
+            row = describe(team, doc, today)
+        else:
+            brief = catalog.get(name,merged[name])
+            if name in live and live[name]["modified"] > brief["modified"]:
+                brief = live[name]
+            due = brief["due"]
+            row = {"team":team,"number":name,"status":brief["status"],"due":due,
+                   "late":bool(due and due<today.isoformat()),"modified":brief["modified"][:10],"tasks":[]}
+        row["can_open"] = bool(doc)
+        group["rows"].append(row)
+    return group
+
+
+def listing(request, areas, offset, size, query):
+    today = timezone.localdate()
+    shared, published, warning = directory()
+    groups = [department(request.erp,team,offset,size,query,today,shared) for team in areas]
+    rows = [row for group in groups for row in group["rows"]]
+    index = {(ROOTS[r["team"]],r["number"]):r for r in rows if r["can_open"]}
+    try:
+        limited = attach_tasks(request.erp, index, today)
     except ERPSessionExpired:
         raise
     except (ERPError, KeyError, httpx.HTTPError):
         limited = True
-    late = sum(row["late"] or any(t["late"] for t in row["tasks"]) for row in index.values())
-    record(request, "전체 흐름 조회", f"{len(index)}건")
+    for row in rows:
+        due = shared.get((row["team"],row["number"]),{}).get("handoff_due")
+        if due and not any(t["label"]=="인계 대기" and t["due"]==due for t in row["tasks"]):
+            row["tasks"].append({"label":"인계 대기", "due":due, "late":due<today.isoformat(), "shared":True})
+    late = sum(row["late"] or any(t["late"] for t in row["tasks"]) for row in rows)
     return {"groups":groups, "tasks_limited":limited, "today":today.isoformat(), "offset":offset,
-            "size":PAGE, "count":len(index), "late":late, "query":query}
+            "size":size, "count":len(rows), "open_count":len(index), "late":late, "query":query,
+            "published":published, "warning":warning}
+
+
+def overview(request, offset=0, query=""):
+    data = listing(request, ORDER, offset, PAGE, query)
+    record(request, "전체 흐름 조회", f"{data['count']}건")
+    return data
+
+
+def parameters(request):
+    offset = request.query_params.get("offset","0")
+    if not offset.isdecimal() or len(offset)>8 or int(offset)>10000:
+        raise ValidationError("조회 위치를 확인하세요.")
+    return int(offset), request.query_params.get("q","").strip()[:100]
+
+
+@api_view(["GET"])
+@employee_view
+def documents(request):
+    team = request.query_params.get("team")
+    if team not in ROOTS:
+        raise ValidationError("부서를 확인하세요.")
+    offset, query = parameters(request)
+    result = listing(request, [team], offset, PAGE_SIZE, query)
+    group = result["groups"][0]
+    # Keep the historical shortcut list limited to documents that can actually open.
+    result.update(numbers=[r["number"] for r in group["rows"] if r["can_open"]],
+                  limited=result["count"]>result["open_count"], more=group["more"], page_size=PAGE_SIZE)
+    return Response(result)
 
 
 @api_view(["GET"])
 @employee_view
 def summary(request):
-    offset = request.query_params.get("offset","0")
-    if not offset.isdecimal() or len(offset)>8:
-        raise ValidationError("조회 위치를 확인하세요.")
-    return Response(overview(request, int(offset), request.query_params.get("q","").strip()[:100]))
+    return Response(overview(request,*parameters(request)))

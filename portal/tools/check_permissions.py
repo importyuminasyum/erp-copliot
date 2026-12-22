@@ -33,6 +33,7 @@ class ShowcasePermissions(TestCase):
         self.assertTrue(adapter.ERP_READ_ONLY)
         self.assertEqual(os.environ["ERP_URL"], "http://127.0.0.1:18348")
         self.assertEqual({p["key"] for p in profiles()}, set(EXPECTED))
+        self.shared = {}
         for key, (team, allowed) in EXPECTED.items():
             with self.subTest(employee=key):
                 self.check_employee(key, team, allowed)
@@ -60,10 +61,19 @@ class ShowcasePermissions(TestCase):
             for area in TEAMS:
                 with self.subTest(employee=key, area=area):
                     response = client.get("/api/workcases/documents/", {"team": area})
-                    self.assertEqual(response.status_code, 200 if area in allowed else 403)
-                    if area not in allowed:
-                        self.assertNotIn("numbers", response.json())
-                    counts.append(len(response.json()["numbers"]) if area in allowed else "제한")
+                    self.assertEqual(response.status_code,200)
+                    page = response.json()
+                    rows = page["groups"][0]["rows"]
+                    numbers = {r["number"] for r in rows}
+                    self.assertTrue(numbers)
+                    self.assertEqual(numbers,self.shared.setdefault(area,numbers))
+                    opened = [r["number"] for r in rows if r["can_open"]]
+                    self.assertEqual(opened,page["numbers"])
+                    self.assertEqual(bool(opened),area in allowed)
+                    counts.append(f"{len(opened)}/{len(rows)}")
+                    if not opened:
+                        ref = {"team":area,"number":rows[0]["number"]}
+                        self.assertIn(client.get("/api/workcases/flow/",ref).status_code,(403,404))
             print(key, *counts)
             for url in ("/api/audit/", "/api/audit/?download=csv"):
                 self.assertEqual(client.get(url).status_code, 200 if key == "lead" else 403)
