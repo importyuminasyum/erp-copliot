@@ -58,6 +58,7 @@ function pick(id){emit('pick',id===stage?'':id)}
         <small>{{i?'생산 단계의 참고 자료':'품질 단계의 참고 자료'}}</small>
       </button>
     </div>
+    <RouterLink class="fail-link" :to="{path:'/measurements',query:{characteristic_status:'FAIL'}}" v-if="totals.failed">원본 불합격 {{format(totals.failed)}}건 · 영향 경로 확인 →</RouterLink>
     <p class="notice">NIST 검사와 가공 기록은 개별 시리얼로 대응되지 않습니다. 실제 FAIL은 가상 제품의 검사·출하 판정에 사용하지 않았습니다.</p>
     <div class="scroll"><table>
       <thead><tr><th>부품</th><th>가상 입고 LOT</th><th>실측값</th><th>FAIL</th><th>가공 파일</th></tr></thead>
@@ -96,6 +97,7 @@ function pick(id){emit('pick',id===stage?'':id)}
 .connected button:before{content:'';height:22px;border-left:2px dashed #249481;position:absolute;bottom:100%;left:50%}
 .references b{display:block;margin:4px 0}
 .journey :is(.route2d,.references) button:is([aria-pressed=true],:hover){box-shadow:0 0 0 2px currentColor}
+.fail-link{color:#a12b23;font-size:14px}
 .journey .notice{margin-bottom:12px}
 table{min-width:490px;font-size:13px}
 td,th{padding:7px 5px}

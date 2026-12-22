@@ -1,6 +1,6 @@
 <script setup>
-import {computed, onMounted, onScopeDispose, ref} from 'vue'
-import {useRoute} from 'vue-router'
+import {computed, onMounted, onScopeDispose, ref, nextTick} from 'vue'
+import {useRoute,useRouter} from 'vue-router'
 import {api, format, isERP, session} from './api'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
@@ -8,10 +8,29 @@ import SplitPanel from './SplitPanel.vue'
 import Paper from './Paper.vue'
 import LotPath from './LotPath.vue'
 import CaseJourney from './CaseJourney.vue'
+import FailureImpact from './FailureImpact.vue'
 
 defineProps({dim:String})
 const emit=defineEmits(['active'])
-const route=useRoute()
+const route=useRoute(),router=useRouter()
+const failure=ref(null)
+let previousScroll=0
+function showImpact(m){
+  if(!demoMode||m.characteristic_status!=='FAIL')return
+  previousScroll=window.scrollY
+  failure.value=m.id
+  nextTick(()=>window.scrollTo(0,0))
+}
+function closeImpact(){
+  if(!history.value){
+    const back=router.options.history.state.back
+    if(/^\/measurements(?:[/?]|$)/.test(back||''))router.back()
+    else router.push('/flow')
+    return
+  }
+  failure.value=null
+  nextTick(()=>window.scrollTo(0,previousScroll))
+}
 const labels={auto:'전체 항목',name:'제품명',code:'품번',ecn:'ECN No.',ecr:'ECR No.',lot:'LOT',serial:'시리얼'}
 const fieldLabels={...labels,part_number:'QIF Part Number'}
 const areas={'초도 검사':'material','입고 검사':'product','가공 파일':'quality',
@@ -125,6 +144,11 @@ async function choose(item){
   finally{if(run===id)busy.value=''}
 }
 onMounted(()=>{
+  if(demoMode&&route.query.failure){
+    failure.value=String(route.query.failure)
+    emit('active',true)
+    return
+  }
   const initial=route.query.productSearch||window.history.state?.productSearch
   if(typeof initial==='string'&&initial){
     q.value=initial.slice(0,140)
@@ -209,7 +233,13 @@ async function open(d){
   const token=openRun
   loading.value=true
   try{
-    const page=await api('measurements/?'+new URLSearchParams({part:d.part||history.value.name,group_id:d.group_id}))
+    const params={part:d.part||history.value.name,group_id:d.group_id}
+    const page=await api('measurements/?'+new URLSearchParams(params))
+    if(journey.value&&page.next&&page.results.length&&token===openRun){
+      const extra=await Promise.all(Array.from({length:Math.ceil(page.count/page.results.length)-1},
+        (_,i)=>api('measurements/?'+new URLSearchParams({...params,page:i+2}))))
+      for(const next of extra)page.results.push(...next.results)
+    }
     if(token===openRun)measurements.value=page
   }catch(e){if(token===openRun)problem.value=e.message}
   finally{if(token===openRun)loading.value=false}
@@ -217,7 +247,8 @@ async function open(d){
 </script>
 
 <template>
-  <section class="product-search" aria-label="제품 이력 검색">
+  <FailureImpact v-if="failure" :inline="!!history" :measurement="failure" :dim="dim" @close="closeImpact"/>
+  <section v-show="!failure" class="product-search" aria-label="제품 이력 검색">
     <form class="lookup" @submit.prevent="search">
       <strong>제품 통합 검색</strong>
       <select aria-label="검색 항목" v-model="kind" @change="reset(false)">
@@ -228,6 +259,7 @@ async function open(d){
       <button class="primary" :disabled="!!busy">이력 검색</button>
       <button type="button" v-if="results||error||busy" @click="reset()">검색 해제</button>
       <button type="button" v-if="demoMode&&!results" class="case-start" @click="example">NIST 실측 + 가상 제품 보기</button>
+      <RouterLink v-if="demoMode&&!results" :to="{path:'/measurements',query:{characteristic_status:'FAIL'}}">NIST 불합격 보기 →</RouterLink>
       <small v-if="choice?.dataset==='nist-case'">시연용 제품 이력입니다. 실제 측정값과 가상 문서는 오른쪽에서 출처별로 볼 수 있습니다.</small>
       <small v-else-if="!isERP()">NIST 부품명, 시리얼, 검사표의 Part Number로 찾을 수 있습니다. 사내 번호는 확인된 대응표가 필요합니다.</small>
       <small v-else>제품명은 일부만 입력해도 됩니다. 번호는 전체를 입력하세요. 원본 열람은 ERP 권한을 따릅니다.</small>
@@ -298,9 +330,14 @@ async function open(d){
             <p v-if="loading" role="status">측정값 확인 중…</p><p role="alert" v-if="problem">{{problem}}</p>
             <template v-if="measurements">
               <RouterLink :to="{path:'/measurements',query:{group_id:selected.group_id,part:selected.part||history.name}}">측정값 {{measurements.count}}건 모두 보기 →</RouterLink>
+              <p v-if="journey&&selected.failed"><RouterLink :to="{path:'/measurements',query:{group_id:selected.group_id,part:selected.part,characteristic_status:'FAIL'}}">이 그룹의 불합격 {{selected.failed}}건 보기 →</RouterLink></p>
               <div class="scroll"><table><thead><tr><th>검사 특성</th><th>측정값</th><th>판정</th></tr></thead>
-                <tbody><tr v-for="m in measurements.results" :key="m.id"><td>{{m.characteristic_name||m.characteristic_type}}</td>
-                  <td>{{m.measured_value||'미기재'}}</td><td :class="{warn:m.characteristic_status==='FAIL'}">{{m.characteristic_status}}</td></tr></tbody>
+                <tbody><tr v-for="m in measurements.results" :key="m.id" :class="{'failed-row':journey&&m.characteristic_status==='FAIL'}"
+                  @click="journey&&showImpact(m)"><td>{{m.characteristic_name||m.characteristic_type}}</td>
+                  <td>{{m.measured_value||'미기재'}}</td><td :class="{warn:m.characteristic_status==='FAIL'}">
+                    <button v-if="journey&&m.characteristic_status==='FAIL'" class="badge bad" @click.stop="showImpact(m)">FAIL · 영향 경로 →</button>
+                    <template v-else>{{m.characteristic_status}}</template>
+                  </td></tr></tbody>
               </table></div>
             </template>
             <template v-if="selected.preview||selected.batchUrl">
@@ -354,6 +391,10 @@ async function open(d){
 </template>
 
 <style scoped>
+.failed-row{cursor:pointer;background:#fff5f0}
+.failed-row:hover{background:#ffe9df}
+.failed-row .badge{min-height:32px;white-space:nowrap}
+
 .source,.case-start{background:#eaf2ff;color:#10589b;font-weight:650}
 .source{display:inline-block;border-radius:5px;padding:1px 6px;font-size:12px}
 .source.nist{color:#03624f;background:#d6f6ea}

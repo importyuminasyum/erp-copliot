@@ -231,3 +231,44 @@ class ProductTests(TestCase):
         self.assertIn("FAIL 149",answer["text"])
         self.assertEqual(answer["related"]["query"]["productSearch"], "SIM-CASE-01")
         self.assertEqual(InspectionMeasurement.objects.count(),4229)
+
+    def test_failure_paths_are_scoped_to_the_source_measurement(self):
+        call_command("load_nist", verbosity=0)
+        failures = InspectionMeasurement.objects.select_related("group").filter(characteristic_status="FAIL")
+        self.assertEqual(failures.count(),154)
+        for m in failures:
+            response = self.client.get(f"/api/measurements/{m.pk}/impact/")
+            self.assertEqual(response.status_code,200)
+            path = response.json()
+            self.assertEqual(path["group"],"qif:"+m.group.group_key)
+            self.assertEqual(path["measurement"]["id"],m.pk)
+            self.assertEqual(path["measurement"]["measured_value"],m.measured_value)
+            fail,part,lot,unit,customer = path["nodes"]
+            self.assertEqual(part["title"],m.part)
+            self.assertEqual(lot["title"],f"LOT-SIM-{m.part.upper()}-01")
+            self.assertEqual([d["part"] for d in lot["docs"]],[m.part,m.part])
+            self.assertEqual(unit["title"],"SN-SIM-001")
+            self.assertEqual(customer["title"],"다온자동화(가상)")
+            self.assertEqual([n["origin"] for n in path["nodes"]],["nist"]*2+["simulated"]*3)
+            self.assertEqual([e["basis"] for e in path["edges"]],["nist","reference","simulated","simulated"])
+        url=f"/api/measurements/{failures.first().pk}/impact/"
+        self.assertEqual(APIClient().get(url).status_code,401)
+        for mode,only in [("erp",False),("showcase",True)]:
+            with self.settings(MODE=mode,NIST_ONLY=only):
+                self.assertEqual(self.client.get(url).status_code,404)
+        for flag in [False,True]:
+            m = InspectionMeasurement.objects.filter(characteristic_status="PASS",needs_check=flag).first()
+            self.assertEqual(self.client.get(f"/api/measurements/{m.pk}/impact/").status_code,404)
+
+    def test_incomplete_impact_chain_never_substitutes_a_customer(self):
+        from . import nist_case
+        call_command("load_nist", verbosity=0)
+        product=nist_case.history(nist_case.CODE)
+        failed=InspectionMeasurement.objects.filter(characteristic_status="FAIL").first()
+        for target in [product["chain"]["work"], product["chain"]["delivery"],product["chain"]["customer_id"]]:
+            modified={**product,"chain":{**product["chain"],"edges":[
+                e for e in product["chain"]["edges"] if e["target"]!=target]}}
+            with patch("workspace.nist_case.history",return_value=modified):
+                r=self.client.get(f"/api/measurements/{failed.pk}/impact/")
+                self.assertEqual(r.status_code,404)
+                self.assertNotIn("다온",str(r.json()))

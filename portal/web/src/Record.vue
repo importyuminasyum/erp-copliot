@@ -1,7 +1,7 @@
 <script setup>
 import { ref,onMounted } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
-import { api,useLoad } from './api'
+import { api,useLoad,hasImpact,impactLink } from './api'
 const route=useRoute(),router=useRouter(),{data:r,error,pending,run}=useLoad()
 const id=route.params.id, title=ref(''), body=ref(''), topics=ref([]),busy=ref(false),open=ref(false)
 const q=ref('판정 근거와 공차를 설명해 줘'),response=ref(null),thinking=ref(false)
@@ -38,10 +38,15 @@ onMounted(load)
   <template v-if="r">
     <div class="heading"><div><p class="eyebrow">NIST · {{r.part}} · 그룹 {{r.group_number}} · 특성 {{r.characteristic_id}}</p><h1>{{r.characteristic_name}}</h1></div>
       <button :class="{primary:!r.reviewed}" :disabled="busy" @click="save()">{{r.reviewed?'내 검토 완료 취소':'내 검토 완료'}}</button></div>
+    <div class="card line" v-if="hasImpact(r)">
+      <strong>실측 FAIL · {{r.part}}</strong>
+      <span>가상 제품과 출하 고객까지 시연 경로를 확인할 수 있습니다.</span>
+      <RouterLink class="button primary" :to="impactLink(r)">불합격 영향 경로 보기 →</RouterLink>
+    </div>
     <div class="split">
       <div>
         <section class="card">
-          <div class="line"><h2>측정 근거</h2><span class="badge" :class="{bad:r.characteristic_status==='FAIL'}">원본 {{r.characteristic_status}}</span></div>
+          <div class="line"><h2>측정 근거</h2><RouterLink v-if="hasImpact(r)" class="badge bad" :to="impactLink(r)">원본 FAIL · 영향 경로 →</RouterLink><span v-else class="badge" :class="{bad:r.characteristic_status==='FAIL'}">원본 {{r.characteristic_status}}</span></div>
           <div class="numbers">
             <div>기준값<strong>{{r.target_value||'—'}}</strong></div>
             <div>{{r.defined_as_limit==='false'?'최소 편차':'하한'}}<strong>{{r.minimum||'—'}}</strong></div>

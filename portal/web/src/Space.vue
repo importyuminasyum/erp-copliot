@@ -4,11 +4,19 @@ import {center} from '../../../frontend/src/spaceModel.ts'
 import {projector,home} from '../../../frontend/src/spaceProjection.ts'
 import {arrangeLabels,caption} from '../../../frontend/src/spaceLabels.ts'
 import {labelWires} from '../../../frontend/src/spaceWires.ts'
-const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String})
+const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String,linearPath:Boolean})
 const emit=defineEmits(['pick'])
 const view=reactive({...home})
 const search=ref(''), filter=ref(''), pan=ref(false)
-const W=1080,H=720
+const W=1080,H=props.linearPath?510:720
+// In the default left-to-right projection, give incoming and outgoing
+// paths different sides of each cube. After rotation use the label router.
+function chainWire(a,b,side){
+  if(!props.linearPath||view.yaw!==home.yaw||view.elevation!==home.elevation||b.x-a.x<100||Math.abs(b.y-a.y)<55)return
+  const y=a.y+Math.sign(b.y-a.y)*22,x=b.x-side*.82-6
+  return {d:'M'+a.x+' '+a.y+' V'+y+' C'+(a.x+68)+' '+y+' '+(x-55)+' '+b.y+' '+x+' '+b.y,
+    arrow:true,transform:'translate('+x+' '+b.y+')'}
+}
 const camera=computed(()=>projector(view,W,H,props.model.zones.map(z=>z.key)))
 const scene=computed(()=>{
   const cam=camera.value
@@ -28,13 +36,20 @@ const scene=computed(()=>{
     return {...b,p,box,side,text,width,fill:b.status==='issue'||b.late?'#ff686d':b.status==='attention'?'#ffba56':b.kind==='doc'?'#50e4b4':'#65bcff'}
   })).sort((a,b)=>a.p.depth-b.p.depth)
   const byId=new Map(nodes.map(b=>[b.id,b]))
+  const rising=new Set()
   const lines=edges.flatMap(e=>{
     const a=byId.get(e.source)?.p,b=byId.get(e.target)?.p
     if(!a||!b) return []
-    const path=route?.(e.source,e.target)
+    const wire=chainWire(a,b,byId.get(e.target).side)
+    if(wire&&a.y>b.y)rising.add(e.source)
+    const path=wire||route?.(e.source,e.target)
     return [{...e,d:path?.d||('M'+a.x+','+a.y+' L'+b.x+','+b.y),arrow:path?.arrow,transform:path?.transform}]
   })
-  return {floors,heads,nodes,lines,byId}
+  const headers=rising.size?heads.map(h=>{
+    const cell=h.z.blocks.find(b=>rising.has(b.id))
+    return cell?{...h,y:byId.get(cell.id).p.y+38}:h
+  }):heads
+  return {floors,heads:headers,nodes,lines,byId}
 })
 function visible(b){
   if(!b||filter.value&&filter.value!==b.area)return false
@@ -78,7 +93,7 @@ function move(e){
     </g>
     <g v-for="(e,i) in scene.lines" :key="i" :opacity="lit(e)?1:.11"
       :stroke="e.kind==='trace'?'#66e5ff':e.kind==='weak'?'#f9c26c':'#a2b7cf'">
-      <path :d="e.d" fill="none" :stroke-width="e.kind==='trace'?3:1.45" :stroke-dasharray="e.kind==='weak'?'5 6':null"/>
+      <path :d="e.d" fill="none" :stroke-width="linearPath||e.kind==='trace'?3:1.45" :stroke-dasharray="e.kind==='weak'?'5 6':null"/>
       <path v-if="e.arrow" d="M-5 -4L2 0 -5 4" :transform="e.transform" stroke-width="2" fill="none"/>
     </g>
     <g v-for="{z,x,y} in scene.heads" :key="z.key" :transform="'translate('+x+' '+y+')'">

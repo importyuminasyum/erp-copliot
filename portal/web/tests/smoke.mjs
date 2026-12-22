@@ -38,7 +38,7 @@ try{
   await nav('제조 실측')
   await p.locator('input[type=search]').fill('117 Plate Cone')
   await btn('검색').click()
-  await p.locator('tbody a').filter({hasText:'Cone Angle 3'}).first().click()
+  await p.locator('tbody tr').filter({hasText:'Cone Angle 3'}).first().getByRole('link',{name:/측정 상세/}).click()
   await p.getByText(/0.047/).waitFor()
   await p.locator('aside a.task').first().waitFor()
   assert.equal(await p.locator('aside a.task').count(),3)

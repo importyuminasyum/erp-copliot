@@ -3,6 +3,8 @@ import { reactive, ref, onScopeDispose } from 'vue'
 export const session = reactive({ user: null, nist_only:false, mode: '', roles: [], csrf: '' })
 export const teams = ['설계','생산','구매','품질','영업']
 export const isERP = () => !session.nist_only && session.mode !== 'local'
+export const hasImpact = row => session.mode==='showcase' && !session.nist_only && row.characteristic_status==='FAIL'
+export const impactLink = row => ({path:'/flow',query:{failure:String(row.id)}})
 export const format = n => Number(n).toLocaleString('ko-KR')
 export function link(row) {
   return { path:'/flow', query:{ team:row.team, number:row.number } }

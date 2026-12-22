@@ -98,6 +98,16 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
                                | Q(part__iexact=word))
         return qs.order_by("pk")
 
+    @action(detail=True, methods=["get"])
+    def impact(self, request, pk=None):
+        from workspace.nist_case import failure_path
+        row = self.get_object()
+        path = failure_path(row)
+        record(request, "NIST 불합격 영향 경로", "가상 연결 조회", measurement=row.pk, part=row.part)
+        response = Response({**path, "measurement": Row(row).data})
+        response["Cache-Control"] = "private, no-store"
+        return response
+
     @action(detail=True, methods=["post"])
     def ask(self, request, pk=None):
         from .questions import explain

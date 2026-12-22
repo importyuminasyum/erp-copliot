@@ -30,6 +30,7 @@ function find(n=0){
 }
 function getLot(){if(lot.value.trim()) router.push({path:'/flow',query:{lot:lot.value.trim(),...(dim.value==='3D'?{view:'3d'}:{})}})}
 function load(){
+  if (session.mode==='showcase'&&route.query.failure&&!number&&!route.query.lot&&!route.query.ecn) return
   if (session.mode==='local'||(route.query.ecn&&session.mode==='showcase')) return
   if (all) return run(()=>api('workcases/overview/?'+new URLSearchParams({q:q.value,offset:offset.value})))
   if (route.query.lot) return run(()=>api('batch/?'+new URLSearchParams({lot:route.query.lot})))

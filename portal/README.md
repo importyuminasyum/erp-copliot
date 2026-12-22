@@ -148,6 +148,14 @@ $env:PORTAL_MODE="showcase"
 
 Django 테스트는 `portal`에서 `.venv/bin/python manage.py test workspace.test_products`로 실행합니다. 전용 시연 서버가 켜져 있고 Chrome이 설치된 환경에서 `portal/web`의 `node tests/journey.mjs`로 화면과 에이전트 연결을 확인할 수 있습니다.
 
+### 불합격 측정값에서 가상 출하까지 확인하기
+
+전용 시연 모드에서 [NIST 원본 불합격 목록](http://127.0.0.1:18350/measurements?characteristic_status=FAIL)의 특성명이나 **FAIL · 영향 경로**를 선택합니다. **측정 상세**로 원본 판정과 검토 기록도 열 수 있습니다. 통합 제품 이력에서는 QIF 검사 그룹의 불합격 행을 바로 선택하고, 경로를 닫아 같은 그룹으로 돌아갈 수 있습니다.
+
+- [Plate 117 · 2D](http://127.0.0.1:18350/flow?failure=5)와 [3D](http://127.0.0.1:18350/flow?failure=5&view=3d)에서 측정 항목, 원본 부품, 가상 LOT, 가상 완제품, 가상 출하 고객을 순서대로 확인합니다. 단계 선택 시 오른쪽 근거가 바뀌고 2D와 3D를 전환해도 선택이 유지됩니다.
+- 실선은 원본 측정 항목과 검사 부품의 관계입니다. 부품 종류만 일치하는 가상 LOT부터 고객까지 점선으로 표시합니다. 실제 불량품의 투입·출하나 고객 피해를 입증하는 자료로 사용할 수 없습니다.
+- `GET /api/measurements/{id}/impact/`는 원본 FAIL에만 경로를 제공합니다. PASS, 공차 검토 표시만 있는 항목, 시연 문서 사이의 연결이 누락된 경우, 실측 전용 및 사내 운영 모드에서는 경로를 제공하지 않습니다. 브라우저 검증은 전용 시연 서버를 실행한 뒤 `portal/web`에서 `node tests/failure-impact.mjs`로 실행합니다.
+
 ### ERP 제품 연결과 원본 권한
 
 - 전용 시연 ERP에서 품질 승인자로 로그인해 `JM-3`, `관절 모듈`, `ECN-2611-004`, `JM3-2428-2`를 각각 검색합니다. `R-2412-03`은 다른 품번인 `RD-80`의 LOT입니다.
