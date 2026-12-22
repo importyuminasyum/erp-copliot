@@ -18,11 +18,13 @@ import secrets
 import time
 
 import httpx
+from sqlalchemy.exc import SQLAlchemyError
 
 from contextvars import ContextVar
 from threading import Lock
 
 from . import settings
+from .db import SessionLocal, log
 from .erp import ERPClient, ERPError, get_erp
 
 MODE = "erpnext" if settings.PRODUCTION else os.environ.get("AUTH_MODE") or "off"
@@ -114,6 +116,21 @@ def current() -> dict:
     return user
 
 
+def require_erp_write(operation: str):
+    """읽기 전용 시범 운영에서는 문서를 열거나 결정을 저장하기 전에 변경을 차단한다."""
+    if not settings.ERP_READ_ONLY:
+        return
+    # 열람 권한을 대조하기 전이므로 요청 번호·문서 번호·입력 문구는 기록하지 않는다.
+    message = f"ERP 읽기 전용 모드입니다. {operation} 작업을 진행할 수 없습니다."
+    try:
+        with SessionLocal() as db:
+            log(db, current()["usr"], "ERP 변경 차단", operation, reason="읽기 전용 모드")
+            db.commit()
+    except SQLAlchemyError:
+        message += " 차단 기록을 저장하지 못했습니다."
+    raise AuthError(403, message)
+
+
 def profile(client: ERPClient, expected: str | None = None) -> dict:
     uid = client._request("GET", "/api/method/frappe.auth.get_logged_user").get("message")
     if not uid or uid == "Guest" or (expected and uid != expected):
@@ -133,9 +150,12 @@ def profile(client: ERPClient, expected: str | None = None) -> dict:
     teams = sorted(roles & settings.TEAMS)
     if not teams:
         raise AuthError(403, "사내 사용 부서 역할이 필요합니다.")
-    return {"usr": uid, "name": u.get("full_name") or uid, "roles": sorted(roles),
+    user = {"usr": uid, "name": u.get("full_name") or uid, "roles": sorted(roles),
             "teams": teams, "can_approve": bool(roles.intersection(ROLES)),
             "can_audit": "System Manager" in roles}
+    if settings.ERP_READ_ONLY:
+        user["erp_read_only"] = True
+    return user
 
 
 def expire_sessions(token: str | None = None):

@@ -32,7 +32,7 @@ export type BomNode = {
   children: BomNode[]
 }
 
-export type Source = 'live' | 'mock' | 'replay'
+export type Source = 'live' | 'replay'
 
 export type Step = { name: string; status: string; detail: string; at: string }
 export type Quote = { page: number; quote: string } | null
@@ -60,6 +60,7 @@ export type Run = {
   erp?: { found: boolean; batch_no?: string; item_code?: string; disabled?: boolean; qty?: number; item_matches?: boolean }
   impact?: { summary: Impact['summary']; shipments?: Shipment[]; robots: { serial: string; shipped_to: string | null; modules: string[] }[]; loose_modules: string[] }
   change_request_id?: number
+  decision_restricted?: boolean
   existing_request_id?: number
   outcome?: string
   steps: Step[]
@@ -85,6 +86,7 @@ export type ChangeRequest = {
   }
   actions: { type: string; label: string }[]
   status: '대기' | '승인·반영' | '거절' | '반영 실패' | '부분 반영' | '반영 확인 필요'
+  decision_restricted?: boolean
   decided_by: string | null; decision_reason: string | null
   erp_result: { action: string; ok: boolean; detail: string }[] | null
   created_at: string; decided_at: string | null

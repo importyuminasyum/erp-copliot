@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { currentUser, deletePdf, fmtTime, listChangeRequests, recent, type Recent } from './api'
+import { deletePdf, fmtTime, listChangeRequests, recent, type Recent, type RequestSummary } from './api'
 import type { ChangeRequest } from './types'
 import WorkStart from './WorkStart'
+import Inbox from './Inbox'
+import RecoveryNotice from './RecoveryNotice'
 
-export default function InternalHome({ batch, onRefresh }: { batch: string; onRefresh: () => void }) {
-  const [tasks, setTasks] = useState<ChangeRequest[]>()
+export default function InternalHome({ batch, summary, onRefresh }: { summary?: RequestSummary | null; batch: string; onRefresh: () => void }) {
+  const [tasks, setTasks] = useState<ChangeRequest[] | null>()
   const [docs, setDocs] = useState<Recent[]>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -14,24 +16,16 @@ export default function InternalHome({ batch, onRefresh }: { batch: string; onRe
     setDocs(undefined)
     setError('')
     listChangeRequests().then(all => { if (active) setTasks(all.filter(c => ['대기', '부분 반영', '반영 확인 필요'].includes(c.status))) })
-      .catch(() => { if (active) setError('변경 요청을 확인할 수 없습니다.') })
+      .catch(() => { if (active) setTasks(null) })
     recent().then(rows => { if (active) setDocs(rows) }).catch(() => { if (active) setError('최근 검사를 확인할 수 없습니다.') })
     return () => { active = false }
   }, [version])
   const refresh = () => { setVersion(n => n + 1); onRefresh() }
   return <section className="view scroll home-view">
-    <WorkStart batch={batch} onRefresh={refresh} />
+    <WorkStart batch={batch} onRefresh={refresh} inbox={<Inbox key={version} requests={tasks} summary={summary} />} />
+    <RecoveryNotice summary={summary} />
     <div className="internal-home">
     {error && <p className="error" role="alert">{error}</p>}
-    <article className="panel"><h3>{currentUser()?.can_approve ? '검토할 변경 요청' : '내 요청 진행 상황'}</h3>
-      {tasks?.length === 0 && <p className="muted">확인할 요청이 없습니다.</p>}
-      {tasks && tasks.length >= 100 && <p>최근 요청 100건만 표시합니다.</p>}
-      {tasks?.map(t => <div key={t.id} className="workline">
-        <span className={'pill ' + (t.status === '대기' ? 'amber' : 'red')}>{t.status}</span>
-        <a href={'#/requests?id=' + t.id}>#{t.id} · {t.title}</a>
-        <small>{fmtTime(t.created_at)}</small>
-      </div>)}
-    </article>
     <article className="panel"><h3>내 최근 검사 문서</h3>
       <p className="muted">최근 10건 · 승인 대기와 반영 확인 중에는 원본이 보존됩니다.</p>
       {docs?.length === 0 && <p>등록한 문서가 없습니다.</p>}

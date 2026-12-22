@@ -1,0 +1,22 @@
+# 저장소 루트를 빌드 컨텍스트로 사용하는 deploy/internal/Dockerfile 전용 허용 목록
+**
+!backend/requirements.txt
+!backend/app/*.py
+!backend/app/agent/*.py
+!backend/app/agent/handbook.md
+!backend/app/flow/*.py
+!scripts/check_internal.py
+!deploy/internal/nginx.conf
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.ts
+!frontend/src/*.tsx
+!frontend/src/*.ts
+!frontend/src/*.css
+frontend/src/ShowcaseLogin.tsx
+frontend/src/showcase.css
+frontend/src/Semiconductor*.tsx
+frontend/src/semiconductor.css
+frontend/src/EngineeringAssistant.tsx
+frontend/src/engineeringAnswers.ts

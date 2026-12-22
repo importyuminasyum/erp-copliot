@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { INTERNAL, getBom } from './api'
+import LookupError from './LookupError'
 import type { BomNode, Source } from './types'
 
 function Row({ n, depth, mult, onLot }: { n: BomNode; depth: number; mult: number; onLot: (b: string) => void }) {
@@ -34,6 +35,7 @@ function Row({ n, depth, mult, onLot }: { n: BomNode; depth: number; mult: numbe
 export default function BomView({ item, onSource, onLot }: { item: string; onSource: (s: Source) => void; onLot: (b: string) => void }) {
   const [tree, setTree] = useState<BomNode | null>(null)
   const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
     let active = true
     setTree(null)
@@ -43,9 +45,9 @@ export default function BomView({ item, onSource, onLot }: { item: string; onSou
       if (!active) return
       setTree(data)
       onSource(source)
-    }).catch(() => { if (active) setError('품목 코드와 BOM 조회 권한을 확인하세요.') })
+    }).catch(e => { if (active) setError(e.message) })
     return () => { active = false }
-  }, [item, onSource])
+  }, [item, onSource, retry])
 
   return (
     <section className="view">
@@ -59,7 +61,8 @@ export default function BomView({ item, onSource, onLot }: { item: string; onSou
           location.hash = '/bom?item=' + encodeURIComponent(String(new FormData(e.currentTarget).get('item')).trim())
         }}><input key={item} name="item" required defaultValue={item} placeholder="품목 코드" /><button>조회</button></form>}
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <LookupError message={error} onRetry={() => setRetry(n => n + 1)} hasRecording={item === 'RA-6'} />}
+      {item && !tree && !error && <p role="status">부품 구성표를 불러오는 중…</p>}
       {tree && (
         <div className="table-wrap">
           <table className="bom">

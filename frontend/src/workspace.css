@@ -43,6 +43,8 @@ main { padding: 24px 28px; }
 .page-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .page-actions > *, .back-lot { padding: 8px 13px; background: white; border: 1px solid #cdd8eb; border-radius: 8px; text-decoration: none; color: #244cb0; font-weight: 600; font-size: 13px; }
 .page-actions .primary { background: var(--accent); border: 1px solid var(--accent); color: #fff; }
+.lookup-error { display: grid; gap: 12px; color: #87370e; background: #fff8ec; border-color: #e8c796; overflow-wrap: anywhere; }
+.lookup-error .page-actions button { cursor: pointer; }
 .page-actions > :hover, .back-lot:hover { border-color: var(--accent); box-shadow: 0 2px 5px #132e6614; }
 .panel, .kpi, .canvas, .detail, .table-wrap { border-radius: 13px; box-shadow: 0 2px 5px #162c4e04; min-width: 0; }
 .panel { padding: 19px; }

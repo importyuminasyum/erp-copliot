@@ -260,6 +260,37 @@ def _new_shipment(customer, note="DN-1"):
     ]
 
 
+@pytest.mark.parametrize("version, reason", [
+    (0, "  불합격 성적서와 해당 LOT를 대조했습니다.  "),
+    (1, "\t출하 고객과 변경된 영향 범위를 재확인했습니다. \n"),
+], ids=["initial", "after-shipment-change"])
+def test_approval_audit_preserves_reason_and_review_version(demo, monkeypatch, version, reason):
+    client, erp = demo
+    cid = run(client)["change_request_id"]
+    base = f"/change-requests/{cid}"
+    # 데모 픽스처는 요청만 삭제하므로 이전 테스트의 요청 번호가 재사용될 수 있다.
+    audit = f"/audit-logs?request_id={cid}"
+    before = {event["id"] for event in client.get(audit).json()}
+    if version:
+        monkeypatch.setattr(erp, "trace_forward", lambda *_: _new_shipment("고객1"))
+        pending = client.post(base + "/approve", json={"by": "검토자"}).json()
+        assert pending["status"] == "대기" and pending["evidence"]["review"]["version"] == version
+
+    payload = {"by": "검토자", "reason": reason, "review_version": version}
+    approved = client.post(base + "/approve", json=payload)
+    assert approved.status_code == 200 and approved.json()["status"] == "승인·반영"
+    saved = client.get(base).json()
+    assert saved["decision_reason"] == reason.strip()
+    logs = client.get(audit).json()
+    approvals = [
+        event["detail"] for event in logs if event["id"] not in before and event["action"] == "변경 요청 승인"
+    ]
+    assert len(approvals) == 1
+    assert approvals[0]["change_request_id"] == cid
+    assert approvals[0]["review_version"] == version
+    assert approvals[0]["reason"] == saved["decision_reason"]
+
+
 def test_changed_shipments_require_fresh_approval(demo, monkeypatch):
     client, erp = demo
     result = run(client)

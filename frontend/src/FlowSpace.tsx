@@ -74,10 +74,7 @@ function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, s
   const step = playback.step
   const path = selected || (!step && preview && preview.kind !== 'doc' && !slip(preview) ? preview.id : null)
   const clockKey = (selected ?? '') + '/' + playback.index
-  const { related, shippedPath } = traceLayout(trace, path)
-  const supplier = path?.startsWith('supplier:')
-  const toCustomer = supplier && trace.nodes.some(n => n.kind === 'customer' && related.has(n.id))
-  const inPath = (id: string) => related.has(id) && (!toCustomer || shippedPath.has(id))
+  const { pathNode: inPath, pathEdge } = traceLayout(trace, path)
   const focusDoc = !impact && !path && (preview && preview.kind === 'doc' ? preview.id : selectedDoc)
   const neighbors = new Set<string>()
   if (focusDoc) {
@@ -133,8 +130,8 @@ function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, s
     if (!a || !b) return []
     const isTrace = e.kind === 'trace'
     const issue = e.source === failure?.id && e.target === lotId
-    const onPath = marks ? marks.ids.has(e.source) && marks.ids.has(e.target) : path && inPath(e.source) && inPath(e.target)
-    const lit = highlight(byId.get(e.source)!) && highlight(byId.get(e.target)!)
+    const onPath = marks ? marks.ids.has(e.source) && marks.ids.has(e.target) : path && isTrace && pathEdge(e.source, e.target)
+    const lit = (!isTrace || !path || onPath) && highlight(byId.get(e.source)!) && highlight(byId.get(e.target)!)
     const hot = isTrace && !!failure && affected.has(e.target) && e.target !== lotId
     const color = issue ? red : isTrace ? onPath ? cyan : hot ? red : '#8fcfff' :
       e.kind === 'weak' ? amber : '#a6bfdb'

@@ -1,7 +1,7 @@
 """ERP Copilot 백엔드 진입점.
 
 화면과 AI 에이전트는 이 서버를 통해서만 ERP 데이터를 읽고,
-ERP 쓰기는 사람이 승인한 변경 요청만 반영합니다.
+ERP 변경 요청은 승인 후 반영하고, 본인 배정은 개별 확인 후에만 완료합니다.
 """
 import os
 from contextvars import copy_context
@@ -9,23 +9,26 @@ import httpx
 import threading
 import uuid
 from pathlib import Path
+from typing import Annotated, Literal
 
 from dotenv import load_dotenv
 
 if os.getenv("COPILOT_ENV", "demo") == "demo":
     load_dotenv()  # 운영 서버는 프로세스 환경으로만 설정한다.
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
+from sqlalchemy import String, case, cast, func, or_  # noqa: E402
 
-from . import settings, auth, access, changes  # noqa: E402
+from . import settings, auth, access, changes, home, assignment_actions, assignment_history, pilot_report, workcase_original  # noqa: E402
 from .agent import chat, engineering_intent, graph, llm, purchase, scans  # noqa: E402
 from .bom import build_bom_tree  # noqa: E402
 from .db import log, now, RunAccess, DATA_DIR, AuditLog, ChangeRequest, SessionLocal, init_db  # noqa: E402
 from .erp import ERPError, ERPPermissionError, ERPSessionExpired, get_erp  # noqa: E402
 from .trace import TraceConflict, build_impact  # noqa: E402
+from .flow import workcases  # noqa: E402
 
 init_db()
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
@@ -34,6 +37,10 @@ UPLOADS.mkdir(mode=0o700, exist_ok=True)
 
 app = FastAPI(title="ERP Copilot API", version="0.3.0", lifespan=access.lifespan)
 app.middleware("http")(access.protect)
+app.include_router(assignment_actions.router)
+app.include_router(assignment_history.router)
+app.include_router(pilot_report.router)
+app.include_router(workcase_original.router)
 
 
 @app.exception_handler(ERPSessionExpired)
@@ -76,6 +83,30 @@ def _erp_call(fn):
         raise
     except ERPError as e:
         raise HTTPException(502, "ERP 조회 권한과 연결 상태를 확인하세요." if settings.PRODUCTION else str(e))
+
+
+@app.get("/home/inbox")
+def home_inbox(response: Response):
+    """배정 업무와 작성 중인 문서를 현재 ERP 계정에서 다시 읽는다."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return home.inbox(get_erp())
+
+
+@app.get("/home/inbox/page")
+def home_inbox_page(response: Response, query: Annotated[home.InboxPage, Query()]):
+    response.headers["Cache-Control"] = "private, no-store"
+    return home.inbox_page(get_erp(), query)
+
+
+@app.get("/workcases/documents")
+def workcase_documents(team: workcases.Team, q: Annotated[str, Query(max_length=100)] = "",
+                       offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0):
+    return _erp_call(lambda: workcases.documents(get_erp(), team, q.strip(), offset))
+
+
+@app.get("/workcases/flow")
+def workcase_flow(ref: Annotated[workcases.CaseRef, Query()]):
+    return _erp_call(lambda: workcases.workflow(get_erp(), ref))
 
 
 @app.get("/quality/inspections")
@@ -259,7 +290,7 @@ def agent_chat(body: chat.Question):
     if body.run_id:
         access.require_run(body.run_id)
     stream = chat.stream(body, batch=get_batch, impact=get_batch_impact, flow=get_batch_flow,
-                         quality=quality_inspections, snapshot=graph.snapshot, origins=trace_origins,
+                         quality=quality_inspections, snapshot=graph.snapshot, origins=trace_origins, case_erp=get_erp,
                          buyer=lambda name, draft: purchase.brief(get_erp(), name, draft))
     return StreamingResponse(stream, media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
 
@@ -338,12 +369,17 @@ def agent_run_get(run_id: str) -> dict:
     snap = graph.snapshot(run_id)
     if not snap and not info:
         raise HTTPException(404, "실행 기록이 없어요")
-    base = snap or {"run_id": run_id, "file_name": info["file_name"], "steps": [], "waiting_for_approval": False}
+    base = dict(snap) if snap else {"run_id": run_id, "file_name": info["file_name"], "steps": [], "waiting_for_approval": False}
     base.setdefault("run_id", run_id)  # 그래프가 막 시작돼 상태가 비어 있을 때도 화면이 run_id로 이어서 조회하게
     base.setdefault("file_name", info["file_name"] if info else "")
     base.setdefault("steps", [])
     base["status"] = info["status"] if info else "done"  # 재시작 후엔 기록이 있으면 끝난 것
     base["error"] = info.get("error") if info else None
+    if settings.SEPARATE_APPROVAL and base.get("change_request_id"):
+        with SessionLocal() as db:
+            requests = db.query(ChangeRequest).filter_by(run_id=run_id, id=base["change_request_id"])
+            if access.decision_restrictions(db, requests):
+                base["decision_restricted"] = True
     return base
 
 
@@ -408,7 +444,14 @@ class Login(BaseModel):
 
 @app.get("/auth/mode")
 def auth_mode() -> dict:
-    return {"mode": auth.MODE, "roles": auth.ROLES, "environment": settings.ENV}
+    config = {"mode": auth.MODE, "roles": auth.ROLES, "environment": settings.ENV}
+    if settings.SHOWCASE:
+        config["showcase"] = True
+    if settings.ERP_READ_ONLY:
+        config["erp_read_only"] = True
+    if settings.SEPARATE_APPROVAL:
+        config["separate_approval"] = True
+    return config
 
 
 @app.get("/auth/me")
@@ -438,14 +481,69 @@ def auth_login(body: Login) -> dict:
         raise HTTPException(502, str(e))
 
 
+MAX_DB_INTEGER = 2**63 - 1
+REQUEST_STATES = {
+    "pending": ("대기",),
+    "recovery": ("부분 반영", "반영 확인 필요"),
+    "applied": ("승인·반영",),
+}
+
+
+def _request_views(db, requests):
+    restricted = access.decision_restrictions(db, requests)
+    return [{**cr.to_dict(), "decision_restricted": True} if cr.id in restricted else cr.to_dict()
+            for cr in requests]
+
+
 @app.get("/change-requests")
-def list_change_requests() -> list[dict]:
+def list_change_requests(
+    status: Annotated[Literal["pending", "applied", "recovery"] | None, Query(alias="filter")] = None,
+    q: str = "",
+    offset: Annotated[int, Query(ge=0, le=MAX_DB_INTEGER)] = 0,
+    limit: Annotated[int, Query(ge=1, le=101)] = 100,
+    target: str | None = None,
+) -> list[dict]:
+    """q는 대상·제목·문서 번호의 일부 또는 #요청번호로 검색하고 target은 대상 전체가 일치해야 한다."""
+    with SessionLocal() as db:
+        rows = db.query(ChangeRequest)
+        if status:
+            rows = rows.filter(ChangeRequest.status.in_(REQUEST_STATES[status]))
+        if target is not None:
+            rows = rows.filter(ChangeRequest.target == target)
+        term = q.strip()
+        if term.startswith("#") and term[1:].isdecimal():
+            rows = rows.filter(cast(ChangeRequest.id, String) == term[1:])
+        elif term:
+            rows = rows.filter(or_(
+                ChangeRequest.target.icontains(term, autoescape=True),
+                ChangeRequest.title.icontains(term, autoescape=True),
+                ChangeRequest.evidence["document"]["doc_no"].as_string().icontains(term, autoescape=True),
+            ))
+        # 권한을 대조한 결과에서 페이지를 나눠야 숨겨진 요청이 목록의 자리를 차지하지 않는다.
+        active_first = case((ChangeRequest.status.in_(access.ACTIVE), 0), else_=1)
+        rows = access.visible(rows).order_by(active_first, ChangeRequest.id.desc())
+        return _request_views(db, rows.offset(offset).limit(limit).all())
+
+
+@app.get("/change-requests/summary")
+def change_request_summary() -> dict[str, int]:
+    """현재 계정이 열람 가능한 전체 요청을 목록 필터와 동일한 기준으로 집계한다."""
     with SessionLocal() as db:
         rows = access.visible(db.query(ChangeRequest))
-        if settings.PRODUCTION:
-            from sqlalchemy import case
-            rows = rows.order_by(case((ChangeRequest.status.in_(access.ACTIVE), 0), else_=1))
-        return [c.to_dict() for c in rows.order_by(ChangeRequest.id.desc()).limit(100)]
+        counts = dict(rows.with_entities(ChangeRequest.status, func.count(ChangeRequest.id))
+                      .group_by(ChangeRequest.status).all())
+        return {key: sum(counts.get(state, 0) for state in states) for key, states in REQUEST_STATES.items()}
+
+
+@app.get("/change-requests/{cr_id}")
+def get_change_request(cr_id: int) -> dict:
+    if not 1 <= cr_id <= MAX_DB_INTEGER:
+        raise HTTPException(404, "변경 요청이 없어요")
+    with SessionLocal() as db:
+        cr = access.visible(db.query(ChangeRequest).filter_by(id=cr_id)).first()
+        if not cr:
+            raise HTTPException(404, "변경 요청이 없어요")
+        return _request_views(db, [cr])[0]
 
 
 _decision_lock = threading.Lock()
@@ -458,6 +556,7 @@ def _decide(cr_id: int, approved: bool, d: Decision, authorization: str | None) 
 
 def _decide_once(cr_id: int, approved: bool, d: Decision, authorization: str | None) -> dict:
     try:
+        auth.require_erp_write("변경 요청 승인" if approved else "변경 요청 거절")
         user = auth.approver_from(authorization)
     except auth.AuthError as e:
         raise HTTPException(e.status, str(e))
@@ -469,6 +568,7 @@ def _decide_once(cr_id: int, approved: bool, d: Decision, authorization: str | N
             raise HTTPException(404, "변경 요청이 없어요")
         if cr.status != "대기":
             raise HTTPException(409, f"이미 처리된 요청이에요 ({cr.status})")
+        access.require_separate_approval(db, cr, "승인" if approved else "거절")
         if approved and cr.kind == "lot_block":
             version = (cr.evidence or {}).get("review", {}).get("version", 0)
             if version != d.review_version:
@@ -503,6 +603,7 @@ def reject(cr_id: int, d: Decision, authorization: str | None = Header(None)) ->
 @app.post("/change-requests/{cr_id}/recover")
 def recover(cr_id: int, d: Decision, authorization: str | None = Header(None)) -> dict:
     try:
+        auth.require_erp_write("ERP 반영 재처리")
         user = auth.approver_from(authorization)
     except auth.AuthError as e:
         raise HTTPException(e.status, str(e))
@@ -513,6 +614,7 @@ def recover(cr_id: int, d: Decision, authorization: str | None = Header(None)) -
         cr = access.visible(db.query(ChangeRequest).filter_by(id=cr_id)).first()
         if not cr or cr.status not in ("부분 반영", "반영 확인 필요"):
             raise HTTPException(409, "재처리 대상이 아닙니다.")
+        access.require_separate_approval(db, cr, "재반영")
         log(db, actor, "ERP 재확인 요청", cr.target, change_request_id=cr.id, reason=d.reason, before=cr.erp_result)
         db.commit()
         try:
@@ -565,20 +667,32 @@ def eval_history() -> list[dict]:
 
 
 @app.get("/audit-logs")
-def audit_logs() -> list[dict]:
+def audit_logs(request_id: int | None = None) -> list[dict]:
     if settings.PRODUCTION and not auth.current().get("can_audit"):
         raise HTTPException(403, "감사 기록 관리자만 열람할 수 있습니다.")
     with SessionLocal() as db:
-        return [a.to_dict() for a in db.query(AuditLog).order_by(AuditLog.id.desc()).limit(200)]
+        rows = db.query(AuditLog)
+        if request_id is not None:
+            if not 1 <= request_id <= MAX_DB_INTEGER:
+                return []
+            # 감사 권한은 요청 열람 권한과 별개다. 동일 LOT의 다른 요청과 이력을 섞지 않는다.
+            run_id = db.query(ChangeRequest.run_id).filter_by(id=request_id).scalar()
+            if run_id is None:
+                return []
+            rows = rows.filter(or_(
+                AuditLog.detail["change_request_id"].as_integer() == request_id,
+                (AuditLog.target == run_id) & AuditLog.action.in_(("원본 등록", "원본 열람 요청", "원본 PDF 삭제")),
+            ))
+        return [a.to_dict() for a in rows.order_by(AuditLog.id.desc()).limit(200)]
 
 
 @app.get("/search")
-def search(q: str):
+def search(q: str, team: workcases.Team | None = None):
     from .search import find
     q = q.strip()
     if not 2 <= len(q) <= 80 or "%" in q:
         raise HTTPException(400, "검색어를 2~80자로 입력하세요. % 문자는 사용할 수 없습니다.")
-    return _erp_call(lambda: find(get_erp(), q))
+    return _erp_call(lambda: find(get_erp(), q, team))
 
 
 

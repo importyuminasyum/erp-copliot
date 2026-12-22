@@ -4,6 +4,7 @@ import threading
 from contextlib import asynccontextmanager
 
 import httpx
+from sqlalchemy.exc import SQLAlchemyError
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
@@ -106,6 +107,42 @@ def visible(query):
     except (KeyError, ERPError, httpx.HTTPError):
         deliveries = set()
     return query.filter(ChangeRequest.id.in_([cid for cid in ids if required[cid] <= deliveries]))
+
+
+def decision_restrictions(db, requests):
+    """열람을 허용한 요청만 대상으로 실제 등록자와 현재 계정을 대조한다."""
+    if not settings.SEPARATE_APPROVAL:
+        return {}
+    active = {cr.id: cr.run_id for cr in requests if cr.status in ACTIVE}
+    if not active:
+        return {}
+    owners = dict(db.query(RunAccess.run_id, RunAccess.owner).filter(
+        RunAccess.run_id.in_(set(active.values()))).all())
+    uid = auth.current()["usr"]
+    restricted = {}
+    for request_id, run_id in active.items():
+        owner = owners.get(run_id)
+        if (not isinstance(owner, str) or not owner or owner != owner.strip()
+                or not owner.isprintable() or owner.casefold() == "guest"):
+            restricted[request_id] = "등록자 확인 불가"
+        elif owner.casefold() == uid.casefold():
+            restricted[request_id] = "등록자와 승인자 동일"
+    return restricted
+
+
+def require_separate_approval(db, cr, operation):
+    reason = decision_restrictions(db, [cr]).get(cr.id)
+    if not reason:
+        return
+    message = "등록자와 다른 승인자가 처리해야 합니다. 등록자를 확인할 수 없는 요청은 관리자에게 문의하세요."
+    try:
+        log(db, auth.current()["usr"], "변경 요청 결재 차단", cr.target, change_request_id=cr.id,
+            operation=operation, reason=reason)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        message += " 차단 기록을 저장하지 못했습니다."
+    raise HTTPException(403, message)
 
 
 def require_run(run_id):

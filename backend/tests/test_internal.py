@@ -39,6 +39,8 @@ def internal(monkeypatch):
                 data = [{"name": "R-2411-07"}]
             elif "/Batch/" in path:
                 data = {"name": "R-2411-07", "item": "RD-80", "disabled": 0}
+            elif path.startswith("/api/resource/Item/QC-"):
+                data = {"name": path.rsplit("/", 1)[1], "doctype": "Item"}
             elif path.endswith("report.run"):
                 return httpx.Response(200, json={"message": {"result": []}})
             else:
@@ -84,6 +86,46 @@ def test_personal_erp_sessions(internal):
     h = login("owner")
     roles["owner"] = []
     assert c.get("/auth/me", headers=h).status_code == 401
+
+
+def test_read_only_preserves_profiles_analysis_and_proposals_but_blocks_decisions(internal, monkeypatch):
+    client, login, _ = internal
+    assert "erp_read_only" not in client.get("/auth/mode").json()
+    manager = login("manager")
+    before = client.get("/auth/me", headers=manager).json()
+    assert "erp_read_only" not in before and before["can_approve"]
+    monkeypatch.setattr(settings, "ERP_READ_ONLY", True)
+    assert client.get("/auth/mode").json()["erp_read_only"] is True
+    assert client.get("/auth/me", headers=manager).json() == {**before, "erp_read_only": True}
+    owner, auditor = login("owner"), login("admin")
+    assert client.get("/auth/me", headers=auditor).json()["can_audit"]
+    assert client.get("/audit-logs", headers=owner).status_code == 403
+
+    pdf = next(main.SAMPLES.glob("QC-2412-003*.pdf"))
+    result = client.post("/agent/runs", headers=owner, data={"wait": "true"},
+                         files={"file": (pdf.name, pdf.read_bytes())}).json()
+    assert result["waiting_for_approval"]
+    url = "/change-requests/" + str(result["change_request_id"])
+    assert client.get(url, headers=manager).json()["status"] == "대기"
+    assert client.get(url, headers=login("sales")).status_code == 404
+    assert client.get("/agent/runs/" + result["run_id"] + "/document", headers=manager).is_success
+
+    def no_side_effect(*args, **kwargs):
+        pytest.fail("읽기 전용 상태에서 결재·재처리를 실행했습니다.")
+
+    monkeypatch.setattr(main.graph, "decide", no_side_effect)
+    monkeypatch.setattr(main.changes, "recover", no_side_effect)
+    payload = {"by": "외부 입력", "reason": "기록하지 않을 메모"}
+    assert client.post(url + "/approve", json=payload).status_code == 401
+    for decision in ("approve", "reject", "recover"):
+        res = client.post(url + "/" + decision, headers=manager, json=payload)
+        assert res.status_code == 403 and "읽기 전용" in res.json()["detail"]
+    unchanged = client.get(url, headers=manager).json()
+    assert unchanged["status"] == "대기" and unchanged["decided_at"] is None
+    records = client.get("/audit-logs", headers=auditor).json()[:3]
+    assert [record["target"] for record in records] == ["ERP 반영 재처리", "변경 요청 거절", "변경 요청 승인"]
+    assert all(record["actor"] == "manager" and record["action"] == "ERP 변경 차단"
+               and record["detail"] == {"reason": "읽기 전용 모드"} for record in records)
 
 
 def test_current_user_roles_are_rechecked_when_user_roles_are_hidden(internal):

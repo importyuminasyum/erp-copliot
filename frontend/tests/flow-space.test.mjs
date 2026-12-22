@@ -237,3 +237,63 @@ test('중간 단계 직접 출하와 조회 제한을 3D에서도 구별하고 �
   assert.ok(path.steps.some(s=>s.ids.includes('unit:A')))
   assert.ok(!path.steps.some(s=>s.ids.includes('unit:RA6-26-0278')))
 })
+
+test('같은 고객의 모듈 직출하와 완제품 출하는 두 연결을 보존하고 고객만 한 번 표시', () => {
+  const flow = fixture('R-2411-07')
+  const customer = flow.trace.nodes.find(n => n.kind === 'customer')
+  const direct = { kind:'unit', id:'unit:DIRECT', level:1, label:'DIRECT', item_code:'JM-3',
+    shipped:{ delivery_note:'DN-2', customer:customer.label, date:'2026-11-21' } }
+  flow.trace.nodes.push(direct)
+  flow.trace.edges.push({source:'lot:'+flow.lot, target:direct.id}, {source:direct.id, target:customer.id})
+  const model = buildSpace(flow)
+  const issue = flow.docs.find(d => d.kind === 'recheck_report').id
+  const robot = 'unit:RA6-26-0278'
+  for (const pinned of [null, customer.id, model.suppliers[0].id]) {
+    const group = groupImpact(model, issue, pinned)
+    assert.equal(group.shipped, 2)
+    assert.deepEqual(group.steps.at(-1).ids, [customer.id])
+    assert.deepEqual(group.steps.flatMap(s => s.wires).filter(w => w.endsWith('>'+customer.id)),
+      [direct.id+'>'+customer.id, robot+'>'+customer.id])
+  }
+  for (const pinned of [direct.id, robot]) {
+    const group = groupImpact(model, issue, pinned)
+    assert.equal(group.shipped, 1)
+    assert.deepEqual(group.steps.flatMap(s => s.wires).filter(w => w.endsWith('>'+customer.id)),
+      [pinned+'>'+customer.id])
+  }
+})
+
+test('모듈을 고정하면 같은 LOT에서 같은 완제품으로 바로 투입한 별도 연결은 강조하지 않음', () => {
+  const flow = fixture('R-2411-07')
+  const lot = 'lot:'+flow.lot, product = 'unit:RA6-26-0278', part = 'unit:JM3-2428-2'
+  flow.trace.edges.push({source:lot, target:product})
+  const model = buildSpace(flow)
+  const issue = flow.docs.find(d => d.kind === 'recheck_report').id
+  const plan = impactStages(model, issue)
+  const path = impactSequence(plan, part)
+  assert.deepEqual(path.flatMap(s => s.wires), [
+    issue+'>'+lot, lot+'>'+part, part+'>'+product, product+'>customer:세종오토부품(가상)',
+  ])
+  const focus = traceLayout(model.trace, part)
+  assert.equal(focus.pathEdge(lot, product), false)
+  assert.equal(focus.pathEdge(lot, part), true)
+  assert.equal(focus.pathEdge(part, product), true)
+  for (const selected of [null, lot, product]) {
+    assert.equal(traceLayout(model.trace, selected).pathEdge(lot, product), true)
+    const wires = impactSequence(plan, selected).flatMap(s => s.wires)
+    assert.ok(wires.includes(lot+'>'+product) && wires.includes(part+'>'+product))
+  }
+})
+
+test('짧은 생산 분기에서 종료된 제품도 출하 기록이 없음을 표시하고 일반 모듈과 구분', () => {
+  const flow = fixture('R-2411-07')
+  const direct = { kind:'unit', id:'unit:KIT', level:1, label:'KIT', item_code:'KIT', shipping_status:'none' }
+  flow.trace.nodes.push(direct)
+  flow.trace.edges.push({source:'lot:'+flow.lot, target:direct.id})
+  flow.outputs.push({id:direct.id, serial:direct.label, customer:null, delivery:null})
+  const model = buildSpace(flow)
+  const { items } = positionImpact(impactStages(model), 1120, 600, home)
+  assert.equal(model.byId.get(direct.id).detail, '출하 기록 없음')
+  assert.equal(items.get(direct.id).status, '출하 기록 없음')
+  assert.equal(items.get('unit:JM3-2428-2').status, '')
+})

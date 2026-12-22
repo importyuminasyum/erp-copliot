@@ -3,6 +3,7 @@ import { material, teams, type Department, type DepartmentModel, type Pair } fro
 import type { Flow } from './FlowView'
 import type { AnswerMarks } from './answerMarks'
 import { DepartmentBrief } from './DepartmentBrief'
+import { caseLink, caseTeam } from './workcase'
 import type { Source } from './types'
 import './department-map.css'
 
@@ -210,6 +211,7 @@ export function DepartmentDetails({ flow, model, focus, onFocus, onDoc, source }
     <h4>{title}</h4>
     {list.map(p => <RouteButton model={model} key={routeKey(p)} pair={p} choose={() => onFocus({pair:p})}/>)}
   </>
+  const task = team && source === 'live' ? caseTeam(team.name) : undefined
   const title = pair ? pair.from + ' → ' + pair.to : team ? team.name + ' 부서' : '부서 간 문서 연결'
   return <aside id="flow-inspector" className={'overview-panel flow-inspector dm-details' + (focus ? ' active' : '')} aria-label="부서별 연결 정보">
     <header><h3>{title}</h3>
@@ -222,6 +224,7 @@ export function DepartmentDetails({ flow, model, focus, onFocus, onDoc, source }
         {group('확인이 필요한 연결', routes.filter(p => p.strength === 'weak'))}
         {!routes.length && <p>확인된 부서 간 기록이 없습니다.</p>}
       </>}
+      {task && <a className="wc-open" href={caseLink(task)}>{task} 업무 문서에서 시작 →</a>}
       {focus && <DepartmentBrief key={flow.lot + source} flow={flow} source={source} team={team} pair={pair} onDoc={onDoc} />}
       {pair && pair.links.map(connection)}
       {team && <>

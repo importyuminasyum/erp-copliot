@@ -77,7 +77,7 @@ docker compose -p erpcopilot -f erp/.frappe_docker/pwd.yml start   # ERPNext
 
 | 증상 | 해결 |
 | --- | --- |
-| 화면 배지가 '예시 데이터' | 백엔드가 꺼짐 → `./scripts/dev.sh` |
+| 흐름도에 조회 오류가 표시됨 | 계정 권한과 서버 상태를 확인한 후 **다시 조회**를 누릅니다. 저장된 데이터로 시연하려면 **저장된 시연으로 전환**을 선택합니다. |
 | 성적서 검사에서 '백엔드에 연결할 수 없어요' | 같은 원인 |
 | 'ERPNext 로그인 실패' | ERPNext가 꺼짐 → 위 `docker compose ... start` 후 1~2분 |
 | 승인했는데 '이미 처리된 요청' | 리허설 기록이 남음 → 되돌리기 명령 |

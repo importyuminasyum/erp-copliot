@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import FlowQuestion from './FlowQuestion'
+import { caseFromDoc, caseLink } from './workcase'
 import { DocumentCompare } from './CompareView'
 import OriginalPreview from './OriginalPreview'
 import type { Flow } from './FlowView'
@@ -23,6 +24,7 @@ export default function FlowDocument({ flow, source, doc: d, onSelect, onClose, 
   if (preview) return <div className="fl-panel">
     <OriginalPreview question={number=><FlowQuestion flow={flow} source={source} doc={d} number={number}/>} lot={flow.lot} doc={d} source={source} initialNumber={selectedNumber} onBack={() => setPreview(false)} />
   </div>
+  const work = source === 'live' ? caseFromDoc(d,selectedNumber) : undefined
   const byId = new Map(flow.docs.map(doc => [doc.id, doc]))
   const name = (id: string) => id === 'stage:material' ? 'LOT ' + flow.lot : byId.get(id)?.label ?? id
   const ins = flow.links.filter((l) => l.target === d.id)
@@ -42,6 +44,7 @@ export default function FlowDocument({ flow, source, doc: d, onSelect, onClose, 
         {(d.url || d.kind === 'change_request') && <button className="go" onClick={onPreview ?? (() => setPreview(true))}>원본 보기</button>}
         {onClose && <button onClick={onClose}>닫기</button>}
       </div>
+      {work && <a className="wc-open" href={caseLink(work.team,work.number)}>{work.team} 업무 흐름 확인 →</a>}
       <FlowQuestion flow={flow} source={source} doc={d} number={selectedNumber} onDoc={onSelect} />
       <dl>
         {selectedNumber && d.numbers.includes(selectedNumber) && d.count > 1 &&

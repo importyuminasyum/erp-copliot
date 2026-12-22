@@ -12,11 +12,13 @@ import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
-from .. import access
+from .. import access, settings
 from ..db import ChangeRequest, SessionLocal
 from ..erp import ERPError
 from . import flow_focus, guidance, llm, purchase, quality_chat
 from .department import Scope, explain
+from ..flow.workcases import CaseRef
+from . import inbox_chat, workcase_chat
 
 TRAINING = Path(__file__).resolve().parents[3] / "training"
 LOT = re.compile(r"(?<![A-Z0-9-])([A-Z]{1,3}-\d{4}-\d{2,3})(?![A-Z0-9-])", re.I)
@@ -25,13 +27,39 @@ SERIAL = re.compile(r"(?<![A-Z0-9-])[A-Z]+\d+[A-Z0-9]*-\d+(?:-\d+)+(?![A-Z0-9-])
 INFERENCE = Lock()
 RULES = {
     "guide": r"사용법|뜻|무엇|뭐야|차이|절차|방법|어떻게|설명|어디서|어디에서|의미|안내",
-    "pending": r"승인\s*대기|미결재|결재함|미승인|변경\s*요청",
+    "pending": r"(?:승인|결재)\s*대기|미결재|결재함|미승인|변경\s*요청",
     "quality": r"품질\s*(이력|추이)|입고\s*검사|공급사|불량률",
     "impact": r"영향|출하|출고|고객|납품|로봇|모듈",
     "flow": r"문서|서류|누락|흐름|연결|도면|발주서",
     "inspection": r"성적서|재검사|판정|백래시|근거|측정값|불합격",
     "stock": r"재고|가용|수량|남았|남은|사용 가능|상태|로트|LOT",
 }
+
+# 대기 건수의 필터는 전체 또는 LOT 하나만 지원한다. 모르는 조건을 버리고 전체를 세지 않는다.
+PENDING_TARGET = re.compile(r"(?:이|해당|선택한|현재선택한|현재)(?:LOT|로트|자재)", re.I)
+PENDING_WORDS = re.compile(
+    r"승인|미승인|미결재|결재함|결재|변경요청|대기|중인|중|요청|목록|리스트|문서|내역|현황|건수|개수|"
+    r"전체|모든|지금|현재|남은|아직|몇|건|개|상태|조회|확인|요약|짧게|알려|보여|찾아|부탁해|"
+    r"있나요|있어|인가요|입니까|이야|인지|주세요|해줘|줘|좀|은|는|을|를|의|에대한|에|이|가|만|요"
+)
+
+
+def pending_target(question, lots, selected):
+    """명시한 LOT와 화면에서 선택한 LOT를 구분하고, 미지원 조건은 조회 전에 보류한다."""
+    text = re.sub(r"\s+", "", LOT.sub("", question)).rstrip("?.!？")
+    contextual = PENDING_TARGET.search(text)
+    if contextual and not selected and not lots:
+        return None, "승인 대기를 확인할 LOT를 선택하거나 번호를 입력해 주세요."
+    text = PENDING_TARGET.sub("", text)
+    if lots:
+        text = re.sub("LOT|로트", "", text, flags=re.I)
+    if contextual and lots and selected and lots[0] != selected:
+        return None, "선택한 LOT와 입력한 번호가 다릅니다. 확인할 LOT 번호 하나만 지정해 주세요."
+    if PENDING_WORDS.sub("", text):
+        return None, "승인 대기는 전체 또는 LOT별로만 조회할 수 있습니다. ‘전체 승인 대기’ 또는 ‘LOT 번호 + 승인 대기’로 질문해 주세요."
+    if lots:
+        return lots[0], None
+    return (selected if contextual else None), None
 
 
 class Turn(BaseModel):
@@ -44,6 +72,7 @@ class Question(BaseModel):
     mode: Literal["auto", "erp", "general", "guide"] = "auto"
     lot: str | None = Field(None, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$")
     department: Scope | None = None
+    workcase: CaseRef | None = None
     focus_id: str | None = Field(None, min_length=1, max_length=240)
     focus_number: str | None = Field(None, min_length=1, max_length=240)
     run_id: str | None = Field(None, pattern=r"^[a-f0-9]{12}$")
@@ -85,8 +114,14 @@ def intent(q, mode):
         return "guide", "업무 안내서"
     if re.search(r"매출|매입액|영업이익|단가|급여|원가|잔액|급여대장|재무제표", q):
         return "unsupported", "조회 범위"
-    if mode == "auto" and re.search(r"짧게|줄여\s*줘|번역해|문장을?\s*다듬|인사말|발표.*써\s*줘", q):
-        return "general", "대화 요청"
+    if mode == "auto":
+        if re.search(r"줄여\s*줘|번역해|문장을?\s*다듬|인사말|발표.*써\s*줘", q):
+            return "general", "대화 요청"
+        # ‘짧게’는 업무 조회의 표현 조건일 수도 있다. ERP 질문은 원본을 조회한다.
+        if "짧게" in q and not (LOT.search(q) or SERIAL.search(q) or any(
+            re.search(pat, q, re.I) for name, pat in RULES.items() if name != "guide"
+        )):
+            return "general", "대화 요청"
     # 명시적 번호나 업무 표현과 모델이 충돌하면 근거가 있는 조회만 허용한다.
     rule = None
     if SERIAL.search(q):
@@ -97,7 +132,7 @@ def intent(q, mode):
           and re.search(r"BOM|시리얼|뜻|사용법|절차|등록|업로드|점선|차이|시작|메뉴|의미", q, re.I)
           and re.search(r"ERP|BOM|시리얼|LOT|로트|승인|결재|성적서|검사|PDF|연결|문서|점선|발주", q, re.I)):
         rule = "guide"
-    elif re.search(r"승인\s*대기|미결재|결재함|미승인", q):
+    elif re.search(RULES["pending"], q):
         rule = "pending"
     elif re.search(r"품질\s*(이력|추이)|입고\s*(품질|검사)|불량.*입고|공급사별|불량률|불합격률", q):
         rule = "quality"
@@ -188,8 +223,24 @@ def local_tokens(body, *, retry=False):
         raise RuntimeError("모델 응답이 중단됐습니다.")
 
 
-def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=None):
+def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=None, case_erp=None):
     q = body.question
+    if body.workcase:
+        if (body.mode not in ("erp", "auto") or body.run_id or body.focus_id or body.focus_number
+                or body.department or body.lot or not case_erp):
+            yield {"error": "질문할 업무 문서 한 건을 선택하세요."}
+            return
+        yield workcase_chat.answer(case_erp(), body.workcase, q)
+        return
+    if (case_erp and body.mode in ("erp", "auto") and not (body.run_id or body.department or
+            body.focus_id or body.focus_number or LOT.search(q) or DOC.search(q) or SERIAL.search(q))):
+        ref = workcase_chat.referenced(q)
+        if ref:
+            yield workcase_chat.answer(case_erp(), ref, q)
+            return
+        if settings.PRODUCTION and (scope := inbox_chat.intent(q)):
+            yield inbox_chat.answer(case_erp(), scope)
+            return
     if body.department:
         if (body.mode != "erp" or not body.lot or body.history or body.run_id
                 or body.focus_id or body.focus_number):
@@ -336,15 +387,18 @@ def reply(body, *, batch, impact, flow, quality, snapshot, origins=None, buyer=N
                "trace": {"paths": paths, "summary": "\n".join([lines[0], *lines[1 + len(paths):]])}}
         return
     if kind == "pending":
+        lot, message = pending_target(q, lots, body.lot)
+        if message:
+            yield result(message, "입력 확인", "requests")
+            return
         with SessionLocal() as db:
             pending = db.query(ChangeRequest).filter_by(status="대기")
-            scoped = lots or re.search(r"이\s*(LOT|로트)", q, re.I)
-            if scoped and lot:
+            if lot:
                 pending = pending.filter_by(target=f"Batch/{lot}")
             pending = access.visible(pending)
             count = pending.count()
             lines = [f"• #{r.id}  {r.title}" for r in pending.order_by(ChangeRequest.id.desc()).limit(5)]
-        yield result(f"{lot if scoped and lot else '전체'} 승인 대기 요청은 {count}건입니다." + (("\n최근 5건" if count>5 else "") + "\n" + "\n".join(lines) if lines else ""), "변경 요청 DB", "requests")
+        yield result(f"{lot or '조회 가능한 전체'} 승인 대기 요청은 {count}건입니다." + (("\n최근 5건" if count>5 else "") + "\n" + "\n".join(lines) if lines else ""), "변경 요청 DB", "requests")
         return
     if kind == "inspection":
         run = None

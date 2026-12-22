@@ -1,5 +1,7 @@
 import FileTasks from './FileTasks'
 import { pageLabels } from './navigation'
+import { caseLink, tasks, type WorkRef } from './workcase'
+import { CaseLinks } from './CaseLinks'
 import LotPicker from './LotPicker'
 import { OriginCard } from './OriginResult'
 import { useEffect, useRef, useState } from 'react'
@@ -8,14 +10,21 @@ import { INTERNAL, agentStatus, chatStream, documentUrl, REPLAY, type ChatEvent,
 import { replayOnly, setReplay } from './replay'
 import { examples } from './chatExamples'
 import './chat.css'
+import './inboxChat.css'
 
 type Exchange = ChatEvent & { question: string; mode: ChatMode }
 const modes = { auto: '자동', erp: 'ERP 조회', guide: '업무 안내', general: '일반 대화' }
+const briefing = [
+  ['오늘 할 일', '오늘 내가 할 일 알려줘'],
+  ['인계 업무', '내가 인계받은 업무를 보여줘'],
+  ['미처리 문서', '내 미처리 문서를 알려줘'],
+  ['기한 지남', '기한이 지난 업무를 보여줘'],
+]
 const erp = [
   ['재고 조회', '이 LOT의 재고와 사용 상태를 알려줘'],
   ['출하 추적', examples.shipped],
   ['문서 연결', '누락된 문서가 있어?'],
-  ['승인 현황', '승인 대기 중인 요청을 보여 줘'],
+  ['전체 승인 대기', '전체 승인 대기 중인 요청을 보여 줘'],
   ['공급사 추적', '이 LOT의 공급사와 출하 고객을 알려줘'],
   ['출하 기록 확인', '출하 기록이 없는 완제품은?'],
 ]
@@ -52,12 +61,14 @@ function previous(key: string): Exchange[] {
   return []
 }
 
-export default function ChatView({ batch, run }: { batch: string; run?: string }) {
-  const key = 'erp-chat:v1:' + (run ?? batch)
+export default function ChatView({ batch, run, workcase }: { batch: string; run?: string; workcase?: WorkRef }) {
+  const example = new URLSearchParams(location.hash.split('?')[1]).get('example')
+  const fromInbox = INTERNAL && !workcase && !run && example === 'briefing'
+  const key = 'erp-chat:v1:' + (workcase ? workcase.team + '/' + workcase.number : run ?? batch)
   const [rows, setRows] = useState(() => REPLAY || INTERNAL ? [] : previous(key))
-  const [mode, setMode] = useState<ChatMode>('auto')
+  const [mode, setMode] = useState<ChatMode>(workcase ? 'erp' : 'auto')
   const [draft, setDraft] = useState(() => {
-    const example = new URLSearchParams(location.hash.split('?')[1]).get('example')
+    if (fromInbox) return briefing[0][1]
     return example === 'shipped' || example === 'purchase' ? examples[example] : ''
   })
   const [busy, setBusy] = useState(false)
@@ -65,7 +76,7 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
   const controller = useRef<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  const [lot, setLot] = useState<string>(() => window.history.state?.chatLot ?? batch)
+  const [lot, setLot] = useState<string>(() => workcase || fromInbox ? '' : window.history.state?.chatLot ?? batch)
   useEffect(() => {
     // 상세 화면을 봤다가 뒤로 왔을 때 해당 대화에서 마지막으로 조회한 LOT를 복원한다.
     window.history.replaceState({ ...window.history.state, chatLot: lot }, '')
@@ -76,15 +87,23 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
   const follow = useRef(true)
   const last = rows[rows.length - 1]
   const linkedRun = rows.filter(r => !r.error && r.document && r.lot === lot).slice(-1)[0]?.document ?? (lot === batch ? run : undefined)
-  const suggestions = last?.purchase ? [['검토 메모 초안', last.purchase.name + ' 구매 검토 메모 초안을 작성해줘']] : (mode === 'guide' || last?.guide) ? help.filter(([, q]) => q !== last?.question).slice(0, 3)
-    : !lot ? [erp[3]] : last?.page === 'impact' ? [erp[0], erp[2], erp[3]]
-    : last?.page === 'flow' ? [erp[1], erp[3], ['입고 품질', '이 LOT의 입고 검사 이력을 보여줘']]
+  const pendingPrompt = lot ? ['이 LOT 승인 대기', '이 LOT의 승인 대기 요청을 보여 줘'] : erp[3]
+  const caseQuestions = workcase ? [
+    ['업무 확인',tasks[workcase.team].question], ['연결 근거','문서가 어떻게 연결돼 있어?'],
+    ['검토할 항목','누락되거나 제한된 기록은?'], ['다음 할 일','다음에 해야 할 일은?'],
+  ] : []
+  const suggestions = INTERNAL && last?.inbox_refs && mode !== 'guide' ? briefing.filter(([,q]) => q !== last.question)
+    : workcase ? caseQuestions.filter(([,q]) => q !== last?.question) : last?.purchase ? [['검토 메모 초안', last.purchase.name + ' 구매 검토 메모 초안을 작성해줘']] : (mode === 'guide' || last?.guide) ? help.filter(([, q]) => q !== last?.question).slice(0, 3)
+    : !lot ? [erp[3]] : last?.page === 'impact' ? [erp[0], erp[2], pendingPrompt]
+    : last?.page === 'flow' ? [erp[1], pendingPrompt, ['입고 품질', '이 LOT의 입고 검사 이력을 보여줘']]
     : [erp[4], erp[5], erp[2]]
   const erpMode = mode === 'auto' || mode === 'erp'
-  const prompts = mode === 'guide' ? help : mode === 'general' ? general : [
+  const prompts = workcase ? caseQuestions : mode === 'guide' ? help : mode === 'general' ? general : [
+    ...(INTERNAL && !lot && !linkedRun ? briefing : []),
     ...(linkedRun ? [['성적서 근거', '이 성적서의 판정과 원문 근거를 알려줘']] : lot ? [erp[0]] : []),
     ...(lot ? [erp[1], erp[2]] : []),
-    erp[3],
+    pendingPrompt,
+    ...(lot && mode === 'erp' ? [erp[3]] : []),
     ...(lot && mode === 'erp' ? [erp[4], erp[5], ['설계 변경', '이 LOT의 품번별 최신 배포 ECN과 작업지시를 알려줘']] : []),
     ...(!INTERNAL && mode === 'erp' ? [['발주 잔량', 'PUR-ORD-2026-00001 입고 내역과 발주 잔량은?']] : []),
     ...(!lot && mode === 'auto' ? [help[2], help[3], help[4]] : []),
@@ -106,14 +125,17 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
   }, [])
   useEffect(() => {
     if (log.current && !rows.length) log.current.scrollTop = 0
-    else if (log.current && follow.current) log.current.scrollTop = log.current.scrollHeight
+    else if (log.current && follow.current) {
+      if (last?.inbox_refs) log.current.lastElementChild?.scrollIntoView({block:'start'})
+      else log.current.scrollTop = log.current.scrollHeight
+    }
     if (!busy && !REPLAY && !INTERNAL) {
       try {
         if (rows.length) sessionStorage.setItem(key, JSON.stringify(rows))
         else sessionStorage.removeItem(key)
       } catch { /* 저장소 이용 불가 */ }
     }
-  }, [rows, busy, key, mode])
+  }, [rows, busy, key, mode, last])
 
   async function copy(row: Exchange) {
     setCopyFailed(null)
@@ -141,13 +163,15 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
     }
     update({})
     setBusy(true)
-    if (!preserveDraft) setDraft('')
+    if (!preserveDraft || (fromInbox && draft.trim() === question)) setDraft('')
     try {
-      const history = before.filter(r => !r.error && r.text).slice(-3).flatMap(r => [
+      // 개인 업무의 문서 번호나 근거를 후속 일반 대화의 모델 입력에 섞지 않는다.
+      const history = before.filter(r => !r.error && !r.inbox_refs && r.text).slice(-3).flatMap(r => [
         { role: 'user' as const, content: r.question },
         { role: 'assistant' as const, content: r.text!.slice(0, 1800) },
       ])
-      await chatStream({ question, mode: selected, lot: lot || undefined, run_id: selected === 'guide' ? undefined : linkedRun, history: selected === 'guide' ? [] : history }, request.signal, update)
+      await chatStream(workcase ? {question, mode:'erp', workcase, history:[]} :
+        { question, mode: selected, lot: lot || undefined, run_id: selected === 'guide' ? undefined : linkedRun, history: selected === 'guide' ? [] : history }, request.signal, update)
       if (!answer.error && (answer.trace || answer.purchase)) setLot(answer.lot || '')
       else if (!answer.error && answer.lot) setLot(answer.lot)
     } catch (error) {
@@ -166,14 +190,19 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
       <div><h2>{pageLabels.chat}</h2><p className="muted" title={model}>채팅은 ERP 데이터를 변경하지 않습니다.</p></div>
       <button className="new-chat" disabled={busy} onClick={() => { setRows([]); setDraft(''); setEditingLot(false); input.current?.focus() }}>＋ 새 대화</button>
     </header>
+    {workcase && <div className="wc-chat-label">
+      <strong>{workcase.team} · {workcase.number}</strong>
+      <a href={caseLink(workcase.team,workcase.number)}>선택한 업무 흐름</a>
+      <a href="#/chat">문서 선택 해제</a>
+    </div>}
     <div className="chat-log" ref={log} role="log" aria-label="대화 기록"
       onScroll={e => {
         const el = e.currentTarget
         follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 55
       }}>
       {rows.length === 0 ? <div className="chat-start">
-        <h1>{mode === 'guide' ? '어떤 절차가 궁금하세요?' : mode === 'general' ? '무엇을 도와드릴까요?' : linkedRun ? '검사 결과를 함께 살펴볼까요?' : '어떤 업무를 확인할까요?'}</h1>
-        {erpMode ? <div className="chat-scope">
+        <h1>{workcase ? tasks[workcase.team].title : mode === 'guide' ? '어떤 절차가 궁금하세요?' : mode === 'general' ? '무엇을 도와드릴까요?' : linkedRun ? '검사 결과를 함께 살펴볼까요?' : '어떤 업무를 확인할까요?'}</h1>
+        {workcase ? <p>질문할 때마다 현재 계정으로 ERP 문서와 연결 근거를 다시 확인합니다.</p> : erpMode ? <div className="chat-scope">
           {lot ? <><span>선택한 자재 <b>LOT {lot}</b></span>
             <a href={'#/flow?lot=' + encodeURIComponent(lot)}>흐름도 보기 →</a></> :
             <><span>재고나 출하 내역은 자재를 선택한 뒤 물어보세요.</span>
@@ -186,6 +215,8 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
         {mode === 'auto' && <>
           <h3 className="file-heading">파일을 검토하려면 문서 종류를 선택하세요</h3>
           <FileTasks />
+          <h3 className="file-heading">부서별 문서를 선택해 질문하려면</h3>
+          <CaseLinks compact/>
         </>}
       </div> : rows.map((row, i) => <article className="chat-row" key={i}>
         <div className="chat-q">{row.question}</div>
@@ -209,7 +240,16 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
         {row.page === 'chat' && <button disabled={busy} onClick={() => {
           setMode('erp');setEditingLot(false)
         }}>ERP 조회 모드로 전환</button>}
-        {!row.trace?.paths.length && row.page && row.page !== 'chat' && <a href={'#/' + row.page + '?' + new URLSearchParams({
+        {INTERNAL && row.inbox_refs ? <div className="chat-inbox-links">
+          {row.inbox_refs.map(({team,number}) =>
+            <a key={team+'/'+number} href={caseLink(team,number)}>{number} 흐름도 →</a>)}
+          <a href="#/home">내 업무 홈 보기 →</a>
+        </div> : row.workcase ?
+          <a href={caseLink(row.workcase.team,row.workcase.number,'flow',row.case_focus)}>흐름도에서 답변 근거 보기 →</a> :
+          row.page === 'requests' && row.source === '변경 요청 DB' ?
+          <a href={'#/requests?' + new URLSearchParams({ filter: 'pending', ...(row.lot ? {lot: row.lot} : {}) })}>
+            {row.lot ?? '전체'} 승인 대기 보기 →
+          </a> : !row.trace?.paths.length && row.page && row.page !== 'chat' && <a href={'#/' + row.page + '?' + new URLSearchParams({
           ...(row.lot ? {lot: row.lot} : {}),
           ...(row.engineering ? {view:'engineering'} : {}),
           ...(row.page==='flow' && row.flow_scope ? {evidence:row.flow_scope} : {}),
@@ -231,14 +271,14 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
       </article>)}
     </div>
     <footer>
-      {erpMode && !lot && rows.length > 0 && <div className="chat-scope">
+      {!workcase && erpMode && !lot && rows.length > 0 && <div className="chat-scope">
         <span>제품별 조회가 필요하면 자재를 선택하세요.</span><LotPicker current={lot} onSelect={selectLot} label="자재 찾기" />
       </div>}
-      <div className="chat-options">
+      {!workcase && <div className="chat-options">
         <div>{(Object.keys(modes) as ChatMode[]).map(m => <button key={m} aria-pressed={mode === m} disabled={busy} onClick={() => { setMode(m); setEditingLot(false) }}>{modes[m]}</button>)}</div>
         {erpMode && lot && <button className="lot-switch" disabled={busy} aria-expanded={editingLot}
           onClick={() => setEditingLot(!editingLot)}>{linkedRun && '성적서 연결됨 · '}LOT <b>{lot || '미선택'}</b>  {editingLot ? '닫기' : '변경'}</button>}
-      </div>
+      </div>}
       {editingLot && <form className="lot-picker" onSubmit={e => {
         e.preventDefault()
         const next = String(new FormData(e.currentTarget).get('lot')).trim().toUpperCase()
@@ -251,7 +291,7 @@ export default function ChatView({ batch, run }: { batch: string; run?: string }
         <LotPicker current={lot} onSelect={selectLot} />
       </form>}
       <form className="composer" onSubmit={e => { e.preventDefault(); void send(draft) }}>
-        <textarea ref={input} rows={2} maxLength={1500} value={draft} aria-label="메시지" placeholder={mode === 'guide' ? '업무 용어나 처리 절차를 물어보세요' : mode === 'general' ? '로컬 모델에게 메시지 보내기' : mode === 'auto' ? '업무 질문이나 문서 번호를 입력하세요' : '재고, 출하, 검사 결과를 물어보세요'} onChange={e => setDraft(e.target.value)}
+        <textarea ref={input} rows={2} maxLength={1500} value={draft} aria-label="메시지" placeholder={workcase ? '선택한 문서의 수량, 근거, 다음 업무를 질문하세요' : mode === 'guide' ? '업무 용어나 처리 절차를 물어보세요' : mode === 'general' ? '로컬 모델에게 메시지 보내기' : mode === 'auto' ? '업무 질문이나 문서 번호를 입력하세요' : '재고, 출하, 검사 결과를 물어보세요'} onChange={e => setDraft(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); void send(draft) } }} />
         <button type="submit" title={busy ? '답변 중지' : '보내기'} disabled={!busy && !draft.trim()} aria-label={busy ? '답변 중지' : '보내기'} onClick={e => { if (busy) { e.preventDefault(); controller.current?.abort() } }}>{busy ? '중지' : '보내기'}</button>
       </form>

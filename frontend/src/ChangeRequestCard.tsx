@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { INTERNAL, authMode, currentUser, decide, fmtTime, login, logout } from './api'
+import { INTERNAL, authMode, currentUser, decide, erpReadOnly, fmtTime, login, logout, needsRecovery } from './api'
 import type { AuthUser } from './api'
 import type { ChangeRequest } from './types'
 
@@ -27,9 +27,13 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
   const lot = cr.target.replace('Batch/', '')
   useEffect(() => { authMode().then(setMode).catch(() => setErr('승인 설정을 불러올 수 없습니다. 새로고침해 주세요.')) }, [])
   const needLogin = INTERNAL || mode?.mode === 'erpnext'
-  const recovery = cr.status === '부분 반영' || cr.status === '반영 확인 필요'
+  const recovery = needsRecovery(cr)
   const actionable = cr.status === '대기' || recovery
-  const disabled = busy || !mode || (needLogin && !user?.can_approve)
+  const readOnly = erpReadOnly()
+  // 승인자 역할은 유지하고 서버가 명시한 해당 요청의 결정만 제한한다.
+  const restricted = INTERNAL && cr.decision_restricted === true
+  const locked = readOnly || restricted
+  const disabled = locked || busy || !mode || (needLogin && !user?.can_approve)
 
   const doLogin = async () => {
     setErr(null); setBusy(true)
@@ -37,6 +41,7 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
   }
 
   const submit = async (approve: boolean) => {
+    if (disabled || erpReadOnly()) return
     setErr(null)
     if (!needLogin && !by.trim()) return setErr('승인자 이름을 적어 주세요')
     if (recovery && !reason.trim()) return setErr('재처리 사유를 적어 주세요')
@@ -58,7 +63,7 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
       <div className="cr-head">
         <span className="mono muted">#{cr.id}</span>
         <strong>{cr.title}</strong>
-        <span className={`pill ${cr.status === '대기' ? 'amber' : cr.status === '승인·반영' ? 'green' : 'gray'}`}>{cr.status}</span>
+        <span className={`pill ${cr.status === '대기' ? 'amber' : cr.status === '승인·반영' ? 'green' : recovery ? 'red' : 'gray'}`}>{cr.status}</span>
       </div>
       {review && cr.evidence.impact && (
         <section className="cr-review" aria-labelledby={'review-' + cr.id}>
@@ -78,7 +83,7 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
           {review.removed_paths?.map(path => <div key={'old'+path}>이전 경로에서 제외 · {path}</div>)}
           {review.added_paths?.map(path => <div key={'new'+path}>새로 연결 · {path}</div>)}
           {cr.status === '대기' && <label>
-            <input type="checkbox" checked={!needsCheck} onChange={e => setConfirmed(e.target.checked ? reviewKey : '')} />
+            <input type="checkbox" disabled={locked} checked={!needsCheck} onChange={e => setConfirmed(e.target.checked ? reviewKey : '')} />
             변경된 영향 범위와 권장 조치를 확인했습니다
           </label>}
         </section>
@@ -103,7 +108,8 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
         </>
       )}
 
-      <h4>승인하면 ERPNext에 하는 일</h4>
+      <h4>{recovery ? 'ERP 반영 결과와 재확인 항목' : cr.status === '대기' ? locked ? '요청한 변경 내용' : '승인하면 ERPNext에 하는 일' :
+        cr.status === '거절' ? '거절된 작업' : 'ERP 반영 결과'}</h4>
       <ul className="actions">
         {cr.actions.map((a) => {
           const res = cr.erp_result?.find((r) => r.action === a.label)
@@ -117,7 +123,12 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
         })}
       </ul>
 
-      {recovery && <p role="alert" className="error">LOT 사용 중지와 기록을 ERP에서 재확인합니다. 사용 중지가 확인된 경우에만 누락된 기록을 추가합니다. 기존 승인자 {cr.decided_by}</p>}
+      {locked && actionable && <p className="audit-context" role="note">
+        {readOnly ? <><b>ERP 조회 전용</b>요청의 근거와 기록을 열람할 수 있습니다. 승인·거절과 ERP 반영 재확인은 사용할 수 없습니다.</>
+          : <><b>요청자와 승인자 분리</b>이 요청은 등록자와 다른 승인자가 승인·거절하거나 ERP 반영을 재확인해야 합니다. 등록자를 확인할 수 없으면 관리자에게 문의하세요.</>}
+        {recovery && cr.decided_by && <span>기존 승인자 {cr.decided_by}</span>}
+      </p>}
+      {recovery && !locked && <p role="alert" className="error">LOT 사용 중지와 기록을 ERP에서 재확인합니다. 사용 중지가 확인된 경우에만 누락된 기록을 추가합니다. 기존 승인자 {cr.decided_by}</p>}
       {actionable && needLogin && !user ? (
         <div className="decide">
           <span className="muted small">ERPNext 계정으로 로그인해야 승인할 수 있어요 (역할: {mode?.roles.join(', ')})</span>
@@ -135,7 +146,7 @@ export default function ChangeRequestCard({ cr, onDecided, onOpenLot }: {
           ) : (
             <input placeholder="승인자 (예: 품질팀 홍길동)" value={by} onChange={(e) => setBy(e.target.value)} />
           )}
-          <input placeholder={recovery ? "재처리 사유" : "메모 / 거절 사유"} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input disabled={locked} placeholder={recovery ? "재처리 사유" : "메모 / 거절 사유"} value={reason} onChange={(e) => setReason(e.target.value)} />
           <button className="primary" disabled={disabled || needsCheck} onClick={() => submit(true)}>{busy ? '반영 중…' : recovery ? 'ERP 확인 후 누락 기록만 반영' : review ? '변경 확인 후 승인하고 ERP 반영' : '승인하고 ERP 반영'}</button>
           {!recovery && <button disabled={disabled} onClick={() => submit(false)}>거절</button>}
           {err && <span className="error">{err}</span>}

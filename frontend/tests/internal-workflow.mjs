@@ -25,6 +25,7 @@ const request = { id:7, run_id:'test', status:'대기', kind:'lot_block', target
   title:'LOT 사용 중지', summary:'검토 필요', actions:[{type:'block_batch',label:'LOT 사용 중지'}],
   created_at:'2026-12-01T01:00Z', evidence:{document:{doc_no:'QC-ABC'}} }
 const user = { name:'담당자', usr:'tester', teams:['품질'], roles:['Quality Manager'], can_approve:true, can_audit:false }
+const empty = {items:[], more:false, limited:false, error:false}
 const site = 'http://localhost:5189'
 const b = await chromium.launch({channel:'chrome'})
 try {
@@ -45,8 +46,10 @@ try {
         case 'POST /api/auth/login': return send({token:'fixture', user})
         case 'GET /api/auth/me': return send(user)
         case 'GET /api/agent/status': return send({})
+        case 'GET /api/home/inbox': return send({scope:'personal', sections:{assignments:empty, pending:empty}})
         case 'GET /api/agent/recent': return send([])
         case 'GET /api/batches': return send([])
+        case 'GET /api/change-requests/summary': return send({ pending: 1, recovery: 0, applied: 0 })
         case 'GET /api/change-requests': return send([request])
         case 'GET /api/batches/R-2411-07/flow': return send(flow)
         case 'POST /api/change-requests/7/approve': {

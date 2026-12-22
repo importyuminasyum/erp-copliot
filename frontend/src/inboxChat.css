@@ -1,0 +1,23 @@
+.ec-chat .chat-inbox-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.ec-chat .chat-inbox-links a {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid #d9d3ef;
+  background: #faf9ff;
+  color: #49327f;
+  border-radius: 8px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ec-chat .chat-inbox-links a:last-child {
+  background: white;
+  color: #314560;
+  border-color: #d5dfed;
+}

@@ -6,6 +6,27 @@ ENV = os.getenv("COPILOT_ENV", "demo")
 if ENV not in {"demo", "production"}:
     raise RuntimeError("COPILOT_ENV는 demo 또는 production으로 지정하세요.")
 PRODUCTION = ENV == "production"
+
+
+def _production_flag(name):
+    value = os.getenv(name, "0")
+    if value not in {"0", "1"}:
+        raise RuntimeError(f"{name}는 0 또는 1로 지정하세요.")
+    if value == "1" and not PRODUCTION:
+        raise RuntimeError(f"{name}=1은 사내 운영 모드에서만 사용할 수 있습니다.")
+    return value == "1"
+
+
+ERP_READ_ONLY = _production_flag("COPILOT_ERP_READ_ONLY")
+SEPARATE_APPROVAL = _production_flag("COPILOT_SEPARATE_APPROVAL")
+SHOWCASE = os.getenv("COPILOT_SHOWCASE") == "1"
+if SHOWCASE:
+    _state = Path.home() / ".erp-copilot-showcase"
+    _internal = _state / "internal"
+    if (not PRODUCTION or os.getenv("ERP_URL") != "http://127.0.0.1:18348"
+            or os.getenv("COPILOT_PRODUCTION_DB") or _state.is_symlink() or _internal.is_symlink()
+            or os.getenv("COPILOT_PRODUCTION_DIR") != str(_internal.resolve())):
+        raise RuntimeError("시연 모드에는 전용 로컬 ERP와 전용 데이터 경로가 필요합니다.")
 TEAMS = {r.strip() for r in os.getenv("COPILOT_TEAM_ROLES", "").split(",") if r.strip()}
 RETENTION_DAYS = int(os.getenv("COPILOT_PDF_DAYS", "30"))
 if PRODUCTION:

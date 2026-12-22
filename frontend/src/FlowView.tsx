@@ -3,6 +3,8 @@ import EngineeringView, { type Register } from './EngineeringView'
 import FlowDocument from './FlowDocument'
 import ProcessOverview from './ProcessOverview'
 import LotPicker from './LotPicker'
+import LookupError from './LookupError'
+import { CasePicker } from './CaseLinks'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { INTERNAL, getFlow, REPLAY } from './api'
 import type { Impact, Source } from './types'
@@ -35,7 +37,7 @@ export type Flow = {
 
 const ANCHOR = 'stage:material'
 /** 발표용 비교: 시연 LOT(링크가 끊긴 현실) ↔ 모든 서류가 이어진 LOT (seed_erpnext.py --full) */
-const SemiconductorView = import.meta.env.MODE === 'internal' ? null : lazy(() => import('./SemiconductorView'))
+const SemiconductorView = (import.meta.env.MODE === 'internal' || import.meta.env.MODE === 'showcase') ? null : lazy(() => import('./SemiconductorView'))
 const COMPARE = [{ lot: 'R-2411-07', label: '문서 누락' }, { lot: 'R-2412-03', label: '문서 연결 완료' }]
 const CSS = `
 .fl-scroll { overflow: auto; padding-bottom: 4px; max-height: clamp(380px, calc(100dvh - 212px), 920px); scroll-padding-top: 125px; }
@@ -210,6 +212,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
   const pendingOnly = filter === 'pending'
   const [wholePath, setWholePath] = useState(false)
   const [source, setSource] = useState<Source | null>(null)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -231,9 +234,9 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
       setFlow({ ...data, stages })
       setSource(source)
       onSource(source)
-    }).catch((e) => { if (active) setErr(`업무 흐름을 불러오지 못했어요: ${e.message}`) })
+    }).catch((e) => { if (active) setErr(e.message) })
     return () => { active = false }
-  }, [batch, initialNode, onSource, semiconductor])
+  }, [batch, initialNode, onSource, semiconductor, retry])
 
   const byId = useMemo(() => new Map((flow?.docs ?? []).map((d) => [d.id, d])), [flow])
   const near = useMemo(() => {
@@ -322,6 +325,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
         </div>
         <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) onBatch(input.trim()) }}>
           {semiconductor ? <button className="seg fl-return" type="button" onClick={() => onBatch(batch)}>ERP LOT 보기</button> : <>
+          <CasePicker />
           <label htmlFor="flow-lot">자재 LOT</label>
           <input id="flow-lot" required placeholder="자재 묶음 번호" value={input} onChange={(e) => setInput(e.target.value)} />
           <button>보기</button>
@@ -339,11 +343,11 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
           </button>}
         </form>
       </div>
-      {err && <div className="panel error">{err}</div>}
+      {err && <LookupError message={err} onRetry={() => setRetry(n => n + 1)}
+        hasRecording={batch === 'R-2411-07' || batch === 'R-2412-03'} />}
       {!semiconductor && !flow && !err && <div className="panel muted">{batch ? '불러오는 중…' : '위의 LOT 찾기에서 자재를 선택하면 입고부터 출하까지 연결된 기록이 열립니다.'}</div>}
       {(flow || semiconductor) && (
         <>
-          {source === 'mock' && <div className="muted">저장된 예시입니다. 실시간 변경 요청과 LOT 상태는 반영되지 않습니다.</div>}
           {!!flow?.unavailable?.length && <div className="error">조회 제한 · {flow.unavailable.map(d => d.label).join(', ')} — 일부 기록을 확인할 수 없어 누락 집계에서 제외했습니다.</div>}
           <div className="fl-viewbar">
             <div className="fl-mode" role="group" aria-label="문서 표시 방식">
@@ -374,7 +378,7 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
                     <option key={n.id} value={n.id}>{n.label}</option>)}</optgroup> : null
                 })}
               </select> : null}
-              {source !== 'mock' && <a href={'#/impact?lot=' + encodeURIComponent(batch)}>영향 경로 확대 →</a>}
+              <a href={'#/impact?lot=' + encodeURIComponent(batch)}>영향 경로 확대 →</a>
               {!REPLAY && source === 'live' && <a href={'#/chat?lot=' + encodeURIComponent(batch)}>이 LOT 질문하기 →</a>}
             </div>}
           </div>
