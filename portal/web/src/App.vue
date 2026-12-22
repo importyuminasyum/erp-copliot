@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { api, session, refresh, isERP } from './api'
 
 const menus=computed(()=>[['home','내 업무'],['flow','업무 흐름'],['measurements','제조 실측'],['reviews','검토 게시판'],['agent','AI 에이전트'],['changes','변경 요청'],['audit','운영 및 감사']]
-  .filter(([path])=>path==='audit'?session.user?.can_audit:(!['flow','changes'].includes(path)||isERP())))
+  .filter(([path])=>path==='audit'?session.user?.can_audit:(path!=='changes'||isERP())))
 const router=useRouter()
 const error=ref(''), busy=ref(false), username=ref(''), password=ref('')
 async function start(action, key) {

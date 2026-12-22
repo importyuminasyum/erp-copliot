@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, engineering, assistant, approvals, audit
+from . import views, engineering, assistant, approvals, audit, focus
 
 urlpatterns = [
     path("audit/", audit.audit),
@@ -12,6 +12,8 @@ urlpatterns = [
     path("workcases/flow/", views.flow),
     path("workcases/original/", views.original),
     path("batch/original/", views.batch_original),
+    path("batch/ask/", focus.ask),
+    path("batch/explain/", focus.explain),
     path("batch/", views.batch),
     path("agent/chat/", assistant.chat),
     path("agent/scan/", assistant.scan),

@@ -39,7 +39,7 @@ const scene=computed(()=>{
 function visible(b){
   if(!b||filter.value&&filter.value!==b.area)return false
   if(search.value&&!b.search.toLowerCase().includes(search.value.toLowerCase().trim()))return false
-  if(props.pinned)return props.highlight?.(b.id)===true||b.id===props.active
+  if(props.pinned)return props.marks?.includes(b.id)||props.highlight?.(b.id)===true||b.id===props.active
   return !props.marks?.length||props.marks.includes(b.id)
 }
 function lit(e){
@@ -87,6 +87,7 @@ function move(e){
     </g>
     <g v-for="n in scene.nodes" :key="n.id" :data-node="n.id" :opacity="visible(n)?1:.19" :aria-label="n.title+' '+n.detail"
       role="button" tabindex="0" @click="emit('pick',n)" @keydown.enter="emit('pick',n)" @keydown.space.prevent="emit('pick',n)">
+      <circle v-if="marks?.includes(n.id)" :r="n.side*.84" fill="none" stroke="#ffce69" stroke-width="3"/>
       <title>{{n.dept}} · {{n.title}} · {{n.detail}}</title>
       <g :fill="n.fill"><polygon :points="n.box.left" opacity=".8"/><polygon :points="n.box.right" opacity=".62"/><polygon :points="n.box.top"/></g>
       <g :transform="'translate('+(n.p.x+n.side*.72)+' '+n.p.y+')'">

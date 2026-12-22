@@ -22,6 +22,11 @@ async function logout(){
 try {
   await page.goto(base+'/measurements/5')
   await login('reviewer')
+  await page.getByRole('navigation').getByText('업무 흐름').click()
+  await button('3D 보기').click()
+  await page.locator('.world [data-node="ship"]').click()
+  assert.match(await page.locator('.side-pane h2').first().innerText(),/새봄전자/)
+  await page.goBack()
   await button('내 검토 완료').click()
   await button('내 검토 완료 취소').waitFor()
   await button('검토 글 쓰기').click()

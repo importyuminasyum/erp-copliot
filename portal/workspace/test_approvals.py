@@ -157,3 +157,14 @@ class ApprovalTests(TestCase):
         with override_settings(ERP_WRITE=False):
             self.assertEqual(self.decide().status_code, 403)
         self.erp.set_batch_disabled.assert_not_called()
+
+    @patch("workspace.focus.batch_data")
+    def test_selected_node_scope(self, graph):
+        graph.return_value = {"docs": [], "lot": "R-2411-07", "trace": {
+            "edges": [], "nodes": [{"kind": "lot", "id": "root", "label": "R-2411-07"}]}}
+        body = {"id": "root", "question": "승인해줘"}
+        path = "/api/batch/ask/?lot=R-2411-07"
+        self.assertIn("읽기 전용", self.client.post(path, body, format="json").json()["text"])
+        body["id"] = "not-in-live-data"
+        self.assertEqual(self.client.post(path, body, format="json").status_code, 404)
+        self.erp.set_batch_disabled.assert_not_called()

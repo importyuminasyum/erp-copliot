@@ -1,6 +1,7 @@
 <script setup>
 import {ref,computed} from 'vue'
 import {withSuppliers,traceLayout} from '../../../frontend/src/traceLayout.ts'
+import FlowQuestion from './FlowQuestion.vue'
 import SplitPanel from './SplitPanel.vue'
 import Paper from './Paper.vue'
 import Space from './Space.vue'
@@ -12,10 +13,20 @@ const dimension=ref('2D'), original=ref('')
 const model=computed(()=>buildSpace(flow,progressModel(flow)))
 function pickDoc(doc){selected.value=doc;original.value=''}
 function pick(block){if(block.doc)pickDoc(block.doc);else toggle(block.id)}
+const marks=ref([])
 const pin=ref(null), selected=ref(flow.docs.find(d=>d.kind==='incoming_inspection')||flow.docs[0])
 const changes=computed(()=>progressModel(flow).events)
 const {suppliers,trace}=withSuppliers(flow)
 const graph={nodes:[...suppliers.map(s=>({...s,level:-1})),...trace.nodes],edges:trace.edges}
+const focus=computed(()=>pin.value?points.value.get(pin.value):null)
+const target=computed(()=>{
+  if(focus.value?.kind==='supplier')return {id:model.value.lotId,label:flow.lot+' · 공급사와 연결된 LOT 전체'}
+  return focus.value||{id:selected.value?.id,label:selected.value?.number||selected.value?.label}
+})
+function selectReference(id){
+  const d=flow.docs.find(doc=>doc.id===id)
+  if(d)pickDoc(d)
+}
 const layout=computed(()=>traceLayout(graph,pin.value))
 const points=computed(()=>{
   const map=new Map()
@@ -44,13 +55,13 @@ function toggle(id){pin.value=pin.value===id?null:id}
     <div class="tabs"><button v-for="d in ['2D','3D']" :key="d" :class="{primary:dimension===d}" @click="dimension=d">{{d}} 보기</button></div>
     <small>공급사·LOT·제품·고객을 선택하면 경로가 고정됩니다.</small>
     <div class="events"><button v-for="e in changes" :key="e.id+e.number" :class="{warn:e.late}" :title="e.why" @click="pickDoc(flow.docs.find(d=>d.id===e.id)||selected)">{{e.route}} · {{e.text}}</button></div>
-    <Space v-if="dimension==='3D'" :model="model" :active="selected?.id" :pinned="pin" :highlight="layout.pathNode" :edge-lit="layout.pathEdge" @pick="pick"/>
+    <Space v-if="dimension==='3D'" :model="model" :active="selected?.id" :pinned="pin" :marks="marks" :highlight="layout.pathNode" :edge-lit="layout.pathEdge" @pick="pick"/>
     <svg class="trace" v-else-if="graph.nodes.length" :viewBox="'0 0 '+width+' '+height" aria-label="LOT 영향 경로">
       <path v-for="edge in graph.edges" :key="edge.source+edge.target" :d="path(edge)" fill="none" stroke-width="3" stroke="#3aafc2"
         :opacity="layout.pathEdge(edge.source,edge.target)?1:.1"/>
       <g v-for="p in points.values()" :key="p.id" :transform="'translate('+p.x+','+p.y+')'"
         role="button" tabindex="0" :aria-label="p.label" @keydown.enter="toggle(p.id)" @click="toggle(p.id)" :opacity="layout.pathNode(p.id)?1:.28">
-        <rect x="-85" y="-27" width="170" height="54" rx="9" :fill="pin===p.id?'#0f766e':'#193651'" :stroke="pin===p.id?'white':'#5099b1'"/>
+        <rect x="-85" y="-27" width="170" height="54" rx="9" :fill="pin===p.id?'#0f766e':'#193651'" :stroke="marks.includes(p.id)?'#ffb428':pin===p.id?'white':'#5099b1'" :stroke-width="marks.includes(p.id)?5:1"/>
         <text text-anchor="middle" y="-5" font-size="11" fill="#96f5df">{{p.item_code||({supplier:'공급사',lot:'LOT',customer:'출하 고객',unit:'제품'}[p.kind])}}</text>
         <text text-anchor="middle" y="14" font-size="13" fill="white">{{p.label.length>21?p.label.slice(0,20)+'…':p.label}}</text>
         <title>{{p.label}}</title>
@@ -61,8 +72,9 @@ function toggle(id){pin.value=pin.value===id?null:id}
     <p v-if="flow.unavailable?.length" class="hint">일부 문서의 ERP 열람이 제한됐습니다.</p>
   </section>
 
+    <FlowQuestion v-if="target.id" :flow="flow" :focus="target.id" :label="target.label" :number="pin?'':original" @mark="marks=$event" @select="selectReference"/>
     <section class="card"><h2>연결 문서 {{flow.docs.length}}건</h2>
-      <div class="doclist"><button v-for="d in flow.docs" :key="d.id" :class="{active:d.id===selected?.id}" @click="pickDoc(d)">
+      <div class="doclist"><button v-for="d in flow.docs" :key="d.id" :class="{active:d.id===selected?.id,marked:marks.includes(d.id)}" @click="pickDoc(d)">
         <small>{{d.dept}} · {{d.label}}</small>{{d.number||d.status}}</button></div>
     </section>
     <template #panel>
@@ -83,3 +95,6 @@ function toggle(id){pin.value=pin.value===id?null:id}
     </template>
   </SplitPanel>
 </template>
+<style scoped>
+.marked{box-shadow:inset 0 0 0 3px #f0a222}
+</style>

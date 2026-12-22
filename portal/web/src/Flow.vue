@@ -26,7 +26,7 @@ function find(n=0){
 }
 function getLot(){if(lot.value.trim()) router.push({path:'/flow',query:{lot:lot.value.trim()}})}
 function load(){
-  if (route.query.ecn) return
+  if (session.mode==='local'||(route.query.ecn&&session.mode==='showcase')) return
   if (route.query.lot) return run(()=>api('batch/?'+new URLSearchParams({lot:route.query.lot})))
   if (number) return run(()=>api('workcases/flow/?'+new URLSearchParams({team:team.value,number})))
   run(()=>api('workcases/documents/?'+new URLSearchParams({team:team.value,q:q.value,offset:offset.value})))
@@ -47,9 +47,9 @@ async function ask() {
 onMounted(load)
 </script>
 <template>
-  <div class="heading"><div><p class="eyebrow">ERPNext · 직원별 열람 범위</p><h1>업무 흐름</h1></div>
-    <RouterLink v-if="number||route.query.lot||route.query.ecn" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
-  <Engineering v-if="route.query.ecn && session.mode!=='erp'"/>
+  <div class="heading"><div><p class="eyebrow">{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 직원별 열람 범위'}}</p><h1>업무 흐름</h1></div>
+    <RouterLink v-if="session.mode!=='local'&&(number||route.query.lot||route.query.ecn)" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
+  <Engineering v-if="session.mode==='local'||(route.query.ecn && session.mode==='showcase')"/>
   <div v-else-if="!number&&!route.query.lot" class="card">
     <div class="tabs"><button v-for="t in teams" :key="t" :class="{primary:t===team}" @click="team=t;q='';find()">{{t}}</button></div>
     <form class="filters" @submit.prevent="find()">
