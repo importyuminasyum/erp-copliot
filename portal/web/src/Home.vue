@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { session, api, useLoad, isERP, format, link } from './api'
+import ERPReviewStrip from './ERPReviewStrip.vue'
 import HandoffQueue from './HandoffQueue.vue'
 import { timing } from '../../../frontend/src/progressModel.ts'
 const {data:inbox,run,error,pending}=useLoad()
@@ -29,6 +30,12 @@ onMounted(load)
       <RouterLink class="button" to="/flow?all=1">전체 업무 흐름</RouterLink>
       <RouterLink class="button" to="/flow?view=3d">3D 흐름</RouterLink>
       <RouterLink class="button primary" to="/agent?today=1">오늘 할 일 묻기 →</RouterLink></div></div>
+  <ERPReviewStrip v-if="session.mode==='erp'"/>
+  <div class="line shortcuts" v-if="isERP()">
+    <RouterLink to="/agent?work=late">부서별 미처리·지연 분석 →</RouterLink>
+    <RouterLink to="/agent?work=requests">승인·인계 확인 →</RouterLink>
+    <RouterLink v-if="session.mode==='showcase'" to="/agent?work=review">재검사·출하 보류 요청 →</RouterLink>
+  </div>
   <HandoffQueue v-if="session.mode==='showcase'&&isERP()" compact/>
   <div v-if="isERP()" class="cols">
     <div v-if="pending" class="card">ERP에서 내 업무를 확인하고 있습니다…</div>
@@ -63,3 +70,7 @@ onMounted(load)
   <div class="line tip"><span>처음이라면 같은 그룹 번호의 두 부품을 비교해 보세요.</span>
     <RouterLink to="/measurements?q=117">Plate와 Cover 117 비교 →</RouterLink></div>
 </template>
+
+<style scoped>
+.shortcuts{justify-content:start;gap:8px 22px;padding:12px 16px;margin:-4px 0 18px;border-left:4px solid var(--teal);background:white;border-radius:8px;font-size:14px}
+</style>

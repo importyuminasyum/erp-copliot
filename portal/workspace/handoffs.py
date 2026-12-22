@@ -96,6 +96,11 @@ def flow_entry(row):
                 updated=row.updated)
 
 
+def flow_items(request):
+    current = latest(visible(request)).select_related("measurement__group")
+    return [flow_entry(row) for row in current]
+
+
 def evidence(measurement):
     path = failure_path(measurement)
     report = briefing(measurement, path)
@@ -124,8 +129,7 @@ def queue(request):
     rows = visible(request)
     if request.method == "GET":
         if request.query_params.get("flow") == "1":
-            current = latest(rows).select_related("measurement__group")
-            return reply({"items": [flow_entry(row) for row in current]})
+            return reply({"items": flow_items(request)})
         if request.query_params.get("open") == "1":
             rows = rows.filter(status__in=["pending", "approved"])
         return reply({"items": [entry(request, row) for row in rows]})

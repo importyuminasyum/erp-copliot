@@ -18,6 +18,11 @@ if NIST_ONLY and MODE == "erp":
     raise ImproperlyConfigured("Use local or showcase login for the NIST workspace.")
 PROFILE = ("nist-" if NIST_ONLY else "") + MODE
 STORE = BASE_DIR / ".state" / PROFILE
+if MODE == "erp" and os.getenv("PORTAL_DATA_ROOT"):
+    root = Path(os.environ["PORTAL_DATA_ROOT"])
+    if not root.is_absolute():
+        raise ImproperlyConfigured("PORTAL_DATA_ROOT requires an absolute directory")
+    STORE = root / PROFILE
 STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
 SECRET_KEY = os.environ.get("PORTAL_SECRET")
 if not SECRET_KEY:
@@ -74,6 +79,14 @@ if MODE == "erp":
         raise ImproperlyConfigured("PORTAL_ERP_URL (https) and PORTAL_TEAMS are required")
     os.environ.update(ERP_URL=os.environ["PORTAL_ERP_URL"], COPILOT_TEAM_ROLES=os.environ["PORTAL_TEAMS"])
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    if os.getenv("PORTAL_HOST"):
+        import re
+        host = os.environ["PORTAL_HOST"].strip().lower()
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*", host):
+            raise ImproperlyConfigured("PORTAL_HOST must be a single hostname")
+        ALLOWED_HOSTS = [host]
+        SECURE_SSL_REDIRECT = True
+        SECURE_HSTS_SECONDS = 3600
 elif MODE == "showcase":
     os.environ.update(ERP_URL="http://127.0.0.1:18348",
                       COPILOT_TEAM_ROLES="시연 설계,시연 생산,시연 구매,시연 품질,시연 영업")

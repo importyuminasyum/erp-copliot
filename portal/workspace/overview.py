@@ -11,12 +11,13 @@ from app.flow.workcase_model import read, valid_number
 from app.home_assignments import GUIDE, _due as task_due, _sender
 from app.home_pending import OPEN, _due, _evidence
 from .events import record
+from .progress import classify, summarize
 from .directory import directory, list_fields
 from .views import employee_view
 
 PAGE = 4
 ORDER = ("설계", "구매", "품질", "생산", "영업")
-STATUSES = {"Completed":"완료", "Closed":"마감", "Stopped":"중지", "Accepted":"합격",
+STATUSES = {"Pending Approval":"승인 대기", "Awaiting Approval":"승인 대기", "Completed":"완료", "Closed":"마감", "Stopped":"중지", "Accepted":"합격",
             "Rejected":"불합격", "Pending":"판정 대기", "To Bill":"청구 전",
             "To Receive":"입고 대기", "To Receive and Bill":"입고·청구 대기",
             "In Process":"진행 중", "Not Started":"시작 전", "On Hold":"보류",
@@ -32,12 +33,17 @@ def describe(team, doc, today):
         label = "상태 미확인"
     elif state == 2:
         label = "취소"
+    elif doc.get("workflow_state") in ("Pending Approval", "Awaiting Approval", "승인 대기"):
+        label = "승인 대기"
+        due = _due(team, doc)
     elif state == 0:
         label = "제출 전"
         due = _due(team, doc)
     else:
         label = STATUSES.get(doc.get("status"), "제출됨")
-        if team in OPEN and (evidence := _evidence(team, 1, doc)):
+        if label == "승인 대기":
+            due = _due(team, doc)
+        elif team in OPEN and (evidence := _evidence(team, 1, doc)):
             label = evidence[0]
             due = _due(team, doc)
     return {"number":doc["name"], "team":team, "status":label,
@@ -141,13 +147,19 @@ def listing(request, areas, offset, size, query):
     except (ERPError, KeyError, httpx.HTTPError):
         limited = True
     for row in rows:
-        due = shared.get((row["team"],row["number"]),{}).get("handoff_due")
+        shared_row = shared.get((row["team"],row["number"]),{})
+        due = shared_row.get("handoff_due")
+        if row["status"] == "승인 대기":
+            row["approval_due"] = shared_row.get("approval_due") or ""
         if due and not any(t["label"]=="인계 대기" and t["due"]==due for t in row["tasks"]):
             row["tasks"].append({"label":"인계 대기", "due":due, "late":due<today.isoformat(), "shared":True})
-    late = sum(row["late"] or any(t["late"] for t in row["tasks"]) for row in rows)
+        row["progress"] = classify(row, today)
+    for group in groups:
+        group["metrics"] = summarize(group["rows"])
+    metrics = summarize(rows)
     return {"groups":groups, "tasks_limited":limited, "today":today.isoformat(), "offset":offset,
-            "size":size, "count":len(rows), "open_count":len(index), "late":late, "query":query,
-            "published":published, "warning":warning}
+            "size":size, "count":len(rows), "open_count":len(index), "late":metrics["late"], "metrics":metrics, "query":query,
+            "published":published, "warning":warning, "partial":bool(limited or any(g["notice"] or g["more"] for g in groups))}
 
 
 def overview(request, offset=0, query=""):

@@ -17,6 +17,7 @@ from app.agent.compare import compare_document
 from .events import record
 from . import drawings
 from .overview import overview
+from .progress import explain as explain_progress
 from .views import compare_upload, employee_view, inspect_pages, inspection_result, pdf_pages, upload
 
 HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
@@ -82,8 +83,40 @@ def employee_answer(request, text, scope):
     if scope == "overview":
         data = overview(request)
         return message("ERPNext · 전체 업무 흐름",
-                       "다섯 부서의 진행 목록입니다. ‘열기’ 표시가 있는 문서에서 연결된 업무를 볼 수 있습니다.",
+                       explain_progress(data, text),
                        overview=data)
+    if scope == "requests":
+        from .approvals import accessible_requests
+        from . import handoffs, nist_case
+        demo = nist_case.enabled()
+        compact = re.sub(r"\s+", "", text)
+        specific = re.search("재검사|출하보류", compact)
+        changes = [] if specific or "접수" in compact else accessible_requests(request)
+        rows = handoffs.flow_items(request) if demo else []
+        if specific and not ("재검사" in compact and "출하보류" in compact):
+            kind = "hold" if "출하보류" in compact else "reinspect"
+            rows = [r for r in rows if r["kind"] == kind]
+        for label, state in [("반려","rejected"),("승인대기","pending"),("접수대기","approved"),
+                             ("접수완료","received"),("취소","cancelled")]:
+            if label in compact:
+                rows = [r for r in rows if r["status"] == state]
+                changes = [r for r in changes if r["status"] == state]
+                break
+        pending = sum(r["status"] == "pending" for r in changes)
+        lines = []
+        if not specific and "접수" not in compact:
+            lines.append(f"열람 가능한 최근 ERP 변경 요청 {len(changes)}건 중 승인 대기 {pending}건입니다.")
+        if demo:
+            lines.append(f"시연 인계 {len(rows)}건 · 실제 ERP 미반영")
+        if not lines and not specific:
+            lines.append("이 모드에는 시연 인계 내역이 없습니다.")
+        if specific:
+            lines.append("새 요청은 불합격 항목에서 근거와 담당 부서를 확인하고 직접 확정하세요." if demo else
+                         "사내 모드의 ERP 변경은 성적서 원본과 승인 권한을 확인한 뒤 진행합니다.")
+        record(request, "처리 현황 질문", "조회")
+        return message("승인·인계 현황", "\n".join(lines), handoffs=rows,
+                       changes=[{k:r[k] for k in ("id","document","lot","status")} for r in changes[:5]],
+                       request_mode=True)
     if scope:
         result = inbox_chat.answer(request.erp, scope)
         if "error" in result:
@@ -95,6 +128,20 @@ def employee_answer(request, text, scope):
 
 def message(source, text, **kwargs):
     return Response({"source": source, "text": text, **kwargs})
+
+
+def product_term(text):
+    """Parse a single identifier only. Resolve actual matches using the flow's provider."""
+    query = re.sub(r"\s*(?:전체\s*이력|제품\s*이력|제품\s*검색|이력|영향\s*경로|관련\s*문서|조회|검색|찾아|보여|알려)(?:해)?\s*(?:줘|주세요)?[?.!]*$", "", text.strip(), flags=re.I)
+    query = re.sub(r"\s*(?:전체\s*이력|제품\s*이력|이력|영향\s*경로|관련\s*문서|조회|검색)$", "", query).strip()
+    if not 1 <= len(query) <= 140:
+        return None
+    if query != text.strip() and re.search(r"제품\s*이력|제품\s*검색", text) and query != "제품":
+        return query
+    if re.fullmatch(r"(?:제품명|품번|품명|시리얼(?:\s*번호)?|LOT|EC[NR]|S/N|SERIAL)(?:\s*(?:NO\.?|번호))?[\s:#]+[\w가-힣][\w가-힣 ./-]*", query, re.I):
+        return query
+    if re.fullmatch(r"(?=[\w./-]*\d)[a-zA-Z0-9]+(?:[._/-][a-zA-Z0-9]+)+", query):
+        return query
 
 
 @api_view(["POST"])
@@ -110,7 +157,8 @@ def chat(request):
     explaining = re.search(r"절차|사용법|방법|어떻게|기능|메뉴|가이드|뜻|차이|뭐야|설명|이란", compact)
     if drawings.TERM.search(text) and re.search(r"찾는법|조회방법|여는법|보는법|사용법", compact):
         return message("업무 안내", "‘최근 작업 도면’ 또는 ‘JM-3 도면’처럼 입력하세요. 결과에서 원본 보기와 업무 흐름을 열 수 있습니다.")
-    whole = re.search(r"(?:전체|전사|모든부서|타부서|다른부서|부서별|부서간|각부서).*(?:흐름|진행|현황|업무|상황|문서|지연|인계)|(?:업무흐름|진행상황|업무현황|인계지연|전체흐름)", compact)
+    progress_query = re.search(r"(?:부서|설계|구매|품질|생산|영업).*(?:지연|진행률|완료율|미처리|인계|진행상황)|승인지연|부서별진행률", compact)
+    whole = progress_query or re.search(r"(?:전체|전사|모든부서|타부서|다른부서|부서별|부서간|각부서).*(?:흐름|진행|현황|업무|상황|문서|지연|인계)|(?:업무흐름|진행상황|업무현황|인계지연|전체흐름)", compact)
     if re.search(r"엑셀|xlsx", compact, re.I) and re.search(r"입력|양식|옮기|전처리|채우|채워|복사|변환|매핑|붙여", compact):
         return message("엑셀 전처리", "채울 양식을 먼저 선택하고 원본 표나 텍스트를 연결하세요.", sheet=True)
     if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole):
@@ -119,11 +167,23 @@ def chat(request):
     if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
         return message("업무 안내", "채팅으로 변경을 실행하지 않습니다. 성적서 파일을 첨부해 검사한 뒤 변경 요청에서 승인 절차를 진행하세요.")
     from . import nist_case
+    if hasattr(request, "erp") and re.search(r"재검사|출하보류|변경요청|요청현황|반려된요청|승인대기|접수대기|접수완료|인계요청", compact) and not progress_query:
+        return employee_answer(request, text, "requests")
     summary = nist_case.answer(text)
     if summary:
         record(request, "NIST 통합 시연", "제품 이력 확인")
         return message("NIST 실측 · 가상 제품 이력", summary,
                        related={"path": "/flow", "query": {"productSearch": nist_case.CODE}})
+    if hasattr(request, "erp") and not whole and not drawings.lookup(text):
+        term = product_term(text)
+        if term:
+            from .products import candidates
+            from .product_keys import Query
+            result = candidates(request, Query({"q": term}))
+            choices = result["candidates"]
+            summary = f"‘{term}’과 일치하는 제품 {len(choices)}건입니다." if choices else f"현재 열람 범위에서 ‘{term}’에 연결된 제품을 찾지 못했습니다."
+            return message("제품 통합 검색", summary + " " + (result["warning"] or ""),
+                           products=choices[:8], term=term)
     scope = "overview" if whole else inbox_chat.intent(text)
     if scope or drawings.lookup(text):
         if not hasattr(request, "erp"):

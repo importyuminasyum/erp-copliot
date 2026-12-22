@@ -114,7 +114,7 @@ function reset(clear=true){
   emit('active',false)
   if(clear){q.value='';kind.value='auto'}
 }
-async function search(){
+async function search(preferred){
   reset(false)
   if(!q.value.trim())return
   const id=run
@@ -123,7 +123,9 @@ async function search(){
     const found=await api('products/?'+new URLSearchParams({kind:kind.value,q:q.value.trim()}))
     if(run!==id)return
     results.value=found
-    if(found.candidates.length===1)await choose(found.candidates[0])
+    const match=preferred?.productId&&found.candidates.find(r=>r.id===preferred.productId&&r.dataset===preferred.dataset)
+    if(match)await choose(match)
+    else if(found.candidates.length===1)await choose(found.candidates[0])
   }catch(e){if(run===id)error.value=e.message}
   finally{if(run===id)busy.value=''}
 }
@@ -152,7 +154,7 @@ onMounted(()=>{
   const initial=route.query.productSearch||window.history.state?.productSearch
   if(typeof initial==='string'&&initial){
     q.value=initial.slice(0,140)
-    search()
+    search(route.query)
   }
 })
 const warnings=computed(()=>[...new Set([results.value?.warning,history.value?.warning].filter(Boolean))])
@@ -187,6 +189,15 @@ function linked(d){
 function filterSource(){
   stage.value=within.value=''
   onlyHits.value=false
+}
+const keys=computed(()=>['code','ecn','ecr','lot','serial'].flatMap(field=>
+  (history.value?.aliases?.[field]||[]).map(value=>({field,value}))))
+const aliasesExpanded=ref(false)
+function followKey(key){
+  kind.value=key.field
+  q.value=key.value
+  aliasesExpanded.value=false
+  search({productId:choice.value.id,dataset:choice.value.dataset})
 }
 const hits=computed(()=>entries.value.filter(matched))
 const summary=computed(()=>{
@@ -279,6 +290,12 @@ async function open(d){
       <section class="card product-map">
         <div class="line"><h2>{{history.name}} <span v-if="history.code&&!history.name.includes(history.code)">· {{history.code}}</span></h2>
           <span class="badge">{{reason(choice)}}</span></div>
+        <div v-if="isERP()&&keys.length" class="product-keys" aria-label="연결 번호로 다시 추적">
+          <button v-for="k in keys.slice(0,aliasesExpanded?undefined:7)" :key="k.field+k.value"
+            :aria-pressed="choice.matches.some(m=>m.kind===k.field&&m.value===k.value)"
+            @click="followKey(k)">{{fieldLabels[k.field]}} {{k.value}}</button>
+          <button v-if="keys.length>7" @click="aliasesExpanded=!aliasesExpanded">{{aliasesExpanded?'접기':'+ '+(keys.length-7)+'개'}}</button>
+        </div>
         <CaseJourney v-if="journey" :product="history" :stage="stage" :dim="dim" @pick="pick"/>
         <small v-if="batch&&showPath" class="source-label">{{session.mode==='showcase'?'전용 ERPNext · 가상 시연 데이터':'ERPNext · 현재 계정의 생산·출하 기록'}}</small>
         <p v-if="batchNote" class="tip" role="status">{{batchNote}}</p>
@@ -391,6 +408,9 @@ async function open(d){
 </template>
 
 <style scoped>
+.product-keys{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+.product-keys button{padding:5px 9px;font-size:12px;min-height:30px;overflow-wrap:anywhere}
+.product-keys button[aria-pressed=true]{border-color:#288982;color:#00635d;background:#e5f6f3}
 .failed-row{cursor:pointer;background:#fff5f0}
 .failed-row:hover{background:#ffe9df}
 .failed-row .badge{min-height:32px;white-space:nowrap}

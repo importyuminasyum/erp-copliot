@@ -19,10 +19,7 @@ def source(request):
     return "erp", origin, Access(request)
 
 
-@never_cache
-@api_view(["GET"])
-def search(request):
-    query = Query(request.query_params)
+def candidates(request, query):
     dataset, origin, provider = source(request)
     items, warning = provider.search(query)
     for item in items:
@@ -31,7 +28,13 @@ def search(request):
     if demo:
         items.append(demo)
     record(request, "제품 검색", f"{len(items)}건")
-    return Response({"candidates": items, "warning": warning})
+    return {"candidates": items, "warning": warning}
+
+
+@never_cache
+@api_view(["GET"])
+def search(request):
+    return Response(candidates(request, Query(request.query_params)))
 
 
 @never_cache

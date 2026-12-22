@@ -30,10 +30,12 @@ def directory():
             datetime.fromisoformat(modified)
             due = entry.get("due") or ""
             handoff = entry.get("handoff_due") or ""
+            approval = entry.get("approval_due") or ""
             if (team not in ROOTS or not valid_number(name) or status not in STATES
-                    or (team, name) in result or (due and not _due(due)) or (handoff and not _due(handoff))):
+                    or (team, name) in result or (due and not _due(due)) or (handoff and not _due(handoff))
+                    or (approval and not _due(approval))):
                 raise ValueError
-            result[team,name] = {"status":status, "modified":modified, "due":due, "handoff_due":handoff}
+            result[team,name] = {"status":status, "modified":modified, "due":due, "handoff_due":handoff, "approval_due":approval}
         return result, published, ""
     except (OSError, KeyError, TypeError, AttributeError, ValueError):
         return {}, "", "공통 진행 목록을 읽지 못했습니다. ERP가 제공한 목록만 표시합니다."

@@ -2,6 +2,7 @@
 import {nextTick,onMounted,ref} from 'vue'
 import {api,isERP,link,session} from './api'
 import DocumentResult from './DocumentResult.vue'
+import RequestAnswer from './RequestAnswer.vue'
 import Overview from './Overview.vue'
 import SheetEditor from './SheetEditor.vue'
 
@@ -9,7 +10,7 @@ const {initial}=defineProps({initial:String})
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름',...(session.mode==='showcase'?['SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 function attach(value){
   file.value=value
   mode.value='auto';kind.value=number.value=error.value=''
@@ -84,6 +85,12 @@ onMounted(()=>{if(initial)send(initial)})
             <div class="line"><button v-if="row.preview" @click="emit('preview',row)">원본 보기</button>
               <span v-else>미리보기 미지원</span><RouterLink :to="link(row)">업무 흐름 →</RouterLink></div>
           </div>
+          <RequestAnswer v-if="m.request_mode" :answer="m"/>
+          <RouterLink class="task" v-for="r in m.products" :key="r.dataset+r.id"
+            :to="{path:'/flow',query:{productSearch:m.term,productId:r.id,dataset:r.dataset}}">
+            <b>{{r.name}} · {{r.code}} →</b>
+            <small>{{r.matches.map(x=>x.value).join(' · ')}} · 제품 이력과 연결 문서</small>
+          </RouterLink>
           <Overview v-if="m.overview" :data="m.overview" compact/>
           <SheetEditor v-if="m.sheet" :initial="m.file" @updated="emit('updated')"/>
           <DocumentResult v-if="m.result" :result="m.result" :file="m.file" @updated="emit('updated')"/>

@@ -53,5 +53,7 @@ export function provideFlowHandoffs(dim){
     document.removeEventListener('visibilitychange',sync)
     window.removeEventListener('focus',sync)
   })
-  provide(key,{items,dim,error,pending,reload,submitted})
+  const flow={items,dim,error,pending,reload,submitted}
+  provide(key,flow)
+  return flow
 }

@@ -6,6 +6,8 @@ const {row}=defineProps({row:Object})
   <small :class="{warn:row.status==='불합격'}">{{row.status}}</small>
   <small v-if="row.due" :class="{warn:row.late}">{{row.late?'기한 지남':'기한'}} {{row.due}}</small>
   <small v-for="(t,i) in row.tasks" :key="i" :class="{warn:t.late}">{{t.shared?'공유 · ':''}}{{t.label}} · {{t.due||'기한 미지정'}} {{t.late?'지연':''}}</small>
+  <small v-if="row.approval_due" :class="{warn:row.progress.approval_late}">승인 기한 {{row.approval_due}}</small>
+  <small v-if="row.progress.state==='open'" class="action">{{row.progress.action}}<strong v-if="row.progress.days"> · {{row.progress.days}}일 경과</strong></small>
   <div class="foot">
     <small>{{row.modified?'수정 '+row.modified:''}}</small>
     <span v-if="row.can_open">열기 →</span>
@@ -17,6 +19,8 @@ const {row}=defineProps({row:Object})
   </div>
 </template>
 <style scoped>
+.action{color:var(--teal);font-weight:650;margin-top:6px}
+.action strong{display:inline;color:#a0341b}
 b{display:block;margin-bottom:4px}
 small{font-size:13px}
 .foot{display:flex;align-items:center;gap:4px;justify-content:space-between;flex-wrap:wrap;margin-top:9px}

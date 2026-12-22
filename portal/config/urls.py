@@ -14,7 +14,21 @@ def shell(request):
     return FileResponse(index.open("rb"), content_type="text/html")
 
 
+@require_safe
+def ready(request):
+    from django.db import DatabaseError, connection
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM workspace_activity LIMIT 1")
+            cursor.execute("SELECT 1 FROM workspace_failurerequest LIMIT 1")
+        ok = (settings.DIST / "index.html").is_file() and any((settings.DIST / "assets").glob("index-*.js"))
+    except (DatabaseError, OSError):
+        ok = False
+    return JsonResponse({"ready": ok}, status=200 if ok else 503)
+
+
 urlpatterns = [
+    path("ready/", ready),
     path("api/session/", Session.as_view()),
     path("api/", include("quality.urls")),
     path("api/", include("workspace.urls")),

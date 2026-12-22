@@ -67,9 +67,7 @@ def visible(request, row):
         set(row.teams).intersection(request.employee["teams"]))
 
 
-@api_view(["GET"])
-@employee_view
-def queue(request):
+def accessible_requests(request):
     query = ChangeRequest.objects.order_by("-pk")
     if not request.employee.get("can_approve"):
         query = query.filter(owner=request.user)
@@ -85,7 +83,13 @@ def queue(request):
         rows.append(entry(request, row))
         if len(rows) >= 30:
             break
-    return Response({"writable": writable(request), "items": rows})
+    return rows
+
+
+@api_view(["GET"])
+@employee_view
+def queue(request):
+    return Response({"writable": writable(request), "items": accessible_requests(request)})
 
 
 @api_view(["POST"])

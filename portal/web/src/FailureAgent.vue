@@ -3,7 +3,7 @@ import {ref} from 'vue'
 import HandoffForm from './HandoffForm.vue'
 import {api} from './api'
 
-const props=defineProps({report:Object,row:Object,handoffs:Array})
+const props=defineProps({report:Object,row:Object,handoffs:Array,embedded:Boolean})
 defineEmits(['focus'])
 const question=ref(''),answer=ref(null),pending=ref(false),error=ref('')
 async function ask(){
@@ -28,14 +28,16 @@ async function ask(){
     <div class="intro"><h2>불합격 분석</h2><small>{{report.method}}</small></div>
     <div class="finding">
       <div class="head"><span>실측 · NIST</span><b>불합격 사유</b>
-        <button class="focus" @click="$emit('focus','fail')">원본 근거 →</button>
+        <RouterLink v-if="embedded" :to="'/measurements/'+row.id">원본 근거 →</RouterLink>
+        <button v-else class="focus" @click="$emit('focus','fail')">원본 근거 →</button>
       </div>
       <p>{{report.finding.reason}}</p>
       <RouterLink :to="{path:'/measurements',query:{part:row.part,group_id:row.group,characteristic_status:'FAIL'}}">{{report.finding.group}} →</RouterLink>
     </div>
     <div class="scenario">
       <div class="head"><span>가상 시나리오</span><b>완제품과 출하 고객</b>
-        <button class="focus" @click="$emit('focus','customer')">가상 전표 →</button>
+        <RouterLink v-if="embedded" :to="'/flow?failure='+row.id">영향 경로 →</RouterLink>
+        <button v-else class="focus" @click="$emit('focus','customer')">가상 전표 →</button>
       </div>
       <p>{{report.impact.text}}</p>
       <small>{{report.impact.limit}}</small>

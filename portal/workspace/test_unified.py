@@ -135,6 +135,33 @@ class UnifiedAgentTests(TestCase):
         self.assertTrue(pages[0]["groups"][0]["more"])
         self.assertFalse(pages[1]["groups"][0]["more"])
 
+    def test_agent_progress_uses_same_scope_and_counts(self):
+        self.erp.get_list.side_effect = ERPPermissionError("denied")
+        with self.settings(PROGRESS_DIRECTORY=settings.BASE_DIR/"workspace"/"showcase_progress.json"):
+            data = self.client.get("/api/workcases/overview/").json()
+            result = self.chat("부서별 지연 현황").json()
+            self.assertEqual(data["metrics"], result["overview"]["metrics"])
+            self.assertEqual(data["metrics"]["late"], data["late"])
+            self.assertIn(f"기한 경과 {data['late']}건", result["text"])
+            self.assertEqual(data["open_count"], 0)
+            self.assertNotIn("owner", result["text"])
+
+    def test_explicit_deadlines_and_unknowns(self):
+        from datetime import date
+        from .progress import classify, summarize
+        today = date(2026, 12, 22)
+        def build(status, **extra):
+            row = {"status":status, "due":"", "tasks":[], **extra}
+            return {"progress": classify(row, today)}
+        rows = [build("상태 미확인"), build("취소"), build("제출됨"), build("완료"),
+                build("승인 대기", approval_due="2026-12-21"),
+                build("완료", tasks=[dict(label="인계 대기", due="2026-12-20", late=True)])]
+        totals = summarize(rows)
+        self.assertEqual((totals["percent"], totals["late"], totals["unknown"]), (33, 2, 2))
+        self.assertEqual((totals["approval_late"], totals["handoff_late"]), (1,1))
+        self.assertIsNone(summarize(rows[:3])["percent"])
+        self.assertFalse(build("승인 대기")["progress"]["approval_late"])
+
     def test_erp_list_fallback_is_minimal(self):
         def keys(kind,fields,**kw):
             if fields!=["name"]:

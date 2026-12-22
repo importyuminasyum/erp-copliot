@@ -91,6 +91,15 @@ class ProductTests(TestCase):
         self.assertFalse(self.find("ECN-15"))
         self.assertFalse(self.find("SN-12"))
 
+    def test_chat_reuses_product_search_for_all_six_keys(self):
+        for term in ["제품명 서보 모터", "품번 AX-5", "ECN No. 155", "ecr-146", "LOT-77", "시리얼 번호 SN-123"]:
+            response = self.client.post("/api/agent/chat/", {"question":term+" 이력 조회"}, format="json")
+            self.assertEqual(response.status_code, 200)
+            result = response.json()
+            self.assertIn("AX-5", [item["id"] for item in result["products"]], term)
+            self.assertNotIn("documents", result)
+        self.assertFalse(self.client.post("/api/agent/chat/", {"question":"ECN-15"}, format="json").json()["products"])
+
     def test_recheck_parent_and_doc_on_open(self):
         docs = {d["number"]:d for d in self.history()}
         self.assertNotIn("preview", docs["Q-DRAFT"])

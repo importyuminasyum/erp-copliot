@@ -11,6 +11,7 @@ import Overview from './Overview.vue'
 import {provideFlowHandoffs} from './flowHandoffs'
 import ProductSearch from './ProductSearch.vue'
 const productActive=ref(false)
+import ERPReviewStrip from './ERPReviewStrip.vue'
 import Trace from './Trace.vue'
 const route=useRoute(),router=useRouter()
 const initial=session.user.teams.map(t=>t.replace(/^시연 /,'')).find(t=>teams.includes(t))
@@ -55,7 +56,7 @@ async function ask() {
 onMounted(load)
 </script>
 <template>
-  <div class="heading"><div><p class="eyebrow">{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 부서별 문서 진행 상황'}}</p><h1>업무 흐름</h1></div>
+  <div class="heading flow-heading"><div><p class="eyebrow">{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 부서별 문서 진행 상황'}}</p><h1>업무 흐름</h1></div>
     <div class="line" v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn">
       <button v-for="m in ['2D','3D']" :key="m" :class="{primary:dim===m}" :aria-pressed="dim===m" @click="dim=m">{{m}} 보기</button>
     </div>
@@ -64,7 +65,7 @@ onMounted(load)
   <ProductSearch v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn" :dim="dim" @active="productActive=$event"/>
   <template v-if="!productActive">
   <Engineering v-if="session.mode==='local'||(route.query.ecn && session.mode==='showcase')"/>
-  <div v-else-if="!number&&!route.query.lot" class="card">
+  <div v-else-if="!number&&!route.query.lot" class="card find-panel">
     <div class="tabs"><RouterLink class="button" :class="{primary:all}" :to="{path:'/flow',query:{all:'1',view:dim.toLowerCase()}}">전체 흐름</RouterLink>
       <button v-for="t in teams" :key="t" :class="{primary:!all&&t===team}" @click="team=t;q='';find()">{{t}}</button></div>
     <form class="filters" @submit.prevent="find()">
@@ -78,6 +79,7 @@ onMounted(load)
   </div>
   <p v-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>
   <p v-if="pending">ERP 문서와 연결 관계를 확인하고 있습니다…</p>
+  <ERPReviewStrip v-if="session.mode==='erp'&&(data?.docs||data?.groups&&(all||team==='품질'))" :lot="route.query.lot"/>
   <Overview v-if="data?.groups" class="card" :data="data" :dim="dim"/>
   <Trace v-if="data?.docs" :flow="data" :initial-dimension="dim"/>
   <template v-if="data?.steps">
@@ -118,3 +120,15 @@ onMounted(load)
   </template>
   </template>
 </template>
+
+<style scoped>
+.flow-heading{margin-bottom:12px}
+.find-panel{display:grid;gap:10px;padding:12px 16px;margin-bottom:12px}
+.find-panel .filters{margin:0}
+@media(min-width:1080px){
+  .find-panel{grid-template-columns:minmax(0,4fr) minmax(0,5fr)}
+  .find-panel .tabs{grid-column:1/-1}
+  .find-panel :is(input,button,.button){padding:7px 12px;min-height:35px}
+  .find-panel .filters>input{flex:1 1 155px}
+}
+</style>

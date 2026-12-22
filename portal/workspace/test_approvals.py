@@ -58,6 +58,18 @@ class ApprovalTests(TestCase):
         self.assertFalse(ChangeRequest.objects.exists())
         self.erp.set_batch_disabled.assert_not_called()
 
+    def test_agent_queue_respects_erp_visibility_and_is_read_only(self):
+        def ask():
+            return self.client.post("/api/agent/chat/", {"question":"변경 요청 현황"}, format="json").json()
+        self.assertEqual(self.propose().status_code, 201)
+        self.assertEqual(ask()["changes"][0]["status"], "pending")
+        self.login("other", approve=True, team="영업")
+        self.assertEqual(ask()["changes"], [])
+        self.login("manager", approve=True)
+        self.erp.get_doc.side_effect = ERPPermissionError("denied")
+        self.assertEqual(ask()["changes"], [])
+        self.erp.set_batch_disabled.assert_not_called()
+
     def test_evidence_and_duplicates(self):
         self.assertEqual(self.propose(passed=True).status_code, 422)
         self.batch["item"] = "other"

@@ -8,21 +8,29 @@ import {makeSpace} from './caseSpace'
 import ProgressEntry from './ProgressEntry.vue'
 const {data,compact,dim}=defineProps({data:Object,compact:Boolean,dim:String})
 const router=useRouter()
-const onlyLate=ref(false),onlyOpen=ref(false)
+const onlyLate=ref(false),onlyOpen=ref(false),focus=ref(''),bucket=ref('')
+const filtered=computed(()=>data.groups.filter(g=>!focus.value||g.team===focus.value))
+const filters=[['open','미처리'],['approval','승인 대기'],['handoff','인계 대기'],['approval_late','승인 지연'],['handoff_late','인계 지연']]
+function clear(){focus.value=bucket.value='';onlyLate.value=onlyOpen.value=false}
 const single=computed(()=>data.groups.length===1)
-const overdue=row=>row.late||row.tasks.some(t=>t.late)
-const matches=row=>(!onlyLate.value||overdue(row))&&(!onlyOpen.value||row.can_open)
+const overdue=row=>row.progress.days>0
+const matches=row=>(!bucket.value||row.progress.state===bucket.value||row.progress[bucket.value])&&(!onlyLate.value||overdue(row))&&(!onlyOpen.value||row.can_open)
 const model=computed(()=>{
   const areas={설계:'design',구매:'supply',품질:'quality',생산:'product',영업:'sales'}
-  const nodes=data.groups.flatMap(g=>g.rows.filter(matches).map(row=>({
+  const nodes=filtered.value.flatMap(g=>g.rows.filter(matches).map(row=>({
     area:areas[g.team],id:g.team+'-'+row.number,kind:'doc',dept:g.team,
     title:(row.can_open?'':'🔒 ')+row.number,detail:row.status+(row.can_open?'':' · 목록만'),
-    search:[g.team,row.status,row.number].join(' '),locked:!row.can_open,
-    status:overdue(row)||row.status==='불합격'?'issue':row.status==='제출 전'?'attention':'record',
+    search:[g.team,row.status,row.number,row.progress.action].join(' '),locked:!row.can_open,
+    status:overdue(row)||row.status==='불합격'?'issue':row.progress.state==='open'?'attention':'record',
     row
   })))
   const model=makeSpace(nodes,[])
-  for(const zone of model.zones) zone.title=zone.blocks[0].dept
+  for(const zone of model.zones){
+    zone.title=zone.blocks[0].dept
+    const late=zone.blocks.filter(n=>overdue(n.row)).length
+    zone.detail=late?'지연 '+late+'건':zone.blocks.length+'건'
+    if(late)zone.color='#ffa68c'
+  }
   return model
 })
 function open(n){
@@ -35,7 +43,7 @@ function page(offset){
 </script>
 <template>
   <section class="overview" :class="{single}">
-    <div class="line">
+    <div class="line overview-title">
       <h2>{{single?data.groups[0].team+' · '+data.groups[0].title+' 목록':'전체 업무 흐름'}}</h2>
       <RouterLink v-if="compact" :to="page(0)">전체 화면에서 보기 →</RouterLink>
     </div>
@@ -46,23 +54,36 @@ function page(offset){
         <label><input type="checkbox" v-model="onlyLate">기한 지난 문서만</label>
       </div>
     </div>
-    <small>{{dim==='3D'?'문서를 선택해 연결된 흐름을 확인하세요.':'부서별 진행 상황은 목록에서 확인하세요. ‘열기’가 표시된 문서만 선택할 수 있습니다.'}}</small>
-    <small v-if="data.published">공통 목록 기준일 {{data.published}} · 문서 열기는 현재 ERP 권한을 따릅니다.</small>
+    <div class="scoreboard" v-if="!single" aria-label="부서별 문서 처리 현황">
+      <button v-for="g in data.groups" :key="g.team" :aria-pressed="focus===g.team"
+        :class="{urgent:g.metrics.late}" @click="focus=focus===g.team?'':g.team">
+        <b>{{g.team}}</b><strong>{{g.metrics.percent==null?'집계 전':g.metrics.percent+'%'}}</strong>
+        <i><i :style="{width:(g.metrics.percent||0)+'%'}"/></i>
+        <small>미처리 {{g.metrics.open}} · 지연 {{g.metrics.late}}</small>
+        <small>완료 {{g.metrics.done}} · 미확인 {{g.metrics.unknown}}</small>
+      </button>
+    </div>
+    <div class="work-filter">
+      <button v-for="[key,label] in filters" :key="key" :aria-pressed="bucket===key" :class="{active:bucket===key}"
+        @click="bucket=bucket===key?'':key">{{label}} {{data.metrics[key]}}</button>
+      <button v-if="bucket||focus||onlyOpen||onlyLate" @click="clear">필터 초기화</button>
+    </div>
+    <small>현재 페이지의 완료율 · 중지·취소 {{data.metrics.excluded}}건과 미확인 {{data.metrics.unknown}}건 제외 · 원본은 ERP 권한 기준 <span v-if="data.published">· 공통 목록 {{data.published}}</span></small>
     <p v-if="data.warning" class="hint">{{data.warning}}</p>
     <p v-if="data.tasks_limited" class="hint">일부 배정·인계 정보를 확인할 수 없어 확인된 기한만 집계했습니다.</p>
-    <HandoffTrail v-if="!compact" :department="single?data.groups[0].team:''"/>
+    <HandoffTrail v-if="!compact" :department="single?data.groups[0].team:focus"/>
     <template v-if="dim==='3D'">
       <p v-if="!model.zones.length" class="muted">표시할 문서가 없습니다.</p>
-      <Space v-else :model="model" @pick="open"/>
+      <Space v-else :legend="['문서','','미처리','지연·불합격']" :model="model" @pick="open"/>
       <small>부서별 문서를 표시합니다. 자물쇠가 있는 문서는 목록에서만 볼 수 있습니다. 연결 근거는 열 수 있는 문서에서 확인하세요.</small>
     </template>
-    <div v-else class="departments">
-      <div v-for="g in data.groups" :key="g.team" class="department">
+    <div v-else class="departments" :class="{focused:focus}">
+      <div v-for="g in filtered" :key="g.team" class="department">
         <RouterLink v-if="!single" class="section-link" :to="{path:'/flow',query:{team:g.team,q:data.query}}">{{g.team}} · {{g.title}} →</RouterLink>
         <small v-if="g.notice" class="warn">{{g.notice}}</small>
         <small v-if="!g.rows.length&&!g.notice">{{data.query?'검색 결과 없음':'이 페이지에 문서 없음'}}</small>
         <small v-if="g.rows.length&&!g.rows.some(matches)">필터에 맞는 문서 없음</small>
-        <div :class="{doclist:single}">
+        <div :class="{doclist:single||focus}">
           <template v-for="row in g.rows.filter(matches)" :key="row.number">
             <RouterLink v-if="row.can_open" class="entry" :class="{late:overdue(row)}" :to="link(row)">
               <ProgressEntry :row="row"/>
@@ -81,6 +102,25 @@ function page(offset){
   </section>
 </template>
 <style scoped>
+.overview.card{padding:16px}
+.overview-title+.summary{margin-top:0}
+@container(min-width:960px){
+  .overview-title{float:left;min-height:42px;margin-right:18px}
+  .scoreboard{clear:both}
+}
+.scoreboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));gap:8px;margin:10px 0}
+.scoreboard button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:5px;padding:12px;background:#f4f9fa;border-color:#d3e6e6}
+.scoreboard strong{color:var(--teal)}
+.scoreboard i,.scoreboard small{grid-column:1/-1;font-size:12px}
+.scoreboard i{height:5px;border-radius:6px;display:block;background:#dae6e9}
+.scoreboard i i{background:#17847d}
+.scoreboard .urgent small:first-of-type{color:#a63b18;font-weight:700}
+.scoreboard button[aria-pressed=true]{border-color:#006e6b;box-shadow:inset 0 0 0 1px #006e6b;background:#e5f5f3}
+.work-filter{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.work-filter button{min-height:33px;padding:6px 10px;font-size:13px}
+.departments.focused{grid-template-columns:1fr}
+.focused .doclist{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.overview :deep(.legend span:empty){display:none}
 .summary label{display:flex;align-items:center;gap:6px;font-size:14px}
 .overview{container-type:inline-size}
 .departments{display:grid;gap:10px;grid-template-columns:repeat(5,minmax(0,1fr));margin:12px 0}

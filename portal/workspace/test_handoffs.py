@@ -76,6 +76,18 @@ class HandoffTests(TestCase):
         self.assertEqual(list(events.filter(detail__simulated=True).values_list("outcome", flat=True)),
                          ["pending", "approved", "received"])
 
+    def test_agent_returns_only_visible_handoffs_and_does_not_approve(self):
+        def ask(q):
+            return self.client.post("/api/agent/chat/", {"question":q}, format="json").json()
+        self.propose()
+        self.propose("reinspect")
+        self.login("영업", "영업")
+        rows = ask("재검사·출하 보류 요청")["handoffs"]
+        self.assertEqual([r["department"] for r in rows], ["영업"])
+        self.assertEqual(ask("재검사 요청")["handoffs"], [])
+        self.assertIn("실행하지 않습니다", ask("출하 보류 승인해줘")["text"])
+        self.assertEqual(FailureRequest.objects.filter(status="pending").count(), 2)
+
     def test_owner_separation_and_reissue(self):
         self.login("매니저", "품질", True)
         row = self.propose("reinspect", measurement=1294).json()
