@@ -15,7 +15,7 @@ from app.agent import guidance, inbox_chat, scans
 from app.agent.business_document import DocumentError
 from app.agent.compare import compare_document
 from .events import record
-from . import delivery, drawings
+from . import delivery, design_chat, drawings
 from .overview import overview
 from .progress import explain as explain_progress
 from .views import compare_upload, employee_view, inspect_pages, inspection_result, pdf_pages, upload
@@ -52,6 +52,7 @@ class Message(serializers.Serializer):
 
 class Question(serializers.Serializer):
     question = serializers.CharField(max_length=600)
+    drawing_name = serializers.CharField(max_length=255, required=False)
     previous_item = serializers.CharField(max_length=140, required=False, allow_blank=True)
     history = Message(many=True, required=False, max_length=6)
     mode = serializers.ChoiceField(choices=["auto", "general", "guide"], default="auto")
@@ -80,7 +81,9 @@ def general(text, history):
 
 
 @employee_view
-def employee_answer(request, text, scope, previous_item=''):
+def employee_answer(request, text, scope, previous_item='', drawing_name=''):
+    if scope in ("release", "drawings", "design"):
+        return Response(design_chat.answer(request, text, scope, previous_item, drawing_name))
     if scope == "delivery":
         return Response(delivery.answer(request, text, previous_item))
     if scope == "overview":
@@ -154,6 +157,8 @@ def chat(request):
     body = data.validated_data
     text = body["question"]
     compact = re.sub(r"\s+", "", text)
+    if settings.NIST_ONLY and design_chat.intent(compact):
+        return message("NIST · 조회 범위", "실측 전용 모드에서는 설계 문서와 출도 기록을 확인할 수 없습니다.")
     if settings.NIST_ONLY and delivery.TERM.search(compact):
         return message("NIST · 조회 범위", "실측 전용 모드에서는 납품 여부를 확인할 수 없습니다. ERP 출하 전표와 고객 인수증이 필요합니다.")
     if settings.NIST_ONLY:
@@ -166,14 +171,19 @@ def chat(request):
     whole = progress_query or re.search(r"(?:전체|전사|모든부서|타부서|다른부서|부서별|부서간|각부서).*(?:흐름|진행|현황|업무|상황|문서|지연|인계)|(?:업무흐름|진행상황|업무현황|인계지연|전체흐름)", compact)
     if re.search(r"엑셀|xlsx", compact, re.I) and re.search(r"입력|양식|옮기|전처리|채우|채워|복사|변환|매핑|붙여", compact):
         return message("엑셀 전처리", "채울 양식을 먼저 선택하고 원본 표나 텍스트를 연결하세요.", sheet=True)
+    design_scope = design_chat.intent(compact)
     shipment_progress = delivery.asks_progress(compact, body.get("previous_item"))
-    if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole and not shipment_progress
+    if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole and not shipment_progress and not design_scope
                                  and not (delivery.RECENT.search(text) and delivery.TERM.search(text))
                                  and not delivery.ASSEMBLY.search(compact)):
         record(request, "업무 안내", "답변")
         return Response(guide(text))
-    if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
+    if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포|출도)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
         return message("업무 안내", "채팅으로 변경을 실행하지 않습니다. 성적서 파일을 첨부해 검사한 뒤 변경 요청에서 승인 절차를 진행하세요.")
+    if design_scope and not (delivery.TERM.search(compact) or whole):
+        if not hasattr(request, "erp"):
+            return message("ERP 연결 필요", "설계 자료와 도면 출도 확인은 ERP 로그인 후 이용하세요.")
+        return employee_answer(request, text, design_scope, body.get("previous_item", ""), body.get("drawing_name", ""))
     from . import nist_case
     request_query = re.search(r"재검사|출하보류요청|변경요청|요청현황|반려된요청|승인대기|접수대기|접수완료|인계요청", compact)
     if hasattr(request, "erp") and not progress_query and (request_query or ("출하보류" in compact and not shipment_progress)):

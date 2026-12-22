@@ -1,0 +1,167 @@
+"""Read design directories and verify release evidence for a particular drawing."""
+from datetime import datetime, timezone
+from io import BytesIO
+from itertools import islice
+import re
+
+import httpx
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
+
+from app.erp import ERPError, ERPSessionExpired
+from app.flow.engineering import REF, identity, released
+from app.flow.engineering_cases import is_drawing
+from app.flow.release_log import read_log
+from . import drawings
+from .events import record
+from .product_erp import Access
+
+LIST = re.compile(r"리스트|목록|명단|일람|모두|전부|전체")
+RELEASE = re.compile(r"출도|도면.*(?:배포|발송|승인여부)|(?:배포|발송).*도면")
+LIMIT = 100
+
+
+def intent(compact):
+    if re.search(r"사용법|방법|절차|뜻|이란|삭제|그려|만들어|수정해|변경해|등록해", compact):
+        return ""
+    if RELEASE.search(compact):
+        return "release"
+    if LIST.search(compact):
+        if drawings.TERM.search(compact):
+            return "drawings"
+        if re.search(r"설계(?:팀|부서|부|실|과)?(?:의)?(?:자료|문서|파일|품목|품번|리스트|목록)", compact):
+            return "design"
+    return ""
+
+
+def bounded(access, kind, filters):
+    hits = list(islice(access.listing(kind, filters), LIMIT + 1))
+    access.limited |= len(hits) > LIMIT
+    for hit in hits[:LIMIT]:
+        doc = access.get(kind, hit["name"], listed=True)
+        if doc:
+            yield doc
+
+
+def reference(erp, file):
+    """A single ECN in a readable drawing is a reference, never evidence of mail by itself."""
+    if not file.get("file_url") or not file["file_name"].lower().endswith(".pdf"):
+        return "", ""
+    try:
+        mime, raw = drawings.content(erp, file)
+        if mime != "application/pdf" or len(raw) > 12_000_000:
+            return "", ""
+        pdf = PdfReader(BytesIO(raw))
+        if pdf.is_encrypted or len(pdf.pages) > 10:
+            return "", ""
+        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    except ERPSessionExpired:
+        raise
+    except (ERPError, httpx.HTTPError, ValueError, KeyError, TypeError, PyPdfError, OSError, IndexError):
+        return "", ""
+    refs = {ref.upper() for ref in REF.findall(text) if ref.upper().startswith("ECN-")}
+    approval = "도면 승인란 기재" if re.search(r"승인[ \t]*[:：][ \t]*[가-힣A-Za-z]", text) else ""
+    return (next(iter(refs)) if len(refs) == 1 else ""), approval
+
+
+def release_status(erp, file, code, log):
+    ecn, approval = reference(erp, file)
+    details = [v for v in (approval, f"도면 본문 {ecn}" if ecn else "") if v]
+    status = "출도 미확인"
+    if not ecn:
+        details.append("도면과 연결된 ECN을 하나로 특정할 수 없습니다.")
+    elif log["state"] == "unconfigured":
+        details.append("승인·배포 메일 발송 대장이 연결되지 않았습니다.")
+    elif log["state"] != "ready":
+        details.append("현재 계정의 ECN 대장 조회 권한과 설정을 확인하세요.")
+    else:
+        rows = [r for r in log["rows"] if r["item"] == code and r["ecn"].upper() == ecn]
+        proof, reason = released(rows, datetime.now(timezone.utc), zone=log["timezone"], strict=True)
+        if proof:
+            status = "연결 ECN 배포 확인"
+            details.extend([f"승인 {proof['approved_at']}", f"배포 메일 발송 {proof['sent_at']}"])
+        elif any(r["approved"] for r in rows) and not any(r["sent"] for r in rows):
+            details.append("ECN 승인 기록은 있으나 배포 메일 발송 근거가 없습니다.")
+        else:
+            details.append(reason)
+    return {"status": status, "evidence": " · ".join(details), "ecn": ecn}
+
+
+def answer(request, text, scope, previous, drawing_name=""):
+    access = Access(request)
+    match = drawings.CODE.search(text)
+    key = match[0].upper() if match else ""
+    if not key and scope == "release" and previous and not LIST.search(text):
+        key = previous.upper()
+    mine = bool(re.search(r"내가|제가|본인|(?:^|\s)(?:내|제)\s", text))
+    filters = [["attached_to_doctype", "in", list(drawings.PARENTS)]]
+    if scope == "release" and drawing_name:
+        filters.append(["file_name", "=", drawing_name])
+    if mine:
+        filters.append(["modified_by", "=", request.employee["usr"]])
+    files, catalog = [], []
+    for file in bounded(access, "File", filters):
+        title = file.get("file_name") or ""
+        kind, parent = file.get("attached_to_doctype"), file.get("attached_to_name")
+        if kind not in drawings.PARENTS or file.get("is_folder") or not title:
+            continue
+        if mine and file.get("modified_by") != request.employee["usr"]:
+            continue
+        if scope == "release" and drawing_name and title != drawing_name:
+            continue
+        drawing = is_drawing(title)
+        if not drawing and (scope != "design" or kind == "Work Order"):
+            continue
+        doc = access.get(kind, parent)
+        if not doc:
+            continue
+        code = parent if kind == "Item" else doc.get("item" if kind == "BOM" else "production_item")
+        item = access.get("Item", code)
+        if not item or (key and key not in (code.upper(), parent.upper()) and key not in title.upper()):
+            continue
+        if drawing:
+            files.append((drawings.describe(request, file, code, item.get("item_name") or ""), file))
+        else:
+            ref = identity(title)
+            catalog.append({"kind": ref[:3] if ref else "첨부", "title": title, "item": code, "open": True,
+                            "document": "File:" + file["name"]})
+    files.sort(key=lambda pair: pair[0]["modified"], reverse=True)
+    if scope == "design" and not mine:
+        for bom in bounded(access, "BOM", []):
+            code = bom.get("item")
+            if access.get("Item", code) and (not key or key in (code.upper(), bom["name"].upper())):
+                catalog.append({"kind":"BOM", "title":bom["name"], "item":code, "open":True,
+                                "document":"BOM:" + bom["name"]})
+        items = {doc["name"]:doc for doc in bounded(access, "Item", [])}
+        codes = set(items) | {name for team, name in access.shared if team == "설계"}
+        for code in sorted(codes):
+            if not key or code.upper() == key:
+                catalog.append({"kind":"품목", "title":items.get(code, {}).get("item_name") or code,
+                                "item":code, "open":code in items, "document":"Item:" + code})
+    if scope == "release":
+        access.limited |= len(files) > 5
+        files = files[:5]
+        log = read_log(request.erp, sorted({r["item"] for r, _ in files}), {})
+        for row, file in files:
+            row["release"] = release_status(request.erp, file, row["item"], log)
+        label = "도면 출도 확인"
+        message = "승인 후 배포 메일 발송까지 확인한 ECN만 배포로 표시합니다. 도면 첨부일은 출도일과 다릅니다."
+        if len(files) == 1:
+            state = files[0][0]["release"]
+            message = state["status"] + " · " + state["evidence"]
+        if any(row["release"]["status"] == "출도 미확인" for row, _ in files):
+            message += "\n설계팀에 해당 개정의 승인 시각과 배포 메일 발송 이력을 확인하세요."
+    elif scope == "design":
+        label = "설계팀 자료 목록"
+        counts = {kind:sum(row["kind"] == kind for row in catalog) for kind in ("ECN","ECR","BOM","품목","첨부")}
+        message = f"도면 {len(files)}건 · " + " · ".join(f"{kind} {n}건" for kind,n in counts.items() if n or kind in ("ECN","ECR"))
+        message += "\n현재 계정에서 볼 수 있는 설계 자료와 공통 품목입니다."
+    else:
+        label = "도면 목록"
+        message = f"조회된 도면 {len(files)}건 · 첨부 파일 수정일 순입니다. 출도 여부는 별도로 확인하세요."
+    if not files and not catalog:
+        message = "현재 조회 범위에서 해당 자료를 찾지 못했습니다. 품번과 첨부 열람 권한을 확인하세요."
+    if access.limited:
+        message += "\n권한 또는 조회 한도에 따라 일부 자료가 제외됐습니다. 종류별 최대 100건을 확인하며 출도 대조는 최근 도면 5건까지입니다."
+    record(request, label, f"도면 {len(files)}건 · 관련 자료 {len(catalog)}건")
+    return {"source":"ERPNext · " + label, "text":message, "drawings":[r for r,_ in files], "catalog":catalog}

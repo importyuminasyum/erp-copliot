@@ -56,7 +56,19 @@ def latest(request):
         if len({r["code"] for r in rows}) == 1:
             data["delivery_item"] = first["code"]
     else:
-        data["text"] = UNAVAILABLE if access.limited else "최근 제출 전표에서 열람 가능한 출하 품번을 찾지 못했습니다."
+        snapshots = [row["shipment"] for (team, _), row in access.shared.items()
+                     if team == "영업" and "shipment" in row]
+        if snapshots:
+            stamp = max(day for day, _ in snapshots)
+            codes = sorted({c for day, batch in snapshots if day == stamp for c in batch})
+            data["text"] = (f"공통 목록의 최근 출하 품번은 {', '.join(codes)}입니다. 출하일 {stamp}\n"
+                            f"{access.published} 기준 공개 자료입니다. 현재 계정에서 확인할 수 있는 전표 원본은 없습니다. "
+                            "고객 인수 여부는 별도 확인이 필요합니다.")
+            data["shared_codes"] = [c for c in codes if ("설계", c) in access.shared]
+            if len(codes) == 1:
+                data["delivery_item"] = codes[0]
+        else:
+            data["text"] = "열람 가능한 출하 전표와 공통 목록에서 출하 품번을 확인하지 못했습니다. 영업에서 공개한 품번·출하일을 확인하세요."
     record(request, "최근 납품 품번 조회", f"출하 항목 표시 {len(rows)}건")
     return data
 

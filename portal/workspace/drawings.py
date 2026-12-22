@@ -48,6 +48,24 @@ def resolve(erp, file_id):
     return (file, code, item.get("item_name") or ""), False
 
 
+def describe(request, file, part, title):
+    kind, parent = file["attached_to_doctype"], file["attached_to_name"]
+    filename = file["file_name"]
+    stamp = file.get("modified") or ""
+    preview = None
+    if file.get("file_url") and filename.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")):
+        preview = signing.dumps([request.user.pk, file["name"], stamp], salt=SALT)
+    return {"title": filename, "item": part, "description": title,
+                  "parent": f"{PARENTS[kind]} {parent}", "modified": stamp,
+                  "preview": preview, "team": "생산" if kind == "Work Order" else "설계",
+                  "number": parent if kind == "Work Order" else part}
+
+def content(erp, file):
+    key = file["name"]
+    doc = {"numbers": [key], "where": "erp_file", "url": urljoin(erp.url, file.get("file_url") or "")}
+    return read_original(erp, doc, key)
+
+
 def recent(request, text):
     mine = bool(re.search(r"내가|제가|본인|(?:^|\s)(?:내|제)\s", text))
     filters = [["attached_to_doctype", "in", list(PARENTS)]]
@@ -77,18 +95,10 @@ def recent(request, text):
         file, part, title = result
         if mine and file.get("modified_by") != request.employee["usr"]:
             continue
-        kind, parent = file["attached_to_doctype"], file["attached_to_name"]
-        filename = file["file_name"]
+        parent, filename = file["attached_to_name"], file["file_name"]
         if query and query not in (part.casefold(), parent.casefold()) and query not in filename.casefold():
             continue
-        stamp = file.get("modified") or ""
-        preview = None
-        if file.get("file_url") and filename.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")):
-            preview = signing.dumps([request.user.pk, file["name"], stamp], salt=SALT)
-        items.append({"title": filename, "item": part, "description": title,
-                      "parent": f"{PARENTS[kind]} {parent}", "modified": stamp,
-                      "preview": preview, "team": "생산" if kind == "Work Order" else "설계",
-                      "number": parent if kind == "Work Order" else part})
+        items.append(describe(request, file, part, title))
         if len(items) == RESULT_LIMIT:
             break
     items.sort(key=lambda row: row["modified"], reverse=True)
@@ -117,11 +127,10 @@ def original(request):
         if not result or (result[0].get("modified") or "") != modified:
             raise NotFound(unavailable)
         file = result[0]
-        doc = {"numbers": [key], "where": "erp_file", "url": urljoin(request.erp.url, file.get("file_url") or "")}
-        mime, content = read_original(request.erp, doc, key)
+        mime, raw = content(request.erp, file)
     except KeyError:
         raise NotFound(unavailable)
     except ValueError:
         return Response({"detail": "PDF, PNG, JPG 도면만 미리 볼 수 있습니다."}, status=415)
     record(request, "도면 원본 열람", "확인")
-    return HttpResponse(content, content_type=mime)
+    return HttpResponse(raw, content_type=mime)

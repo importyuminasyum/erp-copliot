@@ -142,7 +142,13 @@ async function choose(item){
   loadLot(item,id)
   try{
     const data=await api('products/history/?'+new URLSearchParams({id:item.id,...(item.dataset?{dataset:item.dataset}:{})}))
-    if(run===id)history.value=data
+    if(run===id){
+      history.value=data
+      if(item.dataset==='erp'&&route.query.productId===item.id&&route.query.documentId){
+        const target=data.documents.find(d=>d.id===route.query.documentId)
+        if(target)await open(target)
+      }
+    }
   }catch(e){if(run===id)error.value=e.message}
   finally{if(run===id)busy.value=''}
 }

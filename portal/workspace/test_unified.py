@@ -91,6 +91,51 @@ class UnifiedAgentTests(TestCase):
         with self.settings(NIST_ONLY=True):
             self.assertIn("실측 전용", self.chat("납품했어?").json()["text"])
 
+    def test_published_shipment_codes_only_without_private_documents(self):
+        self.erp.get_list.side_effect = ERPPermissionError("denied")
+        with self.settings(PROGRESS_DIRECTORY=settings.BASE_DIR/"workspace"/"showcase_progress.json"):
+            data = self.chat("최근 납품한 제품 품번").json()
+            self.assertEqual(data["shared_codes"], ["RA-6"])
+            self.assertIn("2026-12-12", data["text"])
+            self.assertNotIn("MAT-DN-", str(data))
+            self.assertNotIn("customer", str(data))
+            self.assertEqual(data["deliveries"], [])
+            locked = self.chat("설계팀 자료 리스트").json()["catalog"]
+            self.assertEqual(len(locked), 6)
+            self.assertTrue(all(not r["open"] for r in locked))
+        self.assertNotIn("RA-6", str(self.chat("최근 납품한 제품 품번").json()))
+        self.erp.get_doc.assert_not_called()
+
+    def test_design_list_and_release_match_exact_ecn(self):
+        from .test_products import FakeERP
+        fake = FakeERP()
+        for i in range(7):
+            fake.add("File", f"F{i}", file_name=f"DWG-A{i}.pdf", attached_to_doctype="Item",
+                     attached_to_name="AX-5" if i == 0 else "AX-50")
+        fake.denied.add(("File","F6"))
+        self.erp.get_list.side_effect = fake.get_list
+        self.erp.get_doc.side_effect = fake.get_doc
+        result = self.chat("설계팀 자료 리스트").json()
+        self.assertEqual(len(result["drawings"]), 6)
+        self.assertNotIn("DWG-A6", str(result))
+        self.assertIn("BOM-A", str(result["catalog"]))
+        self.assertEqual(len(self.chat("도면 리스트").json()["drawings"]), 6)
+        row = {"item":"AX-5","ecn":"ECN-10","approved":True,"approved_at":"2020-11-10 09:00",
+               "sent":True,"sent_at":"2020-11-10 12:00"}
+        log = {"state":"ready","rows":[row],"timezone":"Asia/Seoul"}
+        def check():
+            res = self.chat("도면 출도 했나?",previous_item="AX-5").json()
+            self.assertEqual(len(res["drawings"]), 1)
+            return res["drawings"][0]["release"]["status"]
+        with patch("workspace.design_chat.read_log",return_value=log), patch(
+                "workspace.design_chat.reference",return_value=("ECN-10","")):
+            self.assertEqual(check(), "연결 ECN 배포 확인")
+            for values in [dict(item="AX-50"),dict(ecn="ECN-11"),dict(approved=False),dict(sent=False),
+                           dict(sent_at="2020-11-10 08:00")]:
+                with self.subTest(values=values), patch.dict(row, values):
+                    self.assertEqual(check(), "출도 미확인")
+        self.assertIn("실행하지 않습니다", self.chat("도면 출도해줘").json()["text"])
+
     def test_drawing_and_preview_recheck(self):
         file = dict(name="FILE",file_name="DWG-JM3-RevB.pdf",file_url="/private/files/DWG-JM3-RevB.pdf",
                     modified="2026-12-21",attached_to_doctype="Item",attached_to_name="JM-3")

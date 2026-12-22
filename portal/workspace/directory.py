@@ -1,6 +1,6 @@
 """Public progress fields are independent of ERP permissions to read document bodies."""
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from django.conf import settings
@@ -36,6 +36,14 @@ def directory():
                     or (approval and not _due(approval))):
                 raise ValueError
             result[team,name] = {"status":status, "modified":modified, "due":due, "handoff_due":handoff, "approval_due":approval}
+            # Shipment summaries are opt-in. A document number or modification date
+            # alone never establishes an item, a posting date or a shipment.
+            if team == "영업" and status in {"제출됨", "청구 전", "완료"}:
+                stamp = entry.get("shipment_date")
+                codes = entry.get("shipment_codes")
+                if (isinstance(stamp, str) and _due(stamp) and date.fromisoformat(stamp) <= date.fromisoformat(published)
+                        and isinstance(codes, list) and codes and all(valid_number(c) for c in codes)):
+                    result[team,name]["shipment"] = (stamp, list(dict.fromkeys(codes)))
         return result, published, ""
     except (OSError, KeyError, TypeError, AttributeError, ValueError):
         return {}, "", "공통 진행 목록을 읽지 못했습니다. ERP가 제공한 목록만 표시합니다."

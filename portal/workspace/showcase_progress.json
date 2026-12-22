@@ -37,7 +37,7 @@
     {"team":"품질","number":"MAT-QA-2026-00002","modified":"2026-12-21 23:29:16.148276","status":"제출됨"},
     {"team":"품질","number":"MAT-QA-2026-00001","modified":"2026-12-21 23:29:14.656626","status":"제출됨","handoff_due":"2026-12-19"},
     {"team":"영업","number":"MAT-DN-2026-00003","modified":"2026-12-21 23:31:25.872148","status":"제출 전"},
-    {"team":"영업","number":"MAT-DN-2026-00002","modified":"2026-12-21 23:29:19.840461","status":"청구 전","handoff_due":"2026-12-23"},
-    {"team":"영업","number":"MAT-DN-2026-00001","modified":"2026-12-21 23:29:15.589832","status":"청구 전"}
+    {"team":"영업","number":"MAT-DN-2026-00002","shipment_date":"2026-12-12","shipment_codes":["RA-6"],"modified":"2026-12-21 23:29:19.840461","status":"청구 전","handoff_due":"2026-12-23"},
+    {"team":"영업","number":"MAT-DN-2026-00001","shipment_date":"2026-11-28","shipment_codes":["RA-6"],"modified":"2026-12-21 23:29:15.589832","status":"청구 전"}
   ]
 }
