@@ -4,6 +4,7 @@ export const session = reactive({ user: null, nist_only:false, mode: '', roles: 
 export const teams = ['설계','생산','구매','품질','영업']
 export const isERP = () => !session.nist_only && session.mode !== 'local'
 export const hasImpact = row => session.mode==='showcase' && !session.nist_only && row.characteristic_status==='FAIL'
+export const drawingLink = (run,view='2d') => ({path:'/flow',query:{productSearch:'JM-3',release:'1',run,view,impact:'1'}})
 export const impactLink = row => ({path:'/flow',query:{failure:String(row.id)}})
 export const format = n => Number(n).toLocaleString('ko-KR')
 export function link(row) {

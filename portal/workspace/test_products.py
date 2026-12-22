@@ -89,6 +89,27 @@ class ProductTests(TestCase):
     def trace(self):
         return self.client.get("/api/products/history/", {"id":"AX-5"}).json()["assembly"]
 
+    @patch("workspace.drawing_impact.reference", return_value=("ECN-2611-004", ""))
+    def test_drawing_agent_checks_delivery_and_rejects_changed_impact(self, reference):
+        self.manufacture()
+        self.erp.add("Item", "JM-3", item_code="JM-3")
+        self.erp.add("File", "DWG", file_name="DWG-JM3-RevB_관절모듈_도면.pdf",
+                     attached_to_doctype="Item", attached_to_name="JM-3")
+        self.erp.docs["Stock Entry Detail","s"]["item_code"] = "JM-3"
+        self.erp.docs["Stock Entry","STE"]["items"][0].update(item_code="JM-3", serial_no="JM3-2429-2")
+        path = "/api/agent/drawing-impact/"
+        args = {"run":"SIM-JM-02"}
+        result = self.client.get(path, args).json()
+        self.assertEqual(result["paths"][0]["delivery"]["customer"], "customer-A")
+        body = {"drawing_run":args["run"],"kind":"hold","ticket":result["ticket"],"note":"출하 예정분 검토"}
+        self.erp.denied.add(("Delivery Note","DN-2"))
+        self.assertEqual(self.client.post("/api/handoffs/", body, format="json").status_code, 409)
+        limited = self.client.get(path, args).json()
+        self.assertIsNone(limited["paths"][0]["delivery"])
+        self.assertNotIn("customer-A", str(limited))
+        self.erp.denied.add(("File","DWG"))
+        self.assertEqual(self.client.get(path, args).status_code, 404)
+
     def test_component_agent_and_history_agree(self):
         self.manufacture()
         paths = self.trace()

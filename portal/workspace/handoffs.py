@@ -1,4 +1,4 @@
-"""Internal NIST follow-ups. Synthetic identities never enter the ERP write pipeline."""
+"""Internal measurement and drawing follow-ups. Synthetic identities never enter the ERP write pipeline."""
 from django.db import IntegrityError, transaction
 from django.db.models import F, Max, Q
 from django.shortcuts import get_object_or_404
@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from quality.failure_agent import briefing
 from quality.models import InspectionMeasurement
 from .approvals import Conflict
+from . import drawing_impact
 from .events import record
 from .models import FailureRequest
 from .nist_case import enabled, failure_path
@@ -23,6 +24,13 @@ STATES = {"pending": "승인 대기", "approved": "승인 · 인계 확인 대�
 
 class Proposal(serializers.Serializer):
     measurement = serializers.IntegerField(min_value=1, max_value=2**63-1)
+    kind = serializers.ChoiceField(choices=list(ROUTES))
+    note = serializers.CharField(max_length=300)
+
+
+class DrawingProposal(serializers.Serializer):
+    drawing_run = serializers.CharField(max_length=60)
+    ticket = serializers.CharField()
     kind = serializers.ChoiceField(choices=list(ROUTES))
     note = serializers.CharField(max_length=300)
 
@@ -67,7 +75,7 @@ def actions(request, row):
 
 def entry(request, row):
     return dict(id=row.run_id, number=row.pk, kind=row.kind, title=row.get_kind_display()+" 요청",
-                measurement=row.measurement_id, department=row.department, note=row.note,
+                measurement=row.measurement_id, drawing_run=row.drawing_run, department=row.department, note=row.note,
                 evidence=row.evidence, status=row.status, label=STATES[row.status], version=row.version,
                 updated=row.updated, mine=request.user.pk == row.owner_id, requester=row.requester,
                 reviewer=row.reviewer, decision=row.decision, recipient=row.recipient,
@@ -76,7 +84,7 @@ def entry(request, row):
 
 def latest(rows):
     # One state per failure and request type, even after rejection and resubmission.
-    ids = rows.order_by().values("measurement_id", "kind").annotate(last=Max("pk")).values("last")
+    ids = rows.order_by().values("measurement_id", "drawing_run", "kind").annotate(last=Max("pk")).values("last")
     return rows.filter(pk__in=ids)
 
 
@@ -86,13 +94,17 @@ def related(request, measurement):
 
 def flow_entry(row):
     # Keep notes and ERP-related evidence out of the overview.
-    return dict(id=row.run_id, number=row.pk, measurement=row.measurement_id,
+    if row.drawing_run:
+        part, group, characteristic = row.evidence["part"], row.drawing_run, "도면 미적용"
+    else:
+        part, group = row.measurement.part, row.measurement.group.inspection_group_id
+        characteristic = row.measurement.characteristic_name or row.measurement.characteristic_type
+    return dict(id=row.run_id, number=row.pk, measurement=row.measurement_id, drawing_run=row.drawing_run,
                 kind=row.kind, title=row.get_kind_display()+" 요청", department=row.department,
                 status=row.status, label=STATES[row.status], version=row.version,
                 requester=row.requester, reviewer=row.reviewer, recipient=row.recipient,
                 decision=row.decision if row.status == "rejected" else "",
-                part=row.measurement.part, group=row.measurement.group.inspection_group_id,
-                characteristic=row.measurement.characteristic_name or row.measurement.characteristic_type,
+                part=part, group=group, characteristic=characteristic,
                 updated=row.updated)
 
 
@@ -116,7 +128,7 @@ def actor(request):
 
 def log(request, row, event):
     record(request, event, row.status, row, department=row.department, measurement=row.measurement_id,
-           decision=row.decision, simulated=True)
+           drawing_run=row.drawing_run, decision=row.decision, simulated=True)
 
 
 def reply(payload, status=200):
@@ -134,17 +146,23 @@ def queue(request):
             rows = rows.filter(status__in=["pending", "approved"])
         return reply({"items": [entry(request, row) for row in rows]})
 
-    body = parse(request, Proposal)
-    measurement = get_object_or_404(InspectionMeasurement.objects.select_related("group"), pk=body["measurement"])
-    snapshot = evidence(measurement)
+    if isinstance(request.data, dict) and "drawing_run" in request.data:
+        body = parse(request, DrawingProposal)
+        snapshot = drawing_impact.reviewed(request, body["drawing_run"], body["ticket"])
+        target = {"drawing_run":body["drawing_run"]}
+    else:
+        body = parse(request, Proposal)
+        measurement = get_object_or_404(InspectionMeasurement.objects.select_related("group"), pk=body["measurement"])
+        snapshot = evidence(measurement)
+        target = {"measurement":measurement}
     kind = body["kind"]
     try:
         with transaction.atomic():
             row = FailureRequest.objects.create(owner=request.user, requester=actor(request),
-                measurement=measurement, kind=kind, department=ROUTES[kind], note=body["note"], evidence=snapshot)
+                kind=kind, department=ROUTES[kind], note=body["note"], evidence=snapshot, **target)
             log(request, row, row.get_kind_display()+" 요청 인계")
     except IntegrityError:
-        if not FailureRequest.objects.filter(measurement=measurement, kind=kind,
+        if not FailureRequest.objects.filter(**target, kind=kind,
                                              status__in=["pending", "approved", "received"]).exists():
             raise
         raise Conflict("이 항목은 이미 같은 요청이 인계되었습니다. 변경 요청에서 진행 상태를 확인하세요.")
@@ -162,8 +180,10 @@ def transition(request, run_id):
     if action not in actions(request, row):
         record(request, "시연 인계 처리 차단", "담당 부서·승인자 또는 상태 확인 필요", row)
         raise PermissionDenied("본인 요청 승인, 승인 전 접수 또는 담당 권한 밖의 처리는 할 수 없습니다.")
-    if action in ("approve", "receive") and evidence(row.measurement) != row.evidence:
-        raise Conflict("원본이나 가상 출하 경로가 바뀌었습니다. 요청을 다시 검토하세요.")
+    if action in ("approve", "receive"):
+        current = drawing_impact.source(row.drawing_run) if row.drawing_run else evidence(row.measurement)
+        if current != row.evidence:
+            raise Conflict("시연 근거가 바뀌었습니다. 요청을 다시 검토하세요.")
 
     fields = {}
     if action in ("approve", "reject"):

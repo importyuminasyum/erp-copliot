@@ -1,6 +1,6 @@
 <script setup>
 import {computed,ref} from 'vue'
-import {api,session,useLoad} from './api'
+import {api,session,useLoad,drawingLink} from './api'
 import {provideFlowHandoffs} from './flowHandoffs'
 import FailureAgent from './FailureAgent.vue'
 
@@ -30,7 +30,8 @@ function choose(id){
     <small v-if="answer.handoffs.length">시연 인계 · 질문 시점 기준</small>
     <div v-for="r in answer.handoffs.slice(0,expanded?answer.handoffs.length:4)" :key="r.id" class="request-line">
       <RouterLink :to="'/changes?handoff='+r.id">#{{r.number}} {{r.title}} → {{r.department}} · {{r.label}}</RouterLink>
-      <button @click="choose(r.measurement)">{{r.part}} · {{r.characteristic}} 근거</button>
+      <RouterLink v-if="r.drawing_run" :to="drawingLink(r.drawing_run)">{{r.drawing_run}} · 도면 미적용 근거 →</RouterLink>
+      <button v-else @click="choose(r.measurement)">{{r.part}} · {{r.characteristic}} 근거</button>
       <small v-if="r.decision">반려 사유　{{r.decision}}</small>
     </div>
     <div class="tabs">

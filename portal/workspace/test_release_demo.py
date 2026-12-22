@@ -42,3 +42,14 @@ class ReleaseDemoTests(SimpleTestCase):
         for paths in [[], [dict(path,parts=["JM3-2429-2"])], [path,path], [dict(path,tracking="JM-30")]]:
             self.assertNotIn("output", demo.evaluate(demo.SCENARIO, paths)["runs"][1])
         self.assertEqual(demo.evaluate(demo.SCENARIO, [path])["runs"][1]["output"], "RA-X")
+
+    def test_impact_links_only_consumed_parts_and_verified_serial_shipments(self):
+        from .drawing_impact import trace
+        path = {"entry":"STE", "parts":["JM3-2429-2"],"tracking":"JM-3", "product":"RA-6",
+                "serial":"unit1", "delivery":{"customer":"테스트 고객","number":"DN1"}}
+        rows = trace("SIM-JM-02", [path, dict(path, parts=["JM3-2429-20"]), dict(path, tracking="JM-30"),
+                                   dict(path, entry="STE2", serial="unit2", delivery=None)])
+        self.assertEqual([r["serial"] for r in rows], ["unit1","unit2"])
+        self.assertEqual(rows[0]["delivery"]["customer"],"테스트 고객")
+        self.assertIsNone(rows[1]["delivery"])
+        self.assertIsNone(trace("SIM-JM-02", [dict(path, serial="")])[0]["delivery"])

@@ -33,9 +33,10 @@ export function provideFlowHandoffs(dim){
     }
   }
   function submitted(row,measurement){
-    const item={...row,part:measurement.part,group:measurement.group_number,
+    const item=row.drawing_run?{...row,part:row.evidence.part,group:row.drawing_run,characteristic:'도면 미적용'}
+      :{...row,part:measurement.part,group:measurement.group_number,
       characteristic:measurement.characteristic_name||measurement.characteristic_type}
-    items.value=[item,...(items.value||[]).filter(r=>r.measurement!==row.measurement||r.kind!==row.kind)]
+    items.value=[item,...(items.value||[]).filter(r=>r.measurement!==row.measurement||r.drawing_run!==row.drawing_run||r.kind!==row.kind)]
     reload()
   }
   function sync(){

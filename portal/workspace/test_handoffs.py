@@ -150,3 +150,49 @@ class HandoffTests(TestCase):
         InspectionMeasurement.objects.filter(pk=5).update(measured_value="87.2")
         self.assertEqual(self.act(row, "approve", reason="확인").status_code, 409)
         self.assertEqual(FailureRequest.objects.get().status, "pending")
+
+    def test_drawing_handoff_keeps_erp_details_scoped(self):
+        from .drawing_impact import source
+        url = "/api/agent/drawing-impact/"
+        run = "SIM-JM-02"
+        report = {"run":run, "evidence":source(run), "paths":[{"customer":"private customer"}]}
+        inspect = patch("workspace.drawing_impact.inspect_run", return_value=report).start()
+        ticket = self.client.get(url, {"run":run}).json()["ticket"]
+        def create(**changes):
+            proposal = dict(drawing_run=run, ticket=ticket, kind="hold", note="영업에서 출하 여부 확인")
+            return self.client.post(self.url, {**proposal, **changes}, format="json")
+        self.assertEqual(create(department="설계").status_code, 400)
+        self.assertEqual(create(measurement=5).status_code, 400)
+        inspect.return_value = {**report,"paths":[]}
+        self.assertEqual(create().status_code, 409)
+        inspect.return_value = report
+        self.login("등록자2","구매")
+        self.assertEqual(create().status_code, 409)
+        self.login("등록자","품질")
+        created = create()
+        self.assertEqual(created.status_code, 201, created.content)
+        hold = created.json()
+        self.assertEqual(hold["department"], "영업")
+        self.assertIsNone(hold["measurement"])
+        self.assertNotIn("private customer", str(hold))
+        self.assertEqual(create().status_code, 409)
+        self.assertEqual(create(kind="reinspect").json()["department"], "품질")
+        self.propose()
+        self.assertEqual(len(self.client.get(self.url+"?flow=1").json()["items"]), 3)
+        self.login("영업담당", "영업")
+        self.assertNotIn("private customer", str(self.client.get(self.url).json()))
+        self.assertEqual(self.act(hold,"receive").status_code, 403)
+        self.login("검토자", "품질", True)
+        with patch("workspace.drawing_impact.source", return_value={"changed":True}):
+            self.assertEqual(self.act(hold,"approve",reason="근거 확인").status_code, 409)
+        approved = self.act(hold,"approve",reason="검토 완료").json()
+        self.login("영업담당", "영업")
+        self.assertEqual(self.act(approved,"receive").json()["status"],"received")
+        self.assertEqual(Activity.objects.filter(detail__drawing_run=run,detail__run_id=hold["id"]).count(), 3)
+
+    def test_only_missed_runs_in_showcase(self):
+        url = "/api/agent/drawing-impact/"
+        self.assertEqual(self.client.get(url,{"run":"SIM-JM-01"}).status_code,404)
+        self.assertEqual(self.client.get(url,{"run":"unknown"}).status_code,404)
+        with self.settings(MODE="erp"):
+            self.assertEqual(self.client.get(url,{"run":"SIM-JM-02"}).status_code,404)

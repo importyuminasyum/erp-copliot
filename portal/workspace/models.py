@@ -50,7 +50,8 @@ class ChangeRequest(models.Model):
 class FailureRequest(models.Model):
     """Local handoff only. No ERP action payload or ERP change request identifier."""
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    measurement = models.ForeignKey("quality.InspectionMeasurement", on_delete=models.PROTECT)
+    measurement = models.ForeignKey("quality.InspectionMeasurement", null=True, on_delete=models.PROTECT)
+    drawing_run = models.CharField(max_length=60, blank=True, default="")
     run_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     kind = models.CharField(max_length=16, choices=[("reinspect", "재검사"), ("hold", "출하 보류")])
     department = models.CharField(max_length=40)
@@ -69,5 +70,11 @@ class FailureRequest(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["measurement", "kind"],
                 condition=models.Q(status__in=["pending", "approved", "received"]),
-                name="one_active_failure_request")
+                name="one_active_failure_request"),
+            models.UniqueConstraint(fields=["drawing_run", "kind"],
+                condition=models.Q(measurement__isnull=True, status__in=["pending", "approved", "received"]),
+                name="one_active_drawing_request"),
+            models.CheckConstraint(name="one_handoff_source", condition=(
+                models.Q(measurement__isnull=False, drawing_run="") |
+                (models.Q(measurement__isnull=True) & ~models.Q(drawing_run="")))),
         ]

@@ -4,6 +4,7 @@ import {api,isERP,link,session} from './api'
 import DocumentResult from './DocumentResult.vue'
 import RequestAnswer from './RequestAnswer.vue'
 import Overview from './Overview.vue'
+import DrawingImpact from './DrawingImpact.vue'
 import ShipmentProgress from './ShipmentProgress.vue'
 import SheetEditor from './SheetEditor.vue'
 
@@ -90,9 +91,13 @@ onMounted(()=>{if(initial)send(initial)})
             <b>{{row.title}}</b><small>{{row.parent}} · {{row.description}} · {{row.modified.slice(0,16)}}</small>
             <div v-if="row.drawing_demo" class="demo-release">
               <strong>{{row.drawing_demo.released?'출도 완료':'출도 미확인'}} · 가상 시연</strong>
-              <div v-for="r in row.drawing_demo.runs" :key="r.id" class="apply-line" :class="{miss:r.status!=='적용'}">
-                <b>{{r.id}}</b><span>{{r.started_at}} 착수</span><span>{{r.applied_revision}} 사용</span><b>{{r.status}}</b>
-              </div>
+              <template v-for="r in row.drawing_demo.runs" :key="r.id">
+                <button v-if="r.status==='미적용'" class="apply-line miss" :aria-expanded="!!r.showImpact" @click="r.showImpact=!r.showImpact">
+                  <b>{{r.id}}</b><span>{{r.started_at}} 착수</span><span>{{r.applied_revision}} 사용</span><b>미적용 · AI 영향 확인 및 인계 →</b>
+                </button>
+                <div v-else class="apply-line"><b>{{r.id}}</b><span>{{r.started_at}} 착수</span><span>{{r.applied_revision}} 사용</span><b>{{r.status}}</b></div>
+                <DrawingImpact v-if="r.showImpact" :run-id="r.id" @close="r.showImpact=false"/>
+              </template>
               <div class="line">
                 <RouterLink v-for="view in ['2d','3d']" :key="view"
                   :to="{path:'/flow',query:{productSearch:row.item,productId:row.item,dataset:'erp',release:'1',run:row.focus_run||undefined,view}}">{{view.toUpperCase()}} 출도·적용 경로 →</RouterLink>
@@ -204,7 +209,7 @@ onMounted(()=>{if(initial)send(initial)})
 <style scoped>
 .demo-release{padding:10px 0;display:grid;gap:6px;color:#116257}
 .apply-line{display:flex;flex-wrap:wrap;gap:4px 15px;font-size:14px}
-.apply-line.miss{color:#ac3027}
+.apply-line.miss{color:#9e2f22;background:#fff4ea;border-color:#e4b698;padding:7px;text-align:left;justify-content:start}
 .design-list{margin-top:10px;border-top:1px solid var(--line)}
 .design-list>div{display:grid;grid-template-columns:55px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .design-list b{color:var(--grey);font-size:13px}

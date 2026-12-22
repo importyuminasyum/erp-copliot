@@ -39,7 +39,7 @@ def main():
             raise SystemExit(str(server.error or "시연 포트를 확인하세요."))
         failures = []
         suite = ["products", "nist"] if settings.NIST_ONLY else [
-            "products", "handoffs", "failure-impact", "journey", "flow", "agent", "approval", "smoke", "workbench"]
+            "products", "handoffs", "failure-impact", "journey", "flow", "agent", "approval", "smoke", "workbench", "drawing-handoff"]
         env = dict(os.environ, DISPOSABLE_HANDOFF_TEST="1")
         (ROOT / ".state" / "ui").mkdir(exist_ok=True)
         try:

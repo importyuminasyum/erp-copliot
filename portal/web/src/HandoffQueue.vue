@@ -1,7 +1,7 @@
 <script setup>
 import {computed,onMounted,ref} from 'vue'
 import {useRoute} from 'vue-router'
-import {api,useLoad,impactLink} from './api'
+import {api,useLoad,impactLink,drawingLink} from './api'
 
 const props=defineProps({compact:Boolean})
 const route=useRoute()
@@ -48,16 +48,16 @@ defineExpose({reload})
 <template>
   <p v-if="error" role="alert">부서 인계를 확인하지 못했습니다. {{error}} <button @click="reload">다시 조회</button></p>
   <section v-else-if="compact&&rows.length" class="card handoff-brief">
-    <div class="line"><h2>불합격 후속 업무 <b class="count">{{rows.length}}</b></h2><RouterLink to="/changes">부서 인계 전체 보기 →</RouterLink></div>
+    <div class="line"><h2>{{rows.some(r=>r.drawing_run)?'품질·도면 후속 업무':'불합격 후속 업무'}} <b class="count">{{rows.length}}</b></h2><RouterLink to="/changes">부서 인계 전체 보기 →</RouterLink></div>
     <RouterLink v-for="item in rows.slice(0,3)" :key="item.id" class="task" :to="'/changes?handoff='+item.id">
       <div class="line"><b>시연 #{{item.number}} · {{item.title}} → {{item.department}} {{item.mine?'· 내 요청':''}}</b>
         <span class="badge">{{item.actions.includes('approve')?'승인 검토 필요':item.actions.includes('receive')?'인계 접수 필요':item.label}}</span></div>
       <small>{{item.evidence.reason}}</small>
     </RouterLink>
   </section>
-  <section v-else-if="!compact" class="handoff-queue card" aria-label="불합격 후속 요청">
+  <section v-else-if="!compact" class="handoff-queue card" :aria-label="rows.some(r=>r.drawing_run)?'품질·도면 후속 요청':'불합격 후속 요청'">
     <div class="line">
-      <h2>불합격 후속 요청 <b class="count">{{rows.length}}</b></h2>
+      <h2>{{rows.some(r=>r.drawing_run)?'품질·도면 후속 요청':'불합격 후속 요청'}} <b class="count">{{rows.length}}</b></h2>
       <RouterLink v-if="focus" to="/changes">인계 목록 보기 →</RouterLink>
       <div v-else class="line">
         <button :class="{active:filter==='open'}" @click="filter='open'">진행 중</button>
@@ -75,12 +75,22 @@ defineExpose({reload})
         <span class="badge">{{row.label}}</span>
       </div>
       <small>{{row.requester}} 요청 · {{new Date(row.updated).toLocaleString('ko-KR')}} 갱신</small>
+      <template v-if="row.drawing_run">
+        <div class="evidence">
+          <div><b>가상 도면 · {{row.evidence.drawing}}</b><br>{{row.evidence.reason}}</div>
+          <div>기준 {{row.evidence.expected}} · 배포 {{row.evidence.sent_at}}<br>사용 {{row.evidence.applied}} · 생산 착수 {{row.evidence.started_at}}</div>
+        </div>
+        <RouterLink :to="drawingLink(row.drawing_run)">도면 미적용 근거와 영향 경로 →</RouterLink>
+        <p v-if="row.kind==='hold'">출하 여부와 미출하 잔량을 확인한 뒤 출하 예정분의 보류를 검토하세요.</p>
+      </template>
+      <template v-else>
       <div class="evidence">
         <div><b>NIST 실측 · 그룹 {{row.evidence.group}}</b><br>{{row.evidence.reason}}</div>
         <div><b>가상 연결 · {{row.evidence.delivery}}</b><br>{{row.evidence.scenario}}</div>
       </div>
       <RouterLink :to="impactLink({id:row.measurement})">불합격 근거와 영향 경로 →</RouterLink>
       <p v-if="row.kind==='hold'">가상 출하 완료 건입니다. 추가 출하분의 보류 여부를 검토하세요.</p>
+      </template>
       <p><b>인계 내용</b>　{{row.note}}</p>
       <p v-if="row.reviewer"><b>{{row.status==='rejected'?'반려':'승인'}} · {{row.reviewer}}</b>　{{row.decision}}</p>
       <p v-if="row.recipient"><b>{{row.department}} 접수 · {{row.recipient}}</b>　인계 확인만 완료되었습니다.</p>

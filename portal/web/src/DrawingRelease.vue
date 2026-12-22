@@ -2,6 +2,8 @@
 import {computed,ref,watchPostEffect} from 'vue'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
+import {useRoute} from 'vue-router'
+import DrawingImpact from './DrawingImpact.vue'
 
 const props=defineProps({demo:Object,dim:String,focusRun:String})
 defineEmits(['drawing','shipment'])
@@ -9,6 +11,16 @@ const initial=props.demo.runs.findIndex(r=>r.id===props.focusRun)
 const index=ref(initial>=0?initial:Math.max(0,props.demo.runs.findIndex(r=>r.status==='미적용')))
 const active=ref('delivery'),panel=ref()
 const run=computed(()=>props.demo.runs[index.value])
+const showImpact=ref(useRoute().query.impact==='1')
+function selectRun(i){
+  index.value=i
+  active.value='delivery'
+  showImpact.value=run.value.status==='미적용'
+}
+function selectNode(id){
+  active.value=id
+  if(['product','delivery'].includes(id)&&run.value.status==='미적용')showImpact.value=true
+}
 const date=value=>value?.slice(5)||'기록 없음'
 const nodes=computed(()=>{
   const r=run.value
@@ -53,23 +65,25 @@ watchPostEffect(()=>{
     </div>
     <div class="runs" aria-label="생산 건별 도면 적용">
       <button v-for="(r,i) in demo.runs" :key="r.id" :aria-pressed="i===index" :class="{miss:r.status!=='적용'}"
-              @click="index=i;active='delivery'">
+              @click="selectRun(i)">
         <strong>{{r.id}} · {{r.status}}</strong>
         <span>기준 {{r.expected_revision}} → 사용 {{r.applied_revision}}</span>
       </button>
     </div>
     <div v-if="dim==='2D'" class="path">
       <button v-for="(n,i) in nodes" :key="n.id" :data-node="n.id" :class="{miss:n.status==='issue'}"
-              :aria-pressed="active===n.id" @click="active=n.id">
+              :aria-pressed="active===n.id" @click="selectNode(n.id)">
         <small>{{i+1}} · {{n.dept}}</small>
         <strong>{{n.title}}</strong>
         <small>{{n.detail}}</small>
       </button>
     </div>
-    <Space v-else linear-path :model="model" :active="active" search-hint="도면·ECN·생산 번호 검색" @pick="active=$event.id"/>
-    <div class="review" :class="{miss:run.status!=='적용'}">
+    <Space v-else linear-path :model="model" :active="active" search-hint="도면·ECN·생산 번호 검색" @pick="selectNode($event.id)"/>
+    <DrawingImpact v-if="showImpact&&run.status==='미적용'" :key="run.id" :run-id="run.id" @close="showImpact=false"/>
+    <div v-else class="review" :class="{miss:run.status!=='적용'}">
       <b>{{current.dept}} · {{current.title}} · {{current.detail}}</b>
-      <p v-if="run.status==='미적용'">생산 착수 당시 배포본은 {{run.expected_revision}}입니다. 생산팀에서 사용 도면과 재검사 필요 여부를 확인하세요.</p>
+      <p v-if="run.status==='미적용'">생산 착수 당시 배포본은 {{run.expected_revision}}입니다.
+        <button class="analyze" @click="showImpact=true">AI 영향 확인 · 부서 인계 →</button></p>
       <p v-else-if="run.status==='적용'">생산 착수 시점의 최신 출도본과 사용 도면이 일치합니다.</p>
       <p v-else>착수 시점과 적용 도면의 기록을 확인하세요.</p>
     </div>
@@ -98,6 +112,7 @@ watchPostEffect(()=>{
 .path button+button:before{content:'→';position:absolute;left:-17px;top:40%;color:#137671}
 .release-path .miss,.release-path button.miss[aria-pressed=true]{background:#fff1eb;color:#992e20;border-color:#d06b56}
 .review{margin:10px 0;line-height:1.5}
+.analyze{font-size:13px;min-height:30px;margin:4px 5px;padding:5px 9px;color:#902e1c;border-color:#e3ae97}
 .review p{margin:4px 0 0}
 @container(max-width:630px){
   .runs,.path{grid-template-columns:1fr}

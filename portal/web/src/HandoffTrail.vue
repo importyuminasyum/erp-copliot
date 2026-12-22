@@ -1,5 +1,6 @@
 <script setup>
 import {computed,ref} from 'vue'
+import {drawingLink} from './api'
 import {stages,useFlowHandoffs} from './flowHandoffs'
 
 const props=defineProps({requests:Array,department:String})
@@ -30,11 +31,12 @@ function destination(r){
   return r.department+(r.status==='approved'?' 접수 필요':' 접수 전')
 }
 function path(r){
+  if(r.drawing_run)return drawingLink(r.drawing_run,flow.dim.value.toLowerCase())
   return {path:'/flow',query:{failure:r.measurement,view:flow.dim.value.toLowerCase()}}
 }
 </script>
 <template>
-  <section v-if="flow&&(requests||rows.length||flow.error.value)" class="trail" aria-label="불합격 부서 인계 현황">
+  <section v-if="flow&&(requests||rows.length||flow.error.value)" class="trail" :aria-label="rows.some(r=>r.drawing_run)?'도면·품질 인계 현황':'불합격 부서 인계 현황'">
     <div class="trail-head">
       <strong>부서 인계 <span>시연 · ERP 미반영</span></strong>
       <span v-if="!rows.length&&!flow.error.value">{{flow.pending.value?'조회 중…':'조회 가능한 요청 없음'}}</span>
@@ -45,7 +47,7 @@ function path(r){
     <div v-else aria-live="polite">
       <div class="track" v-for="r in expanded?rows:rows.slice(0,3)" :key="r.id" :data-status="r.status" :data-kind="r.kind">
         <RouterLink v-if="!requests" class="source-link" :to="path(r)">
-          {{r.part}} · {{r.characteristic}} · 검사 {{r.group}} ↗
+          {{r.part}} · {{r.characteristic}} · {{r.drawing_run?'생산':'검사'}} {{r.group}} ↗
         </RouterLink>
         <RouterLink class="route-link" :to="'/changes?handoff='+r.id">
           <b>#{{r.number}} {{r.title}} → {{r.department}}</b>

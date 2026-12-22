@@ -118,7 +118,7 @@ def employee_answer(request, text, scope, previous_item='', drawing_name=''):
         if not lines and not specific:
             lines.append("이 모드에는 시연 인계 내역이 없습니다.")
         if specific:
-            lines.append("새 요청은 불합격 항목에서 근거와 담당 부서를 확인하고 직접 확정하세요." if demo else
+            lines.append("불합격 항목 또는 도면 미적용 생산 건을 선택하고 근거와 담당 부서를 확인한 뒤 인계하세요." if demo else
                          "사내 모드의 ERP 변경은 성적서 원본과 승인 권한을 확인한 뒤 진행합니다.")
         record(request, "처리 현황 질문", "조회")
         return message("승인·인계 현황", "\n".join(lines), handoffs=rows,

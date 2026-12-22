@@ -3,11 +3,11 @@ import {nextTick,ref} from 'vue'
 import {api} from './api'
 import {useFlowHandoffs} from './flowHandoffs'
 
-const props=defineProps({row:Object,initial:Array,steps:Array})
+const props=defineProps({row:Object,initial:Array,steps:Array,drawing:Object})
 const flow=useFlowHandoffs()
 const options=[
   {kind:'reinspect',title:'재검사 요청',team:'품질',note:props.steps[0]},
-  {kind:'hold',title:'출하 보류 요청',team:'영업',note:'가상 전표는 출하 완료 상태입니다. 동일 LOT의 추가 출하 예정분을 확인하고 보류 여부를 검토해 주세요.'}
+  {kind:'hold',title:'출하 보류 요청',team:'영업',note:props.drawing?.steps[1]||'가상 전표는 출하 완료 상태입니다. 동일 LOT의 추가 출하 예정분을 확인하고 보류 여부를 검토해 주세요.'}
 ]
 const draft=ref(null),note=ref(''),busy=ref(false),error=ref(''),field=ref(null),sent=ref('')
 const existing=kind=>props.initial?.find(x=>x.kind===kind&&!['cancelled','rejected'].includes(x.status))
@@ -25,7 +25,8 @@ async function submit(){
   busy.value=true
   error.value=''
   try{
-    const item=await api('handoffs/','POST',{measurement:props.row.id,kind:draft.value.kind,note:note.value.trim()})
+    const target=props.drawing?{drawing_run:props.drawing.run,ticket:props.drawing.ticket}:{measurement:props.row.id}
+    const item=await api('handoffs/','POST',{...target,kind:draft.value.kind,note:note.value.trim()})
     flow.submitted(item,props.row)
     sent.value='#'+item.number+' '+item.title+'을 '+item.department+' 부서에 인계했습니다.'
     draft.value=null
@@ -47,10 +48,12 @@ async function submit(){
     </div>
     <form v-if="draft&&!existing(draft.kind)" @submit.prevent="submit">
       <strong>{{draft.title}} · {{draft.team}} 부서</strong>
-      <p>NIST 실측 · {{row.part}} / {{row.characteristic_name||row.characteristic_type}} · 그룹 {{row.group_number}}</p>
-      <p v-if="draft.kind==='hold'">가상 전표는 출하 완료 상태입니다. 추가 출하분을 대상으로 검토합니다.</p>
+      <p v-if="drawing">{{drawing.evidence.reason}} · 가상 시연</p>
+      <p v-else>NIST 실측 · {{row.part}} / {{row.characteristic_name||row.characteristic_type}} · 그룹 {{row.group_number}}</p>
+      <p v-if="!drawing&&draft.kind==='hold'">가상 전표는 출하 완료 상태입니다. 추가 출하분을 대상으로 검토합니다.</p>
       <label>인계 내용<textarea ref="field" v-model="note" required maxlength="300" :disabled="busy"/></label>
-      <small>실측 근거와 가상 경로를 첨부합니다. 담당 부서는 승인 후 접수할 수 있습니다.</small>
+      <small v-if="drawing">도면 개정과 생산 건을 인계합니다. 고객 정보와 전표는 담당자가 본인 ERP 권한으로 조회합니다. 승인 후 접수할 수 있습니다.</small>
+      <small v-else>실측 근거와 가상 경로를 첨부합니다. 담당 부서는 승인 후 접수할 수 있습니다.</small>
       <div class="line">
         <button class="primary" :disabled="!note.trim()||busy">{{busy?'인계 중…':'요청 생성 및 인계'}}</button>
         <button type="button" :disabled="busy" @click="draft=null;error=''">취소</button>
