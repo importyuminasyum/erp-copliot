@@ -94,6 +94,10 @@ def original(request):
 @api_view(["GET"])
 @employee_view
 def batch(request):
+    return Response(batch_data(request))
+
+
+def batch_data(request):
     lot = request.query_params.get("lot")
     if not valid_number(lot):
         raise ValidationError("LOT 번호를 확인하세요.")
@@ -104,7 +108,26 @@ def batch(request):
         actions = recommend(lot, facts["lot"]["item_code"], facts["lot"].get("qty"),
                             supplier, summarize(facts["impact"]), [])
     # Existing demo approval history is not mounted in this worktree.
-    return Response(progress(request.erp, build_flow(facts, [], actions)))
+    return progress(request.erp, build_flow(facts, [], actions))
+
+
+@api_view(["GET"])
+@employee_view
+def batch_original(request):
+    from django.http import HttpResponse
+    from app.flow.original import read_original
+    query = request.query_params
+    doc = next((row for row in batch_data(request)["docs"] if row["id"] == query.get("id")), None)
+    if not doc or not query.get("number"):
+        raise NotFound("현재 LOT의 연결 문서를 확인하세요.")
+    try:
+        mime, content = read_original(request.erp, doc, query["number"])
+    except ValueError:
+        return Response({"detail": "표시할 수 없는 첨부 형식입니다."}, status=415)
+    Activity.objects.create(actor=request.user, action="LOT 원본 열람", outcome="확인")
+    if mime == "print":
+        return Response({"print": content})
+    return HttpResponse(content, content_type=mime)
 
 
 @api_view(["POST"])

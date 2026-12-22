@@ -11,7 +11,7 @@ class PortalHeaders:
             add_never_cache_headers(response)
         response["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
-            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'"
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'"
         )
         response["Referrer-Policy"] = "no-referrer"
         return response

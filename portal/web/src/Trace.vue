@@ -1,9 +1,17 @@
 <script setup>
 import {ref,computed} from 'vue'
 import {withSuppliers,traceLayout} from '../../../frontend/src/traceLayout.ts'
+import SplitPanel from './SplitPanel.vue'
+import Paper from './Paper.vue'
+import Space from './Space.vue'
+import {buildSpace} from '../../../frontend/src/spaceModel.ts'
 import {progressModel} from '../../../frontend/src/progressModel.ts'
 
 const {flow}=defineProps({flow:Object})
+const dimension=ref('2D'), original=ref('')
+const model=computed(()=>buildSpace(flow,progressModel(flow)))
+function pickDoc(doc){selected.value=doc;original.value=''}
+function pick(block){if(block.doc)pickDoc(block.doc);else toggle(block.id)}
 const pin=ref(null), selected=ref(flow.docs.find(d=>d.kind==='incoming_inspection')||flow.docs[0])
 const changes=computed(()=>progressModel(flow).events)
 const {suppliers,trace}=withSuppliers(flow)
@@ -25,15 +33,19 @@ function path(edge){
   const x=(a.x+b.x)/2
   return 'M'+a.x+','+a.y+' C'+x+','+a.y+' '+x+','+b.y+' '+b.x+','+b.y
 }
+const originalLink=computed(()=>'batch/original/?'+new URLSearchParams({lot:flow.lot,id:selected.value.id,number:original.value}))
 function toggle(id){pin.value=pin.value===id?null:id}
 </script>
 
 <template>
+  <SplitPanel>
   <section class="card">
     <div class="line"><h2>{{flow.lot}} · {{flow.item_code}}</h2><button v-if="pin" @click="pin=null">경로 고정 해제</button></div>
-    <p class="muted">공급사, LOT, 제품 또는 고객을 선택해 영향 경로를 고정하세요.</p>
-    <div v-for="e in changes" :key="e.id+e.number" class="tip">{{e.route}} · {{e.number}} · {{e.text}}</div>
-    <svg class="trace" v-if="graph.nodes.length" :viewBox="'0 0 '+width+' '+height" aria-label="LOT 영향 경로">
+    <div class="tabs"><button v-for="d in ['2D','3D']" :key="d" :class="{primary:dimension===d}" @click="dimension=d">{{d}} 보기</button></div>
+    <small>공급사·LOT·제품·고객을 선택하면 경로가 고정됩니다.</small>
+    <div class="events"><button v-for="e in changes" :key="e.id+e.number" :class="{warn:e.late}" :title="e.why" @click="pickDoc(flow.docs.find(d=>d.id===e.id)||selected)">{{e.route}} · {{e.text}}</button></div>
+    <Space v-if="dimension==='3D'" :model="model" :active="selected?.id" :pinned="pin" :highlight="layout.pathNode" :edge-lit="layout.pathEdge" @pick="pick"/>
+    <svg class="trace" v-else-if="graph.nodes.length" :viewBox="'0 0 '+width+' '+height" aria-label="LOT 영향 경로">
       <path v-for="edge in graph.edges" :key="edge.source+edge.target" :d="path(edge)" fill="none" stroke-width="3" stroke="#3aafc2"
         :opacity="layout.pathEdge(edge.source,edge.target)?1:.1"/>
       <g v-for="p in points.values()" :key="p.id" :transform="'translate('+p.x+','+p.y+')'"
@@ -48,18 +60,25 @@ function toggle(id){pin.value=pin.value===id?null:id}
     <p v-if="pin" class="tip">고정 경로 · {{points.get(pin).label}}</p>
     <p v-if="flow.unavailable?.length" class="hint">일부 문서의 ERP 열람이 제한됐습니다.</p>
   </section>
-  <div class="split">
+
     <section class="card"><h2>연결 문서 {{flow.docs.length}}건</h2>
-      <div class="doclist"><button v-for="d in flow.docs" :key="d.id" :class="{active:d.id===selected?.id}" @click="selected=d">
+      <div class="doclist"><button v-for="d in flow.docs" :key="d.id" :class="{active:d.id===selected?.id}" @click="pickDoc(d)">
         <small>{{d.dept}} · {{d.label}}</small>{{d.number||d.status}}</button></div>
     </section>
+    <template #panel>
     <aside v-if="selected" class="card"><p class="eyebrow">{{selected.dept}}</p><h2>{{selected.label}}</h2>
       <p>{{selected.numbers.join(' · ')}}</p><p>{{selected.status}} {{selected.date}}</p>
       <p>{{selected.note}}</p><p>{{selected.value}}</p>
+      <div v-if="['erp','erp_file'].includes(selected.where)" class="tabs">
+        <button v-for="number in selected.numbers" :key="number" :class="{primary:original===number}"
+          @click="original=number===original?'':number">{{original===number?'원본 닫기':'원본 보기'}} {{number}}</button>
+      </div>
+      <Paper v-if="original" :url="originalLink"/>
       <div v-for="edge in flow.links.filter(e=>e.source===selected.id || e.target===selected.id)" :key="edge.source+edge.target" class="task">
         {{flow.docs.find(d=>d.id===(edge.source===selected.id?edge.target:edge.source))?.label}} · {{edge.via_label}}
         <small>{{edge.strength==='strong'?'직접 연결':'간접 연결'}}</small>
       </div>
     </aside>
-  </div>
+    </template>
+  </SplitPanel>
 </template>

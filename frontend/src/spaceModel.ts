@@ -47,7 +47,7 @@ function department(d: Doc, last: string): Area {
   return 'material'
 }
 
-function place(key: Area, cells: Cell[]): Block[] {
+export function place(key: Area, cells: Cell[]): Block[] {
   const origin = center(key)
   const cols = Math.ceil(Math.sqrt(cells.length))
   const rows = Math.ceil(cells.length / cols)

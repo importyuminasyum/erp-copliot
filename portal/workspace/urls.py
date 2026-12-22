@@ -6,6 +6,7 @@ urlpatterns = [
     path("workcases/documents/", views.documents),
     path("workcases/flow/", views.flow),
     path("workcases/original/", views.original),
+    path("batch/original/", views.batch_original),
     path("batch/", views.batch),
     path("agent/ask/", views.ask),
     path("agent/compare/", views.compare),

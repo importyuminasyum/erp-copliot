@@ -3,12 +3,17 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
 import { api,session,useLoad,teams,link } from './api'
 import { assignmentStatus } from '../../../frontend/src/progressModel.ts'
+import SplitPanel from './SplitPanel.vue'
+import Space from './Space.vue'
+import {caseSpace} from './caseSpace'
 import Trace from './Trace.vue'
 const route=useRoute(),router=useRouter()
 const initial=session.user.teams.map(t=>t.replace(/^시연 /,'')).find(t=>teams.includes(t))
 const team=ref(route.query.team||initial||'구매'), number=route.query.number
 const lot=ref(route.query.lot||''), q=ref(route.query.q||''),offset=ref(Number(route.query.offset||0))
 const {data,error,pending,run}=useLoad()
+const dim=ref('2D')
+const model=computed(()=>caseSpace(data.value))
 const selected=ref(0),step=computed(()=>data.value?.steps?.[selected.value])
 const answer=ref(null),question=ref('다음에 해야 할 일과 확인할 문서를 알려줘'),asking=ref(false)
 const original=ref(''),note=ref(''),printing=ref(false)
@@ -71,13 +76,24 @@ onMounted(load)
       {{assignmentStatus(data.progress,task).route}} · {{task.number}} · <b :class="{warn:assignmentStatus(data.progress,task).late}">{{assignmentStatus(data.progress,task).text}}</b>
     </div>
     <div v-if="data.progress.limited||data.progress.error" class="hint">일부 배정 정보를 확인할 수 없습니다.</div>
-    <section class="steps">
+    <SplitPanel>
+    <div class="tabs"><button v-for="m in ['2D','3D']" :key="m" :class="{primary:m===dim}" @click="dim=m">{{m}} 보기</button></div>
+    <Space v-if="dim==='3D'" :model="model" :active="String(selected)" :marks="answer?.case_focus?.map(String)" @pick="choose(Number($event.id))"/>
+    <section v-else class="steps" :style="{'--steps':data.steps.length}">
       <button v-for="(s,i) in data.steps" :key="i" :class="{active:i===selected,focus:answer?.case_focus?.includes(i)}" @click="choose(i)">
         <small>{{String(i+1).padStart(2,'0')}} · {{s.label}}</small><strong>{{s.number||states[s.state]}}</strong>
         <span class="badge" :class="{bad:s.state!=='confirmed'||s.approval_pending}">{{s.approval_pending?'승인 대기':states[s.state]}}</span>
       </button>
     </section>
-    <div class="split">
+      <aside class="card">
+        <h2>문서에 질문하기</h2>
+        <form class="stack" @submit.prevent="ask">
+          <textarea aria-label="문서 질문" required v-model.trim="question" maxlength="500"></textarea>
+          <button class="primary" :disabled="asking||!question">{{asking?'ERP 확인 중…':'근거와 함께 답변 받기'}}</button>
+        </form>
+        <template v-if="answer"><p class="eyebrow">{{answer.source}}</p><p class="preserve">{{answer.text}}</p></template>
+      </aside>
+    <template #panel>
       <section class="card" v-if="step">
         <div class="line"><h2>{{step.label}}</h2><button v-if="step.original" :disabled="printing" @click="original?original='':print()">{{printing?'조회 중…':original?'원본 닫기':'ERP 원본 보기'}}</button></div>
         <p v-if="step.via" class="muted">{{step.via}}</p>
@@ -87,14 +103,7 @@ onMounted(load)
         <!-- The shared ERP print parser only emits allowlisted formatting and escaped text. -->
         <div v-if="original" class="printed" v-html="original"></div>
       </section>
-      <aside class="card">
-        <h2>문서에 질문하기</h2>
-        <form class="stack" @submit.prevent="ask">
-          <textarea aria-label="문서 질문" required v-model.trim="question" maxlength="500"></textarea>
-          <button class="primary" :disabled="asking||!question">{{asking?'ERP 확인 중…':'근거와 함께 답변 받기'}}</button>
-        </form>
-        <template v-if="answer"><p class="eyebrow">{{answer.source}}</p><p class="preserve">{{answer.text}}</p></template>
-      </aside>
-    </div>
+    </template>
+    </SplitPanel>
   </template>
 </template>

@@ -1,0 +1,112 @@
+<script setup>
+import {computed,reactive,ref} from 'vue'
+import {center} from '../../../frontend/src/spaceModel.ts'
+import {projector,home} from '../../../frontend/src/spaceProjection.ts'
+import {arrangeLabels,caption} from '../../../frontend/src/spaceLabels.ts'
+import {labelWires} from '../../../frontend/src/spaceWires.ts'
+const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array})
+const emit=defineEmits(['pick'])
+const view=reactive({...home})
+const search=ref(''), filter=ref(''), pan=ref(false)
+const W=1080,H=720
+const camera=computed(()=>projector(view,W,H,props.model.zones.map(z=>z.key)))
+const scene=computed(()=>{
+  const cam=camera.value
+  const {zones,edges}=props.model
+  const layout=arrangeLabels(zones,cam,W,H,false,view.zoom<=1&&!view.dx&&!view.dy)
+  const route=layout&&labelWires(layout)
+  const floors=zones.map(z=>({...z,poly:cam.box({...center(z.key),y:-18},192,18),p:cam.project(center(z.key))}))
+    .sort((a,b)=>a.p.depth-b.p.depth)
+  const heads=layout?.headers||floors.map(z=>({z,x:z.p.x,y:z.p.y-75}))
+  const nodes=floors.flatMap(z=>z.blocks.map(b=>{
+    const label=layout?.items.get(b.id)
+    const p=label?.point||cam.mid(b)
+    const side=label?.side||Math.max(12,b.size*cam.scale)
+    const box=cam.box(b,side/cam.scale,side/cam.scale,p)
+    const text=label?.text||caption(b,z.blocks,false)
+    const width=label?.width||Math.min(160,Math.max(64,text.length*11))
+    return {...b,p,box,side,text,width,fill:b.status==='issue'||b.late?'#ff686d':b.status==='attention'?'#ffba56':b.kind==='doc'?'#50e4b4':'#65bcff'}
+  })).sort((a,b)=>a.p.depth-b.p.depth)
+  const byId=new Map(nodes.map(b=>[b.id,b]))
+  const lines=edges.flatMap(e=>{
+    const a=byId.get(e.source)?.p,b=byId.get(e.target)?.p
+    if(!a||!b) return []
+    const path=route?.(e.source,e.target)
+    return [{...e,d:path?.d||('M'+a.x+','+a.y+' L'+b.x+','+b.y),arrow:path?.arrow,transform:path?.transform}]
+  })
+  return {floors,heads,nodes,lines,byId}
+})
+function visible(b){
+  if(!b||filter.value&&filter.value!==b.area)return false
+  if(search.value&&!b.search.toLowerCase().includes(search.value.toLowerCase().trim()))return false
+  if(props.pinned)return props.highlight?.(b.id)===true||b.id===props.active
+  return !props.marks?.length||props.marks.includes(b.id)
+}
+function lit(e){
+  if(props.pinned) return e.kind==='trace'&&props.edgeLit?.(e.source,e.target)
+  return visible(scene.value.byId.get(e.source))&&visible(scene.value.byId.get(e.target))
+}
+function zoom(k){view.zoom=Math.max(.5,Math.min(3,view.zoom*k))}
+function reset(){Object.assign(view,home);filter.value=search.value='';pan.value=false}
+let start=null
+function begin(e){
+  if(e.target.closest('[role=button]'))return
+  e.currentTarget.setPointerCapture(e.pointerId)
+  start={...view,x:e.clientX,y:e.clientY,scale:W/e.currentTarget.clientWidth}
+}
+function move(e){
+  if(!start||!e.currentTarget.hasPointerCapture(e.pointerId))return
+  const x=e.clientX-start.x,y=e.clientY-start.y
+  if(pan.value||e.shiftKey){view.dx=start.dx+x*start.scale;view.dy=start.dy+y*start.scale}
+  else {view.yaw=start.yaw+x*.38;view.elevation=Math.max(15,Math.min(82,start.elevation-y*.24))}
+}
+</script>
+<template>
+  <div class="space-tools">
+    <input type="search" v-model="search" aria-label="3D 검색" placeholder="문서·품번·고객 검색">
+    <select aria-label="3D 영역" v-model="filter"><option value="">전체 영역</option><option v-for="z in model.zones" :key="z.key" :value="z.key">{{z.title}}</option></select>
+    <button :aria-pressed="pan" @click="pan=!pan">{{pan?'이동 중':'회전 중'}}</button>
+    <button aria-label="3D 확대" @click="zoom(1.2)">＋</button><button aria-label="3D 축소" @click="zoom(1/1.2)">－</button>
+    <button @click="reset">시점 초기화</button>
+  </div>
+  <svg class="world" :viewBox="'0 0 '+W+' '+H" aria-label="3D 업무 흐름" @pointerdown="begin" @pointermove="move"
+    @lostpointercapture="start=null" @wheel.prevent="zoom($event.deltaY>0?.91:1.1)">
+    <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="48" height="24"><path d="M0 12L24 0 48 12 24 24Z" stroke="#213b53" stroke-width=".6" fill="none"/></pattern></defs>
+    <rect width="100%" height="100%" fill="url(#grid)"/>
+    <g v-for="z in scene.floors" :key="z.key" :fill="z.color" :stroke="z.color" fill-opacity=".11">
+      <polygon :points="z.poly.left"/><polygon :points="z.poly.right"/><polygon :points="z.poly.top"/>
+    </g>
+    <g v-for="(e,i) in scene.lines" :key="i" :opacity="lit(e)?1:.11"
+      :stroke="e.kind==='trace'?'#66e5ff':e.kind==='weak'?'#f9c26c':'#a2b7cf'">
+      <path :d="e.d" fill="none" :stroke-width="e.kind==='trace'?3:1.45" :stroke-dasharray="e.kind==='weak'?'5 6':null"/>
+      <path v-if="e.arrow" d="M-5 -4L2 0 -5 4" :transform="e.transform" stroke-width="2" fill="none"/>
+    </g>
+    <g v-for="{z,x,y} in scene.heads" :key="z.key" :transform="'translate('+x+' '+y+')'">
+      <rect x="-74" y="-14" width="148" height="27" rx="7" fill="#0d2137" :stroke="z.color"/>
+      <text text-anchor="middle" y="5" font-size="14" font-weight="700" :fill="z.color">{{z.title}} · {{z.detail}}</text>
+    </g>
+    <g v-for="n in scene.nodes" :key="n.id" :data-node="n.id" :opacity="visible(n)?1:.19" :aria-label="n.title+' '+n.detail"
+      role="button" tabindex="0" @click="emit('pick',n)" @keydown.enter="emit('pick',n)" @keydown.space.prevent="emit('pick',n)">
+      <title>{{n.dept}} · {{n.title}} · {{n.detail}}</title>
+      <g :fill="n.fill"><polygon :points="n.box.left" opacity=".8"/><polygon :points="n.box.right" opacity=".62"/><polygon :points="n.box.top"/></g>
+      <g :transform="'translate('+(n.p.x+n.side*.72)+' '+n.p.y+')'">
+        <rect y="-12" height="24" rx="4" :width="n.width+4" fill="#0a1a2d"
+          :stroke="n.id===active||n.id===pinned||marks?.includes(n.id)?'#ffdf8c':'transparent'"/>
+        <text x="4" y="5" font-size="14" fill="white">{{n.text.includes(' ECN-')?n.text.split(' ').at(-1):n.text.length>19?n.text.slice(0,18)+'…':n.text}}</text>
+      </g>
+    </g>
+  </svg>
+  <p class="muted">드래그로 회전 · Shift로 이동 · 휠로 확대</p>
+  <div class="legend"><span>문서</span><span>제품·거래처</span><span>검토</span><span>이상·지연</span></div>
+</template>
+<style>
+.space-tools,.legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.space-tools>*{min-height:34px;padding:6px 10px;font-size:13px}
+.space-tools input{flex:1;min-width:112px}
+.world{background:#0b1a2e;width:100%;display:block;touch-action:none;cursor:grab;border-radius:12px}
+.world [role=button]{cursor:pointer}
+.world [role=button]:hover rect,.world [role=button]:focus-visible rect{stroke:white;stroke-width:2}
+.legend{gap:14px;font-size:13px}
+.legend span:before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px;background:#26af88}
+.legend span:nth-child(2):before{background:#55b3ff}.legend span:nth-child(3):before{background:#ffba56}.legend span:nth-child(4):before{background:#ff686d}
+</style>

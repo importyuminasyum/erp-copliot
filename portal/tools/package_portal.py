@@ -1,4 +1,4 @@
-"""Build the standalone P0 source bundle from tracked files in a clean checkout."""
+"""Build the standalone P1 source bundle from tracked files in a clean checkout."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -14,7 +14,8 @@ AGENT = {"__init__", "business_document", "compare", "document", "extract", "inb
 def include(path):
     name = path.as_posix()
     if name in {".gitignore", "frontend/showcase-profiles.json", "frontend/src/traceLayout.ts",
-                "frontend/src/progressModel.ts", "frontend/src/types.ts"}:
+                "frontend/src/progressModel.ts", "frontend/src/types.ts", "frontend/src/spaceModel.ts",
+                "frontend/src/spaceProjection.ts", "frontend/src/spaceWires.ts", "frontend/src/spaceLabels.ts"}:
         return True
     if name.startswith("portal/"):
         return not name.endswith("/package_portal.py") and not any(
@@ -35,7 +36,7 @@ def package(output):
         for name in listing.split("\0"):
             if name and include(Path(name)):
                 archive.write(ROOT / name, "ERP-Copilot/" + name)
-        archive.writestr("ERP-Copilot/README.md", "# ERP Copilot · P0\n\n[설치와 실행 안내](portal/README.md)\n")
+        archive.writestr("ERP-Copilot/README.md", "# ERP Copilot · P1\n\n[설치와 실행 안내](portal/README.md)\n")
     with ZipFile(output) as archive:
         assert archive.testzip() is None
         print(output, len(archive.namelist()), "files")

@@ -1,0 +1,75 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const base='http://127.0.0.1:18350'
+const b=await chromium.launch({channel:'chrome',headless:true})
+const p=await b.newPage({viewport:{width:1500,height:940}})
+const errors=[]
+p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,160))})
+p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
+p.setDefaultTimeout(10000)
+const btn=name=>p.getByRole('button',{name,exact:true})
+const snap=async name=>p.screenshot({path:'../.state/ui/'+name+'.png'})
+async function login(rx) {
+  await p.getByRole('button',{name:rx}).click()
+  await p.locator('.feature').waitFor()
+}
+async function switchDim(name) {
+  await btn(name+' 보기').click()
+  if(name==='3D')await p.locator('.world [data-node]').first().waitFor()
+}
+async function resize(){
+  const bar=p.getByRole('separator')
+  const point=await bar.boundingBox()
+  const side=p.locator('.side-pane')
+  const before=(await side.boundingBox()).width
+  await p.mouse.move(point.x+7,point.y+60)
+  await p.mouse.down();await p.mouse.move(point.x-160,point.y+60,{steps:6});await p.mouse.up()
+  assert.ok((await side.boundingBox()).width>before+120)
+  await bar.press('Home')
+}
+try{
+  await p.goto(base)
+  await login(/구매 담당자/)
+  await p.locator('a.task').first().click()
+  await btn('ERP 원본 보기').click()
+  await p.locator('.printed').waitFor()
+  await resize()
+  await switchDim('3D')
+  await p.locator('.printed').waitFor()
+  await snap('case3d')
+  await switchDim('2D')
+  await btn('로그아웃').click()
+  await login(/품질 승인자/)
+  await p.getByRole('navigation').getByText('업무 흐름').click()
+  await btn('시연 LOT 보기').click()
+  await p.locator('.trace').waitFor()
+  await switchDim('3D')
+  await snap('space')
+  const view=p.locator('.world')
+  const cube=view.locator('[data-node] polygon').first()
+  const before=await cube.getAttribute('points')
+  await btn('3D 확대').click()
+  assert.notEqual(await cube.getAttribute('points'),before)
+  await btn('시점 초기화').click()
+  await p.locator('.doclist button').filter({hasText:'공급사 성적서'}).first().click()
+  await p.locator('.side-pane button').filter({hasText:'원본 보기'}).first().click()
+  await p.locator('.side-pane canvas').waitFor()
+  await view.locator('[data-node]').filter({hasText:'한빛정밀'}).first().click()
+  await btn('경로 고정 해제').waitFor()
+  await resize()
+  await switchDim('2D')
+  await p.locator('.side-pane canvas').waitFor()
+  await p.locator('.trace g').filter({hasText:'RA6-26'}).first().click()
+  await p.locator('.side-pane canvas').waitFor()
+  await switchDim('3D')
+  await snap('paper')
+  await p.locator('.doclist button').filter({hasText:'발주서'}).first().click()
+  await p.locator('.side-pane button').filter({hasText:'원본 보기'}).first().click()
+  await p.locator('.side-pane .printed').waitFor()
+  await btn('경로 고정 해제').waitFor()
+  console.log('2D ↔ 3D · 원본 PDF/인쇄본 · 분할 너비 · 경로 유지 OK')
+  await btn('로그아웃').click()
+  await p.locator('.roles').waitFor()
+  assert.deepEqual(errors,[])
+} catch(e){await snap('spaceError');console.log((await p.locator('body').innerText()).slice(-430));throw e}
+finally{await b.close()}
