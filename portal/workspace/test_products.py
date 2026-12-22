@@ -3,6 +3,7 @@ from tempfile import NamedTemporaryFile
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -169,3 +170,64 @@ class ProductTests(TestCase):
                 for term in ["plate","P-2","L1","ecn-155","ECR-5","2"]:
                     self.assertEqual(self.find(term), ["Plate"])
                     self.assertEqual(self.history("Plate")[0]["group_id"], pk)
+
+    def test_simulation_is_not_an_erp_record(self):
+        params = {"id":"SIM-CASE-01", "dataset":"nist-case"}
+        self.assertEqual(self.client.get("/api/products/history/", {"id":"SIM-CASE-01"}).status_code, 404)
+        regular=self.client.get("/api/products/history/", {"id":"AX-5","dataset":"erp"}).json()
+        self.assertEqual(regular["origin"], "erp-demo")
+        self.assertTrue(all(d["id"] and d["origin"]=="erp-demo" for d in regular["documents"]))
+        self.assertEqual(self.client.get("/api/products/history/", {"id":"AX-5","dataset":"nist"}).status_code,400)
+        self.assertEqual(self.client.get("/api/products/history/", dict(params, id="AX-5")).status_code, 404)
+        self.assertEqual(APIClient().get("/api/products/history/", params).status_code, 401)
+        for mode, only in [("erp",False),("showcase",True)]:
+            with self.settings(MODE=mode, NIST_ONLY=only):
+                self.assertFalse(self.find("SIM-CASE-01"))
+                self.assertEqual(self.client.get("/api/products/history/", params).status_code, 404)
+        missing = self.client.get("/api/products/history/", params).json()
+        self.assertIn("Box", missing["warning"])
+        self.assertFalse(any(d["origin"]=="nist" for d in missing["documents"]))
+
+    def test_simulation_sources_search_and_trace(self):
+        call_command("load_nist", verbosity=0)
+        for term in ["정밀 제어함", "SIM-CASE-01", "ECN-SIM-001", "ECR-SIM-001", "LOT-SIM-BOX-01",
+                     "LOT-SIM-COVER-01", "LOT-SIM-PLATE-01", "SN-SIM-001", "Plate", "SIM-COVER"]:
+            self.assertEqual(self.find(term), ["SIM-CASE-01"])
+        with patch.object(self.erp,"get_doc",side_effect=AssertionError("No ERP document in simulation")):
+            result = self.client.get("/api/products/history/", {"id":"SIM-CASE-01","dataset":"nist-case"}).json()
+        self.assertFalse(result["warning"])
+        docs=result["documents"]
+        by_id={r["id"]:r for r in docs}
+        self.assertEqual(len(by_id),len(docs))
+        self.assertTrue(all(r["id"].endswith(r["source"]+"#"+r["number"]) for r in docs if r.get("group_id")))
+        self.assertFalse(any("preview" in d for d in docs))
+        real=[d for d in docs if d["origin"]=="nist"]
+        self.assertEqual(len(real),178)
+        self.assertEqual(sum(d.get("count",0) for d in real),4229)
+        self.assertEqual(sum(d.get("failed",0) for d in real),154)
+        self.assertEqual(sum(d.get("flagged",0) for d in real),76)
+        self.assertEqual({r["part"] for r in real},{"Box","Plate","Cover"})
+        edges=result["chain"]["edges"]
+        reached={"ECR-SIM-001"}
+        for edge in edges:
+            a,b=by_id[edge["source"]],by_id[edge["target"]]
+            self.assertEqual(b["origin"],"simulated")
+            if a["origin"]=="nist":
+                self.assertEqual(edge["basis"],"reference")
+                self.assertIn(b["stage"],["품질","생산"])
+                self.assertFalse(a.get("lot"))
+                continue
+            self.assertEqual(edge["basis"],"simulated")
+            self.assertLessEqual(a["date"],b["date"])
+            if a["id"] in reached:
+                reached.add(b["id"])
+        self.assertEqual(reached,{r["id"] for r in docs if r["origin"]=="simulated"})
+        self.assertIn("CUST-SIM-001",reached)
+        self.assertLess(by_id["ECN-SIM-001"]["date"],by_id["MAIL-SIM-001"]["date"])
+        self.assertLess(by_id["MAIL-SIM-001"]["date"],by_id["WO-SIM-001"]["date"])
+        answer=self.client.post("/api/agent/chat/",{"question":"SN-SIM-001 출하 고객 알려줘"},format="json").json()
+        self.assertIn("다온자동화(가상)",answer["text"])
+        self.assertIn("NIST 실측",answer["text"])
+        self.assertIn("FAIL 149",answer["text"])
+        self.assertEqual(answer["related"]["query"]["productSearch"], "SIM-CASE-01")
+        self.assertEqual(InspectionMeasurement.objects.count(),4229)

@@ -5,7 +5,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from app.flow.workcase_model import valid_number
-from . import product_nist
+from . import nist_case, product_nist
 from .product_keys import Query
 from .product_erp import Access
 from .events import record
@@ -14,14 +14,22 @@ from .views import employee_view
 
 def source(request):
     if settings.NIST_ONLY or settings.MODE == "local":
-        return product_nist
-    return Access(request)
+        return "nist", "nist", product_nist
+    origin = "erp-demo" if settings.MODE == "showcase" else "erp"
+    return "erp", origin, Access(request)
 
 
 @never_cache
 @api_view(["GET"])
 def search(request):
-    items, warning = source(request).search(Query(request.query_params))
+    query = Query(request.query_params)
+    dataset, origin, provider = source(request)
+    items, warning = provider.search(query)
+    for item in items:
+        item.update(dataset=dataset, origin=origin)
+    demo = nist_case.search(query)
+    if demo:
+        items.append(demo)
     record(request, "제품 검색", f"{len(items)}건")
     return Response({"candidates": items, "warning": warning})
 
@@ -32,8 +40,17 @@ def history(request):
     key = request.query_params.get("id", "")
     if not valid_number(key):
         raise ValidationError("제품 식별자를 확인하세요.")
-    data = source(request).history(key)
-    record(request, "제품 이력", f"{len(data['documents'])}건")
+    if request.query_params.get("dataset") == nist_case.DATASET:
+        data = nist_case.history(key)
+    else:
+        dataset, origin, provider = source(request)
+        if request.query_params.get("dataset", dataset) != dataset:
+            raise ValidationError("현재 모드에서 사용할 수 없는 데이터입니다.")
+        data = provider.history(key)
+        data.update(id=key, dataset=dataset, origin=origin)
+        for row in data["documents"]:
+            row.setdefault("origin", origin)
+    record(request, "제품 이력", f"{len(data['documents'])}건", dataset=data["dataset"])
     return Response(data)
 
 

@@ -7,6 +7,7 @@ import Space from './Space.vue'
 import SplitPanel from './SplitPanel.vue'
 import Paper from './Paper.vue'
 import LotPath from './LotPath.vue'
+import CaseJourney from './CaseJourney.vue'
 
 defineProps({dim:String})
 const emit=defineEmits(['active'])
@@ -19,6 +20,13 @@ const kind=ref('auto'),q=ref(''),results=ref(null),choice=ref(null),history=ref(
 const error=ref(''),busy=ref(''),stage=ref(''),selected=ref(null),measurements=ref(null)
 const preview=ref(''),problem=ref(''),loading=ref(false),within=ref(''),onlyHits=ref(false)
 const batch=ref(null),batchNote=ref(''),showPath=ref(true)
+const origin=ref(''),part=ref('')
+const demoMode=session.mode==='showcase'&&!session.nist_only
+function example(){
+  q.value='SIM-CASE-01'
+  kind.value='auto'
+  search()
+}
 let run=0,openRun=0
 function clearLot(){
   batch.value=null
@@ -26,7 +34,7 @@ function clearLot(){
   showPath.value=true
 }
 async function loadLot(item,id){
-  if(!isERP())return
+  if(!isERP()||item.dataset==='nist-case')return
   const matches=[...new Set(item.matches.filter(m=>m.kind==='lot').map(m=>m.value))]
   if(!matches.length)return
   if(matches.length>1){
@@ -74,6 +82,7 @@ function close(){
 function pick(value){
   close()
   stage.value=value==='root'?'':value
+  origin.value=part.value=''
   within.value=''
   onlyHits.value=false
 }
@@ -110,7 +119,7 @@ async function choose(item){
   emit('active',true)
   loadLot(item,id)
   try{
-    const data=await api('products/history/?'+new URLSearchParams({id:item.id}))
+    const data=await api('products/history/?'+new URLSearchParams({id:item.id,...(item.dataset?{dataset:item.dataset}:{})}))
     if(run===id)history.value=data
   }catch(e){if(run===id)error.value=e.message}
   finally{if(run===id)busy.value=''}
@@ -137,6 +146,24 @@ const entries=computed(()=>{
   const records=b.docs.flatMap(d=>(d.numbers.length?d.numbers:['']).map(n=>evidenceRow(d,n)))
   return [...roots,...records]
 })
+const journey=computed(()=>history.value?.chain)
+const connections=computed(()=>{
+  if(!journey.value||!selected.value)return []
+  const byId=new Map(docs.value.map(d=>[d.id,d]))
+  const id=selected.value.id
+  return journey.value.edges.filter(e=>e.source===id||e.target===id).map(e=>({
+    label:e.basis==='reference'?'참고':e.source===id?'다음':'이전',
+    doc:byId.get(e.source===id?e.target:e.source)
+  }))
+})
+function linked(d){
+  pick(d.stage)
+  open(d)
+}
+function filterSource(){
+  stage.value=within.value=''
+  onlyHits.value=false
+}
 const hits=computed(()=>entries.value.filter(matched))
 const summary=computed(()=>{
   const rows=docs.value.filter(d=>d.group_id)
@@ -168,8 +195,8 @@ const model=computed(()=>{
 })
 const shown=computed(()=>{
   const term=within.value.trim().toLowerCase()
-  return entries.value.filter(d=>(!stage.value||d.stage===stage.value)&&(!onlyHits.value||matched(d))&&
-    [d.stage,d.label,d.title,d.number,d.source,d.parent,d.status,...d.refs.flat()].join(' ').toLowerCase().includes(term))
+  return entries.value.filter(d=>(!origin.value||origin.value===d.origin)&&(!part.value||part.value===d.part)&&(!stage.value||d.stage===stage.value)&&(!onlyHits.value||matched(d))&&
+    [d.stage,d.label,d.title,d.number,d.source,d.parent,d.status,d.part,d.note,...d.refs.flat()].join(' ').toLowerCase().includes(term))
     .sort((a,b)=>Number(matched(b))-Number(matched(a)))
 })
 function toggleOriginal(){
@@ -182,7 +209,7 @@ async function open(d){
   const token=openRun
   loading.value=true
   try{
-    const page=await api('measurements/?'+new URLSearchParams({part:history.value.name,group_id:d.group_id}))
+    const page=await api('measurements/?'+new URLSearchParams({part:d.part||history.value.name,group_id:d.group_id}))
     if(token===openRun)measurements.value=page
   }catch(e){if(token===openRun)problem.value=e.message}
   finally{if(token===openRun)loading.value=false}
@@ -200,7 +227,9 @@ async function open(d){
         placeholder="제품명, 품번, ECN No., ECR No., LOT, 시리얼 번호">
       <button class="primary" :disabled="!!busy">이력 검색</button>
       <button type="button" v-if="results||error||busy" @click="reset()">검색 해제</button>
-      <small v-if="!isERP()">NIST 부품명, 시리얼, 검사표의 Part Number로 찾을 수 있습니다. 사내 번호는 확인된 대응표가 필요합니다.</small>
+      <button type="button" v-if="demoMode&&!results" class="case-start" @click="example">NIST 실측 + 가상 제품 보기</button>
+      <small v-if="choice?.dataset==='nist-case'">시연용 제품 이력입니다. 실제 측정값과 가상 문서는 오른쪽에서 출처별로 볼 수 있습니다.</small>
+      <small v-else-if="!isERP()">NIST 부품명, 시리얼, 검사표의 Part Number로 찾을 수 있습니다. 사내 번호는 확인된 대응표가 필요합니다.</small>
       <small v-else>제품명은 일부만 입력해도 됩니다. 번호는 전체를 입력하세요. 원본 열람은 ERP 권한을 따릅니다.</small>
     </form>
     <p v-if="busy" role="status">{{busy}}</p>
@@ -211,13 +240,14 @@ async function open(d){
     </div>
     <div class="matches" v-if="results?.candidates.length>1">
       <strong>제품 {{results.candidates.length}}개 중 선택</strong>
-      <button v-for="item in results.candidates" :key="item.id" @click="choose(item)" :aria-pressed="item.id===choice?.id"
-        :class="{active:item.id===choice?.id}">{{item.name}} {{item.code}}<small>{{reason(item)}}</small></button>
+      <button v-for="item in results.candidates" :key="[item.dataset,item.id].join(':')" @click="choose(item)" :aria-pressed="item===choice"
+        :class="{active:item===choice}">{{item.dataset==='nist-case'?'[가상] ':''}}{{item.name}} {{item.code}}<small>{{reason(item)}}</small></button>
     </div>
     <SplitPanel v-if="history">
       <section class="card product-map">
         <div class="line"><h2>{{history.name}} <span v-if="history.code&&!history.name.includes(history.code)">· {{history.code}}</span></h2>
           <span class="badge">{{reason(choice)}}</span></div>
+        <CaseJourney v-if="journey" :product="history" :stage="stage" :dim="dim" @pick="pick"/>
         <small v-if="batch&&showPath" class="source-label">{{session.mode==='showcase'?'전용 ERPNext · 가상 시연 데이터':'ERPNext · 현재 계정의 생산·출하 기록'}}</small>
         <p v-if="batchNote" class="tip" role="status">{{batchNote}}</p>
         <div class="tabs" v-if="batch">
@@ -225,7 +255,7 @@ async function open(d){
           <button :class="{primary:!showPath}" :aria-pressed="!showPath" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
         </div>
         <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
-        <template v-if="!batch||!showPath">
+        <template v-if="!journey&&(!batch||!showPath)">
         <p class="muted">{{summary}}</p>
         <div v-if="dim==='2D'" class="tree">
           <button class="product-root" :aria-pressed="!stage" @click="pick('')">
@@ -243,7 +273,7 @@ async function open(d){
         <small>{{isERP()?'연결선은 품번으로 확인된 관계입니다. ECN 첨부만으로 승인·배포·생산 적용을 판단하지 않습니다.':
           '같은 부품의 자료를 묶었습니다. 가공 파일과 개별 검사 시리얼의 대응은 확인되지 않았습니다.'}}</small>
         </template>
-        <details><summary>제품 식별 정보</summary>
+        <details><summary>{{journey?'가상 제품 식별 정보':'제품 식별 정보'}}</summary>
           <p v-for="(label,key) in fieldLabels" :key="key" v-show="history.aliases[key]?.length">
             <b>{{label}}</b> {{history.aliases[key]?.join(', ')}}
           </p>
@@ -252,11 +282,13 @@ async function open(d){
       <template #panel>
         <section class="card history-panel">
           <div class="line"><h2>{{selected?.batchUrl?'LOT 연결 문서':(stage||(within||onlyHits?'검색 결과':lotView?'LOT 관련 자료':'전체 이력'))+' · '+shown.length+'건'}}</h2>
-            <button v-if="stage||onlyHits||within" @click="pick('')">전체 이력 보기</button></div>
+            <button v-if="stage||onlyHits||within||origin||part" @click="pick('')">전체 이력 보기</button></div>
           <template v-if="selected">
             <button @click="close">← 이력 목록</button>
+            <p v-if="journey"><span class="source" :class="selected.origin">{{selected.origin==='nist'?'NIST 실측':'가상 문서'}}</span> {{selected.part}} {{selected.source_stage}}</p>
             <p><strong>{{selected.stage}} · {{selected.title}}</strong></p>
             <small>{{selected.label}} {{selected.status}} {{selected.date?.slice(0,19)}}</small>
+            <p v-if="selected.note">{{selected.note}}</p>
             <p v-if="selected.published">공통 목록 기준일 {{selected.published}}</p>
             <p v-if="selected.parent">첨부 위치 · {{selected.parent}}</p>
             <p v-if="selected.serial?.length">시리얼 {{selected.serial.join(', ')}}</p>
@@ -265,7 +297,7 @@ async function open(d){
             <p v-if="selected.process">{{selected.number}}<br>{{format(selected.events)}} 이벤트<br>종료 {{selected.until}} (UTC)</p>
             <p v-if="loading" role="status">측정값 확인 중…</p><p role="alert" v-if="problem">{{problem}}</p>
             <template v-if="measurements">
-              <RouterLink :to="{path:'/measurements',query:{group_id:selected.group_id,part:history.name}}">측정값 {{measurements.count}}건 모두 보기 →</RouterLink>
+              <RouterLink :to="{path:'/measurements',query:{group_id:selected.group_id,part:selected.part||history.name}}">측정값 {{measurements.count}}건 모두 보기 →</RouterLink>
               <div class="scroll"><table><thead><tr><th>검사 특성</th><th>측정값</th><th>판정</th></tr></thead>
                 <tbody><tr v-for="m in measurements.results" :key="m.id"><td>{{m.characteristic_name||m.characteristic_type}}</td>
                   <td>{{m.measured_value||'미기재'}}</td><td :class="{warn:m.characteristic_status==='FAIL'}">{{m.characteristic_status}}</td></tr></tbody>
@@ -275,21 +307,41 @@ async function open(d){
               <button @click="toggleOriginal">{{preview?'원본 닫기':'ERP 원본 보기'}}</button>
               <Paper v-if="preview" :url="preview"/>
             </template>
-            <small v-else-if="isERP()">원본 열람 제한 · ERP 권한 또는 제출 상태를 확인하세요.</small>
+            <small v-else-if="isERP()&&!journey">원본 열람 제한 · ERP 권한 또는 제출 상태를 확인하세요.</small>
+            <details v-if="connections.length" class="connections" open>
+              <summary>연결 자료 {{connections.length}}건</summary>
+              <div class="history-list">
+                <button v-for="c in connections" :key="c.doc.id" @click="linked(c.doc)">
+                  <span class="source" :class="c.doc.origin">{{c.doc.origin==='nist'?'실측':'가상'}}</span>
+                  {{c.label}} · {{c.doc.title}}
+                  <small>{{c.doc.source_stage||c.doc.label}} {{c.doc.status}}</small>
+                </button>
+              </div>
+            </details>
             <p v-if="selected.label==='LOT'"><RouterLink :to="{path:'/flow',query:{lot:selected.number,view:dim.toLowerCase()}}">LOT 영향 경로 보기 →</RouterLink></p>
           </template>
           <template v-else>
+            <div class="filters" v-if="journey">
+              <select aria-label="자료 출처" v-model="origin" @change="filterSource">
+                <option value="">모든 출처</option><option value="nist">NIST 실측</option><option value="simulated">가상 업무</option>
+              </select>
+              <select aria-label="구성 부품" v-model="part" @change="onlyHits=false">
+                <option value="">모든 부품</option>
+                <option v-for="c in journey.components" :key="c.code">{{c.part}}</option>
+              </select>
+            </div>
             <div class="filters">
               <input type="search" aria-label="이력 내 검색" placeholder="이력에서 문서 찾기" v-model="within">
-              <label v-if="hits.length"><input type="checkbox" v-model="onlyHits">검색 일치만 ({{hits.length}})</label>
+              <label v-if="hits.length&&!stage&&!part&&!origin"><input type="checkbox" v-model="onlyHits">검색 일치만 ({{hits.length}})</label>
             </div>
-            <small v-if="hits.length&&!onlyHits" class="order">검색과 직접 연결된 기록을 먼저 표시합니다.</small>
+            <small v-if="hits.length&&!onlyHits&&!stage&&!part&&!origin" class="order">검색과 직접 연결된 기록을 먼저 표시합니다.</small>
             <div class="history-list">
               <button v-for="(d,i) in shown" :key="i" @click="open(d)" :class="{hit:matched(d)}">
-                <small>{{d.stage}} · {{d.label}} {{d.date?.slice(0,10)}} <b v-if="matched(d)" class="badge">검색 일치</b></small>
+                <small><span v-if="journey" class="source" :class="d.origin">{{d.origin==='nist'?'실측':'가상'}}</span> {{d.stage}} · {{d.source_stage||d.label}} {{d.date?.slice(0,10)}} <b v-if="matched(d)" class="badge">검색 일치</b></small>
                 <strong>{{d.title}}</strong>
                 <small v-if="d.group_id">시리얼 {{d.serial.join(', ')||'미기재'}} · 측정 {{d.count}}건 <b v-if="d.failed" class="warn">· FAIL {{d.failed}}건</b></small>
                 <small v-else-if="d.process">{{format(d.events)}} 이벤트</small>
+                <small v-else-if="journey">{{d.part}} {{d.status}}</small>
                 <small v-else>{{d.status}} {{d.parent}} {{d.published?'· 공통 목록':''}} {{d.preview||d.batchUrl?'':'· 원본 제한'}}</small>
               </button>
               <p v-if="!shown.length">이 조건에 맞는 문서가 없습니다.</p>
@@ -302,6 +354,11 @@ async function open(d){
 </template>
 
 <style scoped>
+.source,.case-start{background:#eaf2ff;color:#10589b;font-weight:650}
+.source{display:inline-block;border-radius:5px;padding:1px 6px;font-size:12px}
+.source.nist{color:#03624f;background:#d6f6ea}
+.connections .history-list{max-height:32vh}
+
 .product-search{margin-bottom:15px;overflow-wrap:anywhere}
 .lookup,.matches{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
 .lookup strong{margin-right:6px}

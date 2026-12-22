@@ -204,7 +204,7 @@ class Access:
             name = doc["name"]
             shared = doc.get("shared_only")
             draft = dt == "Quality Inspection" and doc.get("docstatus") != 1
-            row = {"stage": stage, "label": label, "number": name,
+            row = {"id": f"{dt}:{name}", "stage": stage, "label": label, "number": name,
                    "title": doc.get("file_name") if parent else name,
                    "status": doc.get("status") or {0:"작성 중", 1:"제출", 2:"취소"}.get(doc.get("docstatus"), ""),
                    "date": doc.get("posting_date") or doc.get("creation") or doc.get("modified") or "",

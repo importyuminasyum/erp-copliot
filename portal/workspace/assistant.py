@@ -118,6 +118,12 @@ def chat(request):
         return Response(guide(text))
     if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
         return message("업무 안내", "채팅으로 변경을 실행하지 않습니다. 성적서 파일을 첨부해 검사한 뒤 변경 요청에서 승인 절차를 진행하세요.")
+    from . import nist_case
+    summary = nist_case.answer(text)
+    if summary:
+        record(request, "NIST 통합 시연", "제품 이력 확인")
+        return message("NIST 실측 · 가상 제품 이력", summary,
+                       related={"path": "/flow", "query": {"productSearch": nist_case.CODE}})
     scope = "overview" if whole else inbox_chat.intent(text)
     if scope or drawings.lookup(text):
         if not hasattr(request, "erp"):

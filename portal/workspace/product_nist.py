@@ -56,8 +56,14 @@ def history(key):
     products, warning = catalogue()
     if key not in products:
         raise NotFound("해당 부품을 찾을 수 없습니다.")
+    return {"name": key, "code": ", ".join(products[key].get("code", [])), "aliases": products[key],
+            "documents": evidence(key), "warning": warning}
+
+
+def evidence(key):
+    """Source records only, independent of any company or simulation aliases."""
     rows = InspectionMeasurement.objects.filter(part=key).values(
-        "group_id", "group__source_file", "group__inspection_group_id",
+        "group_id", "group__group_key", "group__source_file", "group__inspection_group_id",
         "group__serial_numbers", "group__inspection_status").annotate(
             count=Count("pk"), failed=Count("pk", filter=Q(characteristic_status="FAIL")),
             flagged=Count("pk", filter=Q(needs_check=True))).order_by("group__source_file", "group_id")
@@ -68,16 +74,17 @@ def history(key):
         stage = "초도 검사" if path.startswith("FAIR/") else "입고 검사"
         units = serials(r["group__serial_numbers"])
         parts = numbers.get((key, r["group_id"]), [])
-        docs.append({"stage": stage, "label": "QIF", "number": r["group__inspection_group_id"],
+        docs.append({"id": "qif:" + r["group__group_key"], "origin": "nist", "part": key,
+                     "stage": stage, "label": "QIF", "number": r["group__inspection_group_id"],
                      "title": "검사 그룹 " + r["group__inspection_group_id"], "source": path,
                      "status": r["group__inspection_status"], "serial": units,
                      "group_id": r["group_id"], "count": r["count"], "failed": r["failed"],
                      "flagged": r["flagged"], "part_numbers": parts,
                      "refs": [["serial", s] for s in units] + [["part_number", s] for s in parts]})
     for r in ProcessFile.objects.filter(part_type=key).order_by("first_timestamp_in_file"):
-        docs.append({"stage": "가공 파일", "label": "MTConnect", "number": r.source_file,
+        docs.append({"id": "mt:" + r.source_file, "origin": "nist", "part": key,
+                     "stage": "가공 파일", "label": "MTConnect", "number": r.source_file,
                      "title": r.machine + " · 파일 " + str(r.file_instance_number),
                      "date": r.first_timestamp_in_file, "until": r.last_timestamp_in_file,
                      "events": r.event_count, "process": r.pk, "refs": []})
-    return {"name": key, "code": ", ".join(products[key].get("code", [])), "aliases": products[key],
-            "documents": docs, "warning": warning}
+    return docs

@@ -130,6 +130,24 @@ $env:PORTAL_MODE="showcase"
 - 형식은 위 시연 파일과 동일합니다. `published`는 기준일이고 `rows`의 각 항목은 `team`, `number`, `modified`, `status` 및 선택 항목 `due`, `handoff_due`로 구성됩니다. 날짜는 YYYY-MM-DD, 수정 시각은 ERP 형식, 진행 상태는 [공통 상태 목록](workspace/directory.py)의 값을 사용합니다. 공개할 문서와 기한만 포함하세요. 공통 목록은 열기 권한을 부여하지 않습니다.
 - 조회 API의 `groups[].rows`가 표시용 목록입니다. 각 행의 `can_open`은 열기 가능 여부입니다. 부서별 API의 기존 `numbers`는 호환을 위해 열 수 있는 번호만 반환합니다.
 
+### NIST 실측과 가상 제품의 통합 이력
+
+전용 ERP 시연 모드에서 [정밀 제어함 2D](http://127.0.0.1:18350/flow?productSearch=SIM-CASE-01) 또는 [3D](http://127.0.0.1:18350/flow?view=3d&productSearch=SIM-CASE-01)를 엽니다. 업무 흐름에서 **NIST 실측 + 가상 제품 보기**를 눌러도 됩니다. 이 사례는 `PORTAL_MODE=showcase`와 `PORTAL_NIST_ONLY=0`에서만 사용할 수 있습니다.
+
+| 출처 | 제품 이력에 사용한 자료 | 연결 기준 |
+|---|---|---|
+| NIST 실측 | Box, Plate, Cover의 QIF 검사 그룹과 MTConnect 가공 파일 집계 | 원본 부품 종류별 참고 자료 |
+| 가상 업무 | 정밀 제어함 1대, 부품 3종, 설계 변경·배포, 발주, 입고, 검사, 작업 지시, 조립, 출하 고객 | 시연용 BOM과 연결 문서 번호 |
+| 기존 ERPNext | 현재 계정이 조회할 수 있는 별도 품목과 전표 | 기존 ERP 연결 및 원본 권한 |
+
+- 제품명 `정밀 제어함`, 품번 `SIM-CASE-01`, `ECR-SIM-001`, `ECN-SIM-001`, `LOT-SIM-BOX-01`, `SN-SIM-001`로 같은 이력을 확인합니다. 에이전트에서 **SIM-CASE-01 제품 이력**을 선택하면 같은 자료를 요약합니다.
+- 실측은 초록색, 가상 업무는 파란색으로 표시합니다. 점선은 부품 종류별 참고 관계입니다. 개별 QIF 검사 그룹을 특정 가상 LOT나 가공 파일과 동일시하지 않습니다. 원본 FAIL과 가상 투입 승인은 별개입니다. 이 시연으로 NIST 부품이 실제 출하됐는지는 판단할 수 없습니다.
+- 예시를 조회해도 ERPNext 전표, 배포 메일, 실측 원본은 변경되지 않습니다. 기존 시연 ERP 자료와 NIST 전용 화면은 그대로 유지됩니다.
+
+제품 검색 결과의 `dataset`과 `id`를 함께 `GET /api/products/history/`에 전달합니다. 데이터셋은 `erp`, `nist`, `nist-case`로 구분합니다. 제품 및 문서는 `origin`으로 출처를 표시합니다. 통합 이력의 `chain.components`는 가상 BOM, `documents`는 문서와 실측 자료, `chain.edges`는 문서 ID 사이의 연결입니다. 연결의 `basis`가 `reference`면 부품 종류별 참고, `simulated`면 가상 업무 관계입니다. QIF 식별자는 원본 파일과 검사 그룹 번호를 함께 사용합니다.
+
+Django 테스트는 `portal`에서 `.venv/bin/python manage.py test workspace.test_products`로 실행합니다. 전용 시연 서버가 켜져 있고 Chrome이 설치된 환경에서 `portal/web`의 `node tests/journey.mjs`로 화면과 에이전트 연결을 확인할 수 있습니다.
+
 ### ERP 제품 연결과 원본 권한
 
 - 전용 시연 ERP에서 품질 승인자로 로그인해 `JM-3`, `관절 모듈`, `ECN-2611-004`, `JM3-2428-2`를 각각 검색합니다. `R-2412-03`은 다른 품번인 `RD-80`의 LOT입니다.
