@@ -5,7 +5,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from app.flow.workcase_model import valid_number
-from . import nist_case, product_nist
+from . import nist_case, product_nist, release_demo
 from .product_keys import Query
 from .product_erp import Access
 from .events import record
@@ -53,6 +53,9 @@ def history(request):
         data = provider.history(key)
         if dataset == "erp":
             data["assembly"] = component(provider, key) or component(provider, key, finished=True)
+            demo = release_demo.from_history(provider, key, data)
+            if demo:
+                data["drawing_demo"] = demo
             data["warning"] = provider.notice()
         data.update(id=key, dataset=dataset, origin=origin)
         for row in data["documents"]:

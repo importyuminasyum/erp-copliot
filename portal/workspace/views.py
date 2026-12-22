@@ -71,6 +71,11 @@ def inbox(request):
 def flow(request):
     case = workcases.CaseRef(**request.query_params.dict())
     data = progress(request.erp, workcases.workflow(request.erp, case))
+    from . import release_demo
+    if case.team == "설계" and release_demo.enabled(case.number):
+        if any(step.get("kind") == "drawing" and step.get("number") == release_demo.SCENARIO["file"]
+               for step in data.get("steps", [])):
+            data["drawing_demo_item"] = case.number
     record(request, "부서 흐름 조회", "확인")
     return Response(data)
 
@@ -160,6 +165,12 @@ def ask(request):
     if "team" in data or "number" in data:
         ref = workcases.CaseRef(team=data.get("team"), number=data.get("number"))
         result = workcase_chat.answer(request.erp, ref, question)
+        if ref.team == "설계" and "case_focus" in result:
+            from . import design_chat, release_demo
+            if release_demo.enabled(ref.number) and design_chat.intent("".join(question.split())) == "release":
+                response = design_chat.answer(request, ref.number + " 도면 출도 확인", "release", ref.number)
+                if any(row.get("drawing_demo") for row in response["drawings"]):
+                    result = response
     elif drawings.lookup(question):
         return Response(drawings.recent(request, question))
     else:

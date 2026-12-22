@@ -84,6 +84,9 @@ onMounted(load)
   <Trace v-if="data?.docs" :flow="data" :initial-dimension="dim"/>
   <template v-if="data?.steps">
     <div class="line"><h2>{{team}} · {{number}}</h2><span>단계를 선택하면 근거가 열립니다.</span></div>
+    <RouterLink v-if="data.drawing_demo_item" class="button" :to="{path:'/flow',query:{productSearch:data.drawing_demo_item,release:'1',view:dim.toLowerCase()}}">
+      도면 출도와 생산 적용 · 가상 시연 →
+    </RouterLink>
     <div v-for="(task,i) in data.progress.tasks" :key="i" class="tip">
       {{assignmentStatus(data.progress,task).route}} · {{task.number}} · <b :class="{warn:assignmentStatus(data.progress,task).late}">{{assignmentStatus(data.progress,task).text}}</b>
     </div>

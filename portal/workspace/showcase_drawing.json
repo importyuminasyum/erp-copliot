@@ -1,0 +1,17 @@
+{
+  "as_of": "2026-12-22T12:00:00+09:00",
+  "item": "JM-3",
+  "drawing": "DWG-JM3",
+  "file": "DWG-JM3-RevB_관절모듈_도면.pdf",
+  "file_ecn": "ECN-2611-004",
+  "changes": [
+    {"revision":"Rev A","ecn":"ECN-SIM-A","approved_at":"2026-10-01 09:00","sent_at":"2026-10-01 10:00","mail":"SIM-MAIL-01"},
+    {"revision":"Rev B","ecn":"ECN-2611-004","approved_at":"2026-11-10 09:00","sent_at":"2026-11-10 14:00","mail":"SIM-MAIL-02"},
+    {"revision":"Rev C","ecn":"ECN-SIM-C","approved_at":"2026-12-21 10:30","sent_at":null,"mail":null}
+  ],
+  "runs": [
+    {"id":"SIM-JM-01","started_at":"2026-11-17 08:30","applied":"ECN-2611-004","parts":["JM3-2428-2","JM3-2428-3","JM3-2428-4"]},
+    {"id":"SIM-JM-02","started_at":"2026-11-17 13:30","applied":"ECN-SIM-A","parts":["JM3-2429-2","JM3-2429-3","JM3-2429-4"]},
+    {"id":"SIM-JM-03","started_at":"2026-12-08 23:29","applied":"ECN-2611-004","parts":["JM3-2450-1","JM3-2450-2","JM3-2450-3"]}
+  ]
+}

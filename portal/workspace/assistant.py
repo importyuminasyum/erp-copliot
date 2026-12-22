@@ -52,6 +52,7 @@ class Message(serializers.Serializer):
 
 class Question(serializers.Serializer):
     question = serializers.CharField(max_length=600)
+    drawing_context = serializers.BooleanField(required=False, default=False)
     drawing_name = serializers.CharField(max_length=255, required=False)
     previous_item = serializers.CharField(max_length=140, required=False, allow_blank=True)
     history = Message(many=True, required=False, max_length=6)
@@ -172,6 +173,8 @@ def chat(request):
     if re.search(r"엑셀|xlsx", compact, re.I) and re.search(r"입력|양식|옮기|전처리|채우|채워|복사|변환|매핑|붙여", compact):
         return message("엑셀 전처리", "채울 양식을 먼저 선택하고 원본 표나 텍스트를 연결하세요.", sheet=True)
     design_scope = design_chat.intent(compact)
+    if not design_scope and body["drawing_context"] and design_chat.FOLLOW_RELEASE.search(compact):
+        design_scope = "release"
     shipment_progress = delivery.asks_progress(compact, body.get("previous_item"))
     if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole and not shipment_progress and not design_scope
                                  and not (delivery.RECENT.search(text) and delivery.TERM.search(text))
@@ -180,7 +183,7 @@ def chat(request):
         return Response(guide(text))
     if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포|출도)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
         return message("업무 안내", "채팅으로 변경을 실행하지 않습니다. 성적서 파일을 첨부해 검사한 뒤 변경 요청에서 승인 절차를 진행하세요.")
-    if design_scope and not (delivery.TERM.search(compact) or whole):
+    if design_scope and not delivery.TERM.search(compact) and (not whole or design_scope == "release"):
         if not hasattr(request, "erp"):
             return message("ERP 연결 필요", "설계 자료와 도면 출도 확인은 ERP 로그인 후 이용하세요.")
         return employee_answer(request, text, design_scope, body.get("previous_item", ""), body.get("drawing_name", ""))

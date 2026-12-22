@@ -7,6 +7,7 @@ import Space from './Space.vue'
 import SplitPanel from './SplitPanel.vue'
 import Paper from './Paper.vue'
 import AssemblyPath from './AssemblyPath.vue'
+import DrawingRelease from './DrawingRelease.vue'
 import LotPath from './LotPath.vue'
 import CaseJourney from './CaseJourney.vue'
 import FailureImpact from './FailureImpact.vue'
@@ -39,6 +40,7 @@ const areas={'초도 검사':'material','입고 검사':'product','가공 파일
 const kind=ref('auto'),q=ref(''),results=ref(null),choice=ref(null),history=ref(null)
 const error=ref(''),busy=ref(''),stage=ref(''),selected=ref(null),measurements=ref(null)
 const preview=ref(''),problem=ref(''),loading=ref(false),within=ref(''),onlyHits=ref(false)
+const releaseView=ref(false),shipmentFocus=ref('')
 const batch=ref(null),batchNote=ref(''),showPath=ref(true)
 const origin=ref(''),part=ref('')
 const demoMode=session.mode==='showcase'&&!session.nist_only
@@ -49,6 +51,8 @@ function example(){
 }
 let run=0,openRun=0
 function clearLot(){
+  releaseView.value=false
+  shipmentFocus.value=''
   batch.value=null
   batchNote.value=''
   showPath.value=true
@@ -87,7 +91,19 @@ function openEvidence(doc,number){
   selected.value=evidenceRow(doc,number)
   preview.value=selected.value.batchUrl
 }
-function switchPath(show){
+function showDrawing(){
+  const d=docs.value.find(row=>row.label==='첨부'&&row.title===history.value.drawing_demo?.file&&row.preview)
+  if(d){
+    open(d)
+    toggleOriginal()
+  }
+}
+function shipmentFor(serial){
+  shipmentFocus.value=serial
+  switchPath(true)
+}
+function switchPath(show,release=false){
+  releaseView.value=release
   stage.value=within.value=''
   onlyHits.value=false
   showPath.value=show
@@ -144,6 +160,12 @@ async function choose(item){
     const data=await api('products/history/?'+new URLSearchParams({id:item.id,...(item.dataset?{dataset:item.dataset}:{})}))
     if(run===id){
       history.value=data
+      shipmentFocus.value=String(route.query.shipmentSerial||'')
+      if(data.drawing_demo&&!shipmentFocus.value&&!route.query.documentId){
+        const direct=route.query.release==='1'&&route.query.productSearch===q.value
+        const byChange=item.matches.some(m=>m.kind==='ecn'&&m.value===data.drawing_demo.target.ecn)
+        if(direct||byChange||!data.assembly?.length)switchPath(false,true)
+      }
       if(item.dataset==='erp'&&route.query.productId===item.id&&route.query.documentId){
         const target=data.documents.find(d=>d.id===route.query.documentId)
         if(target)await open(target)
@@ -315,13 +337,17 @@ async function open(d){
         <CaseJourney v-if="journey" :product="history" :stage="stage" :dim="dim" @pick="pick"/>
         <small v-if="batch&&showPath" class="source-label">{{session.mode==='showcase'?'전용 ERPNext · 가상 시연 데이터':'ERPNext · 현재 계정의 생산·출하 기록'}}</small>
         <p v-if="batchNote" class="tip" role="status">{{batchNote}}</p>
-        <div class="tabs" v-if="batch||paths.length">
-          <button :class="{primary:showPath}" :aria-pressed="showPath" @click="switchPath(true)">{{batch?'LOT':'부품 투입'}} → 완제품 → 고객</button>
-          <button :class="{primary:!showPath}" :aria-pressed="!showPath" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
+        <div class="tabs" v-if="batch||paths.length||history.drawing_demo">
+          <button v-if="history.drawing_demo" :class="{primary:releaseView}" :aria-pressed="releaseView" @click="switchPath(false,true)">
+            도면 출도 · 미적용 {{history.drawing_demo.counts['미적용']}}건
+          </button>
+          <button v-if="batch||paths.length" :class="{primary:showPath}" :aria-pressed="showPath" @click="switchPath(true)">{{batch?'LOT':'부품 투입'}} → 완제품 → 고객</button>
+          <button :class="{primary:!showPath&&!releaseView}" :aria-pressed="!showPath&&!releaseView" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
         </div>
+        <DrawingRelease v-if="history.drawing_demo&&releaseView" :demo="history.drawing_demo" :dim="dim" :focus-run="String(route.query.run||'')" @drawing="showDrawing" @shipment="shipmentFor"/>
         <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
-        <AssemblyPath v-if="!batch&&paths.length&&showPath" :code="history.code" :paths="paths" :dim="dim" :focus-serial="String(route.query.shipmentSerial||'')" @entry="showEntry"/>
-        <template v-if="!journey&&(!(batch||paths.length)||!showPath)">
+        <AssemblyPath v-if="!batch&&paths.length&&showPath" :code="history.code" :paths="paths" :dim="dim" :focus-serial="shipmentFocus" @entry="showEntry"/>
+        <template v-if="!journey&&!releaseView&&(!(batch||paths.length)||!showPath)">
         <p class="muted">{{summary}}</p>
         <div v-if="dim==='2D'" class="tree">
           <button class="product-root" :aria-pressed="!stage" @click="pick('')">

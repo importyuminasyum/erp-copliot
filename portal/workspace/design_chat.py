@@ -12,19 +12,20 @@ from app.erp import ERPError, ERPSessionExpired
 from app.flow.engineering import REF, identity, released
 from app.flow.engineering_cases import is_drawing
 from app.flow.release_log import read_log
-from . import drawings
+from . import drawings, release_demo
 from .events import record
 from .product_erp import Access
 
 LIST = re.compile(r"리스트|목록|명단|일람|모두|전부|전체")
-RELEASE = re.compile(r"출도|도면.*(?:배포|발송|승인여부)|(?:배포|발송).*도면")
+RELEASE = re.compile(r"출도|도면.*(?:배포|발송|승인|적용|생산|구버전)|(?:배포|발송|적용|구버전).*도면|최신(?:개정|ECN).*적용", re.I)
+FOLLOW_RELEASE = re.compile(r"^(?:그럼|그래서)?(?:최신본|최신버전|생산에|생산적용|미적용|구버전|배포메일|메일발송|어떤작업|어느작업)")
 LIMIT = 100
 
 
 def intent(compact):
     if re.search(r"사용법|방법|절차|뜻|이란|삭제|그려|만들어|수정해|변경해|등록해", compact):
         return ""
-    if RELEASE.search(compact):
+    if RELEASE.search(compact) or re.search(r"최신도면(?:이뭐|뭐|이맞|맞|기준)|SIM-JM-\d+.*(?:적용|착수|도면|생산)", compact, re.I):
         return "release"
     if LIST.search(compact):
         if drawings.TERM.search(compact):
@@ -91,6 +92,12 @@ def answer(request, text, scope, previous, drawing_name=""):
     access = Access(request)
     match = drawings.CODE.search(text)
     key = match[0].upper() if match else ""
+    scenario = release_demo.SCENARIO
+    focus = ""
+    if scope == "release" and release_demo.enabled(scenario["item"]):
+        focus = next((r["id"] for r in scenario["runs"] if r["id"] == key), "")
+        if focus:
+            key = scenario["item"]
     if not key and scope == "release" and previous and not LIST.search(text):
         key = previous.upper()
     mine = bool(re.search(r"내가|제가|본인|(?:^|\s)(?:내|제)\s", text))
@@ -117,7 +124,9 @@ def answer(request, text, scope, previous, drawing_name=""):
             continue
         code = parent if kind == "Item" else doc.get("item" if kind == "BOM" else "production_item")
         item = access.get("Item", code)
-        if not item or (key and key not in (code.upper(), parent.upper()) and key not in title.upper()):
+        if (not item or (key and key not in (code.upper(), parent.upper()) and key not in title.upper()
+                          and not (scope == "release" and release_demo.enabled(code)
+                                   and key == release_demo.SCENARIO["file_ecn"]))):
             continue
         if drawing:
             files.append((drawings.describe(request, file, code, item.get("item_name") or ""), file))
@@ -144,12 +153,18 @@ def answer(request, text, scope, previous, drawing_name=""):
         log = read_log(request.erp, sorted({r["item"] for r, _ in files}), {})
         for row, file in files:
             row["release"] = release_status(request.erp, file, row["item"], log)
+            demo = release_demo.for_file(row["item"], file, row["release"]["ecn"])
+            if demo:
+                row["drawing_demo"] = demo
+                row["focus_run"] = focus
         label = "도면 출도 확인"
         message = "승인 후 배포 메일 발송까지 확인한 ECN만 배포로 표시합니다. 도면 첨부일은 출도일과 다릅니다."
         if len(files) == 1:
             state = files[0][0]["release"]
             message = state["status"] + " · " + state["evidence"]
-        if any(row["release"]["status"] == "출도 미확인" for row, _ in files):
+        if len(files) == 1 and files[0][0].get("drawing_demo"):
+            message = release_demo.describe(files[0][0]["drawing_demo"], focus)
+        if any(row["release"]["status"] == "출도 미확인" and not row.get("drawing_demo") for row, _ in files):
             message += "\n설계팀에 해당 개정의 승인 시각과 배포 메일 발송 이력을 확인하세요."
     elif scope == "design":
         label = "설계팀 자료 목록"
@@ -163,5 +178,7 @@ def answer(request, text, scope, previous, drawing_name=""):
         message = "현재 조회 범위에서 해당 자료를 찾지 못했습니다. 품번과 첨부 열람 권한을 확인하세요."
     if access.limited:
         message += "\n권한 또는 조회 한도에 따라 일부 자료가 제외됐습니다. 종류별 최대 100건을 확인하며 출도 대조는 최근 도면 5건까지입니다."
+    if any(row.get("drawing_demo") for row, _ in files):
+        label = "가상 시연 · 도면 출도 및 생산 적용"
     record(request, label, f"도면 {len(files)}건 · 관련 자료 {len(catalog)}건")
     return {"source":"ERPNext · " + label, "text":message, "drawings":[r for r,_ in files], "catalog":catalog}

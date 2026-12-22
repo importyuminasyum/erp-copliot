@@ -11,7 +11,7 @@ const {initial}=defineProps({initial:String})
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 function attach(value){
   file.value=value
   mode.value='auto';kind.value=number.value=error.value=''
@@ -53,7 +53,7 @@ async function send(example,drawingName=''){
       const item=/출도|도면.*배포/.test(q)?(codes.length===1?codes[0]:null):last?.delivery_item||(codes.length===1?codes[0]:null)||
         (last?.products?.length===1?last.products[0].id:null)
       const result=await api('agent/chat/','POST',{question:q,history,mode:'auto',
-        ...(item?{previous_item:item}:{}),...(drawingName?{drawing_name:drawingName}:{})})
+        ...(last?.drawings?.length?{drawing_context:true}:{}),...(item?{previous_item:item}:{}),...(drawingName?{drawing_name:drawingName}:{})})
       await append({...result,q})
     }
   }catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}
@@ -88,7 +88,18 @@ onMounted(()=>{if(initial)send(initial)})
           <RouterLink class="task" v-for="row in m.inbox_refs" :key="row.team+row.number" :to="link(row)">{{row.team}} · {{row.number}} 흐름도 →</RouterLink>
           <div v-for="row in m.drawings" :key="row.title+row.parent+row.modified" class="drawing">
             <b>{{row.title}}</b><small>{{row.parent}} · {{row.description}} · {{row.modified.slice(0,16)}}</small>
-            <div v-if="row.release" class="release-state" :class="{verified:row.release.status==='연결 ECN 배포 확인'}">
+            <div v-if="row.drawing_demo" class="demo-release">
+              <strong>{{row.drawing_demo.released?'출도 완료':'출도 미확인'}} · 가상 시연</strong>
+              <div v-for="r in row.drawing_demo.runs" :key="r.id" class="apply-line" :class="{miss:r.status!=='적용'}">
+                <b>{{r.id}}</b><span>{{r.started_at}} 착수</span><span>{{r.applied_revision}} 사용</span><b>{{r.status}}</b>
+              </div>
+              <div class="line">
+                <RouterLink v-for="view in ['2d','3d']" :key="view"
+                  :to="{path:'/flow',query:{productSearch:row.item,productId:row.item,dataset:'erp',release:'1',run:row.focus_run||undefined,view}}">{{view.toUpperCase()}} 출도·적용 경로 →</RouterLink>
+              </div>
+              <small>승인·메일·적용 기록은 가상입니다. ERP 대장 기준 · {{row.release.status}}</small>
+            </div>
+            <div v-else-if="row.release" class="release-state" :class="{verified:row.release.status==='연결 ECN 배포 확인'}">
               <strong>{{row.release.status}}</strong><span v-if="m.drawings.length>1">{{row.release.evidence}}</span>
             </div>
             <div class="line"><button v-if="row.preview" @click="emit('preview',row)">원본 보기</button>
@@ -191,6 +202,9 @@ onMounted(()=>{if(initial)send(initial)})
 </style>
 
 <style scoped>
+.demo-release{padding:10px 0;display:grid;gap:6px;color:#116257}
+.apply-line{display:flex;flex-wrap:wrap;gap:4px 15px;font-size:14px}
+.apply-line.miss{color:#ac3027}
 .design-list{margin-top:10px;border-top:1px solid var(--line)}
 .design-list>div{display:grid;grid-template-columns:55px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .design-list b{color:var(--grey);font-size:13px}
