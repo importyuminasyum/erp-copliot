@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { chatStream, getWorkFlow, INTERNAL, listWorkDocuments } from './api'
+import { assignmentStatus } from './progressModel'
+import './document-progress.css'
 import { CaseLinks } from './CaseLinks'
 import WorkCaseOriginal from './WorkCaseOriginal'
 import { caseLink, caseStates, tasks, type DocumentPage, type Team, type WorkFlow } from './workcase'
 import './workcase.css'
+
+const CaseBlock = lazy(()=>import('./CaseBlock'))
+const departments: Record<string,string> = {
+  purchase_order:'구매', receipt:'자재', incoming_inspection:'품질', lot:'자재',
+  work_order:'생산', production:'생산', delivery:'영업', sales_order:'영업',
+  drawing:'설계', design_change:'설계', item:'설계',
+}
 
 type Props = { team: Team; number?: string; focus?: string; batch: string }
 
@@ -18,7 +27,14 @@ function QualityLinks({lot,fallback}:{lot?:string; fallback?:boolean}) {
 }
 
 function CaseDetail({ data, focus }: {data: WorkFlow; focus?: string}) {
-  const {team,number,steps} = data
+  const {team,number,steps,progress} = data
+  const [spatial,setSpatial] = useState(false)
+  const [yaw,setYaw] = useState(45)
+  const assigned = progress?.tasks.flatMap(task=>{
+    const index = steps.findIndex((s,i)=>s.kind===task.kind && s.number===task.number &&
+      s.state!=='limited' && (i===0 || s.state==='confirmed' && s.kind!=='item'))
+    return index < 0 ? [] : [{...assignmentStatus(progress,task),index,number:task.number}]
+  }).sort((a,b)=>(b.days ?? -Infinity)-(a.days ?? -Infinity)) ?? []
   const [marks, setMarks] = useState<number[]>(() => focus ? focus.split(',').map(Number).filter(i => steps[i]) : [])
   const [selected, setSelected] = useState(marks[0] ?? 0)
   const [preview,setPreview] = useState(false)
@@ -84,16 +100,37 @@ function CaseDetail({ data, focus }: {data: WorkFlow; focus?: string}) {
         <span>조회 제한 <b>{limited.length}</b></span>
       </div>
     </header>
-    <div className="wc-mini wc-order">문서 확인 순서 · 단계를 누르면 아래에 근거가 표시됩니다.</div>
-    <ol className="wc-track" aria-label={team+' 문서 확인 순서'}>
-      {steps.map((s,i) => <li key={i}>
+    <div className="progress-evidence wc-due">
+      {steps[0].approval_pending && <div><b>{team} · 승인 대기</b><span>ERP 결재 상태 · 기한 미확인</span></div>}
+      {assigned.map((e,i)=><button key={i} data-tone={e.late?'late':'wait'} onClick={()=>selectStep(e.index)}>
+        <b>{e.route} · {e.text}</b><span>{e.number} · {e.why} · {progress?.today} 기준 ›</span>
+      </button>)}
+      {(progress?.limited || progress?.error) && <small>배정 정보를 모두 확인할 수 없습니다.</small>}
+    </div>
+    <div className="wc-mini wc-order">
+      <div role="group" aria-label="부서 문서 표시 방식">
+        <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}>2D 문서</button>
+        <button aria-pressed={spatial} onClick={()=>setSpatial(true)}>3D 문서</button>
+      </div>
+      <span>문서 확인 순서 · 단계를 누르면 아래에 근거가 표시됩니다.</span>
+      {spatial && <label>시점 회전 <input type="range" min="-135" max="225" value={yaw}
+        onChange={e=>setYaw(Number(e.target.value))}/></label>}
+    </div>
+    <ol className={'wc-track'+(spatial?' wc-spatial':'')} aria-label={team+' 문서 확인 순서'}>
+      {steps.map((s,i) => {
+        const event = assigned.find(e=>e.index===i)
+        return <li key={i}>
         <button aria-pressed={i === selected} onClick={() => selectStep(i)}
           className={s.state + (marks.includes(i) ? ' evidence' : '')}>
-          <small>{String(i+1).padStart(2,'0')} <span>{caseStates[s.state]}</span></small>
+          <small>{String(i+1).padStart(2,'0')} {departments[s.kind] ?? team} <span>{caseStates[s.state]}</span></small>
+          {spatial && <Suspense fallback={<span>3D 준비 중…</span>}><CaseBlock step={s} late={!!event?.late}
+            selected={i===selected} marked={marks.includes(i)} yaw={yaw} index={i} /></Suspense>}
+          {event && <b className={'case-due'+(event.late?' late':'')}>{event.text}</b>}
+          {s.approval_pending && <b className="case-due">승인 대기</b>}
           <strong>{s.label}</strong><span>{s.number || (s.state === 'limited' ? '열람 범위 제한' : s.via || '근거 확인 필요')}</span>
           {!!s.facts.length && s.state !== 'limited' && <span className="wc-brief">{s.facts[s.kind === 'purchase_order' && s.facts.length > 1 ? 1 : 0]}</span>}
         </button>
-      </li>)}
+      </li>})}
     </ol>
     {limited.length > 0 && <p className="wc-note">조회 제한은 현재 계정으로 판단할 수 없는 항목입니다. 누락으로 집계하지 않습니다.</p>}
     <div className={'wc-body'+(preview ? ' with-original' : '')}>

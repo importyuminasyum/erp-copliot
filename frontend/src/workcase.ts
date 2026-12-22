@@ -1,3 +1,4 @@
+import type { ProgressData } from './progressModel'
 import type { Flow } from './FlowView'
 
 export const tasks = {
@@ -15,9 +16,9 @@ export function caseTeam(value: string | null): Team | undefined {
 export type WorkRef = { team: Team; number: string }
 export type WorkStep = {
   kind: string; label: string; number: string | null; state: 'confirmed' | 'attention' | 'unknown' | 'limited'
-  facts: string[]; via: string; action: string; original?: boolean
+  facts: string[]; via: string; action: string; original?: boolean; approval_pending?: boolean
 }
-export type WorkFlow = WorkRef & { steps: WorkStep[] }
+export type WorkFlow = WorkRef & { steps: WorkStep[]; progress?: ProgressData }
 export type DocumentPage = { numbers: string[]; limited: boolean; more: boolean; page_size: number }
 export const caseStates = { confirmed: '확인', attention: '검토 필요', limited: '조회 제한', unknown: '미확인' }
 export function caseLink(team: Team, number?: string, page = 'flow', marked?: number[]) {

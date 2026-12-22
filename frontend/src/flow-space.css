@@ -144,6 +144,7 @@
 .impact-columns .current-column text, .impact-columns .current-column tspan { fill:var(--impact-light); }
 .impact-frame [data-block][data-phase=outside] { opacity:.38; }
 .impact-frame [data-block][data-phase=waiting] { opacity:.56; }
+.impact-frame [data-block][aria-pressed=true] { opacity:1; }
 .impact-frame [data-block][data-phase=current] strong { color:var(--impact-light); }
 .impact-frame [data-phase=current] .space-cube { filter:drop-shadow(0 0 6px #ffc454b0); }
 .impact-frame [data-wire][data-phase=outside] { opacity:.12; }

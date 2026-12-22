@@ -28,6 +28,11 @@ if SHOWCASE:
             or os.getenv("COPILOT_PRODUCTION_DIR") != str(_internal.resolve())):
         raise RuntimeError("시연 모드에는 전용 로컬 ERP와 전용 데이터 경로가 필요합니다.")
 TEAMS = {r.strip() for r in os.getenv("COPILOT_TEAM_ROLES", "").split(",") if r.strip()}
+# 승인 기한을 명시한 회사만 달력일 기준으로 지연을 판정한다.
+_approval_days = os.getenv("COPILOT_APPROVAL_DAYS", "").strip()
+APPROVAL_DAYS = int(_approval_days) if _approval_days else None
+if APPROVAL_DAYS is not None and not 0 <= APPROVAL_DAYS <= 3650:
+    raise RuntimeError("COPILOT_APPROVAL_DAYS는 0~3650 사이의 일수로 지정하세요.")
 RETENTION_DAYS = int(os.getenv("COPILOT_PDF_DAYS", "30"))
 if PRODUCTION:
     if not os.environ.get("ERP_URL") or not TEAMS or RETENTION_DAYS < 1:

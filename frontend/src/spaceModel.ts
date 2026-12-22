@@ -1,3 +1,4 @@
+import type { Progress } from './progressModel'
 import type { Flow } from './FlowView'
 import { ecnImpacts, traceOutputIds, withSuppliers } from './traceLayout.ts'
 
@@ -23,6 +24,7 @@ type Cell = {
   kind: 'doc' | 'supplier' | 'lot' | 'unit' | 'customer'
   status: 'issue' | 'attention' | 'record'
   dept: string; doc?: Doc
+  late?: boolean
   production?: { docId: string; number: string }
   output?: boolean
 }
@@ -61,7 +63,7 @@ function place(key: Area, cells: Cell[]): Block[] {
   })
 }
 
-export function buildSpace(flow: Flow) {
+export function buildSpace(flow: Flow, progress?: Progress) {
   const { suppliers, trace } = withSuppliers(flow)
   const outputIds = traceOutputIds(flow)
   const ecn = ecnImpacts(flow)
@@ -98,12 +100,13 @@ export function buildSpace(flow: Flow) {
       search: [n.label, n.item_code, n.item_name, n.made_by, detail].join(' ') })
   }
   for (const doc of flow.docs) {
+    const event = progress?.byDoc.get(doc.id)
     const status = doc.status === '불합격' || doc.status === '반영 실패' || doc.status === '부분 반영' || doc.status === '반영 확인 필요' ? 'issue' :
-      doc.status === '대기' || doc.status === 'Open' ? 'attention' : 'record'
+      event || doc.status === '대기' || doc.status === 'Open' ? 'attention' : 'record'
     const state = doc.status === 'Open' ? '진행 중' : doc.status === 'Closed' ? '종료' : doc.status
     cells.push({ id: doc.id, area: department(doc, last), title: doc.label, kind: 'doc', status,
-      dept: doc.dept, doc, detail: [doc.number, state].filter(Boolean).join(' · '),
-      search: [doc.label, doc.item_code, doc.reference, doc.number, doc.numbers.join(" "), state, doc.note, doc.value, doc.dept].join(' ') })
+      dept: doc.dept, doc, late:event?.late, detail: [doc.number, state, event?.text].filter(Boolean).join(' · '),
+      search: [doc.label, doc.item_code, doc.reference, doc.number, doc.numbers.join(" "), state, event?.text, event?.route, doc.note, doc.value, doc.dept].join(' ') })
   }
   const zones = (Object.keys(areas) as Area[]).flatMap(key => {
     const items = cells.filter(c => c.area === key)
@@ -111,12 +114,13 @@ export function buildSpace(flow: Flow) {
     const units = items.filter(c => c.kind === 'unit').length
     const count = items.reduce((sum, c) => sum + (c.doc?.count ?? 0), 0)
     const failures = items.filter(c => c.status === 'issue').length
-    const detail = failures ? '이상 ' + failures + '건' :
+    const overdue = items.filter(c=>c.late).length
+    const detail = overdue ? '지연 ' + overdue + '건' : failures ? '이상 ' + failures + '건' :
       units ? units + (key === 'product' && levels.length > 1 ? '대' : '개') :
       key === 'material' && flow.stock_qty != null ? '재고 ' + flow.stock_qty :
       key === 'delivery' ? items.filter(c => c.kind === 'customer').length + '곳' :
       count ? '문서 ' + count : items.length + '곳'
-    return [{ key, ...areas[key], detail, failures, blocks: place(key, items) }]
+    return [{ key, ...areas[key], detail, failures, overdue, blocks: place(key, items) }]
   })
   const blocks = zones.flatMap(z => z.blocks)
   const byId = new Map(blocks.map(b => [b.id, b]))

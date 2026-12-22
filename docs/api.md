@@ -29,6 +29,14 @@
 - `GET /change-requests/summary`는 목록 페이지와 무관하게 현재 계정의 `pending`, `recovery`, `applied` 건수를 반환합니다. `GET /change-requests/12`는 요청이 없거나 열람할 수 없으면 404를 반환합니다.
 - `GET /audit-logs?request_id=12`는 요청 번호와 검사 실행 ID로 연결된 원본 등록·열람 요청·삭제 및 처리 기록 중 최근 200건까지 반환합니다. 다른 요청은 같은 LOT여도 제외합니다. 사내 모드에서는 감사 권한이 필요합니다.
 
+## 문서 진행 현황
+
+`GET /batches/{batch_no}/flow`와 `GET /workcases/flow`가 반환하는 `progress`에는 서버 업무일 `today`, 범위 `scope`, 미완료 배정 `tasks`, 제한 여부 `limited`, 조회 실패 시 `error`, 변경 요청의 선택적 기한 일수 `approval_days`가 있습니다. 사내 모드는 `personal`, 공용 개발 모드는 `documents`입니다. 저장본 전용 `example`은 화면에서만 사용합니다.
+
+- `tasks`는 문서 종류 `kind`와 문서 번호 `number`로 연결합니다. `handoff`, 확인 가능한 부서 `from_team`·`to_team`, 기한 `due`를 제공합니다. 계정 식별자와 배정 설명은 포함하지 않습니다.
+- 현재 ERP 계정에 배정된 열린 ToDo의 목록과 원문, 참조 전표의 목록과 원문을 확인합니다. 한 번에 최대 32건을 확인하며 초과하면 `limited`를 켭니다. 참조 번호가 긴 경우 개인 미완료 목록에서 같은 제한을 적용하고 종류와 번호를 다시 대조합니다.
+- 부서별 첫 단계의 `approval_pending`은 취소되지 않은 원본의 `workflow_state`가 `Pending Approval`, `Awaiting Approval`, `승인 대기` 중 하나일 때만 제공합니다. 변경 요청의 승인 기한은 이 전표에 적용하지 않습니다.
+
 ## 업무 홈
 
 `GET /home/inbox`는 로그인 세션에서 사용자를 결정합니다. 사용자 ID나 부서를 지정할 필요가 없습니다. 사내 모드와 전용 부서 선택 시연은 `scope=personal`, 공용 시연은 `scope=shared`입니다. `today`는 업무 서버의 기준일이며 개인 업무 브리핑도 이 날짜를 사용합니다. `teams`와 `can_review`는 현재 계정의 부서와 검토 안내에 사용합니다. 실제 변경 요청에 대한 승인은 승인 API가 다시 확인합니다.
@@ -55,7 +63,7 @@
 
 - `GET /search?q=PUR-ORD&team=구매`는 문서 번호와 해당 업무의 관련 필드를 검색합니다. `q`는 2~80자이며 % 문자는 제외합니다. `team`을 생략하면 기존 12개 ERP 유형과 성적서도 찾습니다. 유형별 최대 5건을 반환하며 `limited`는 건수 제한, `unavailable`은 일부를 확인하지 못한 유형입니다. 사내 모드에서는 5개 부서 시작 문서를 목록과 원본에서 모두 확인한 경우에만 `items[].team`과 문서 번호 `name`을 반환합니다. [업무별 검색어](employee-inbox.md)를 참고하세요.
 - `GET /workcases/documents?team=구매&q=PUR-ORD&offset=0`은 ERP에서 목록과 원본을 모두 열 수 있는 문서 번호를 `numbers`로 반환합니다. `q`는 문서 번호 검색어이며 최대 100자입니다. 원본 조회에서 제외한 항목이 있으면 `limited`가 참입니다. `more`가 참이면 현재 `offset`에 `page_size`(24)를 더해 다음 페이지를 조회합니다.
-- `GET /workcases/flow?team=구매&number=PUR-ORD-2026-00001`은 `team`, `number`, `steps`를 반환합니다. 설계는 품번, 생산은 작업 지시, 구매는 발주서, 품질은 검사 기록, 영업은 출하 전표 번호를 사용합니다.
+- `GET /workcases/flow?team=구매&number=PUR-ORD-2026-00001`은 `team`, `number`, `steps`, `progress`를 반환합니다. 설계는 품번, 생산은 작업 지시, 구매는 발주서, 품질은 검사 기록, 영업은 출하 전표 번호를 사용합니다.
 - `GET /workcases/original`은 기준 문서의 `team`, `number`와 선택 단계의 `index`(0부터 시작), `kind`, `step_number`를 함께 받습니다. 개인 로그인 환경에서 현재 흐름과 ERP 인쇄 권한, 인쇄본의 문서 번호를 재확인합니다. 일치한 본문만 `print`에 반환하고 응답은 캐시하지 않습니다. 제출 전 검사처럼 인쇄가 허용되지 않는 단계는 제외합니다.
 - 각 단계의 `via`는 연결 근거, `facts`는 확인된 값, `action`은 다음 업무입니다. `state`는 확인(`confirmed`), 검토 필요(`attention`), 미확인(`unknown`), 조회 제한(`limited`)을 구분합니다. 제한된 단계의 문서 번호는 반환하지 않습니다.
 

@@ -13,7 +13,9 @@ const teams = {
 const numbers = team => [teams[team][0], teams[team][0] + '-수정본']
 const flow = (team, number) => {
   const [, kind, label, next, title] = teams[team]
-  return {team, number, steps: [
+  return {team, number, progress:{scope:'personal',today:'2026-12-22',tasks:[
+    {kind,number,handoff:true,to_team:team,due:'2026-12-19'},
+  ]}, steps: [
     {kind, label, number, state:'confirmed', facts:[team + ' 문서 ' + number], via:'', action:''},
     {kind:next, label:title, number:'REF-' + number, state:'attention', facts:[number + ' 연결 기록'],
       via:'원본 번호', action:title + ' 확인 필요'},
@@ -105,6 +107,12 @@ try {
     const [number, next] = numbers(team)
     await title(number).waitFor()
     assert.equal(await p.locator('.wc-tabs a[aria-current=page] strong').innerText(), team)
+    await p.locator('.wc-due').getByText(/인계 3일 지연/).waitFor()
+    await p.getByRole('button',{name:'3D 문서',exact:true}).click()
+    await p.locator('.wc-spatial .case-block').first().waitFor()
+    assert.equal(await p.locator('.wc-spatial .case-due.late').count(),1)
+    await widths()
+    await p.getByRole('button',{name:'2D 문서',exact:true}).click()
     await p.locator('.wc-track button').nth(1).click()
     await evidence.getByText(number + ' 연결 기록',{exact:true}).waitFor()
     assert.match(await evidence.innerText(), /원본 번호/)

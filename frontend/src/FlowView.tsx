@@ -1,3 +1,4 @@
+import type { ProgressData } from './progressModel'
 import { lotStatus } from './lotStatus'
 import EngineeringView, { type Register } from './EngineeringView'
 import FlowDocument from './FlowDocument'
@@ -25,6 +26,7 @@ type Stage = { id: string; label: string; items: string[]; detail?: string; bloc
 type Missing = { kind: string; label: string; dept: string; why: string; documents?: string[] }
 type Action = { owner: string; what: string; why: string; priority: number }
 export type Flow = {
+  progress?: ProgressData
   engineering?: Register[]
   trace?: Pick<Impact, 'nodes' | 'edges'>
   stock_qty?: number | null; received_qty?: number | null; received_uom?: string | null
@@ -323,12 +325,12 @@ export default function FlowView({ semiconductor, batch, initialDoc, initialNode
           {overview && !departments && <p className="muted">문서나 제품을 눌러 상세 정보를 확인{REPLAY ? '하세요.' : '하고 AI에게 질문하세요.'}</p>}
           {!overview && <p className="muted">{listView ? '단계별 문서를 날짜순으로 표시합니다. 날짜가 없는 문서는 마지막에 표시됩니다.' : '문서를 선택해 연결 경로와 원본을 확인하세요.'}</p>}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) onBatch(input.trim()) }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (input.trim() === batch && batch) setRetry(n=>n+1); else if (input.trim()) onBatch(input.trim()) }}>
           {semiconductor ? <button className="seg fl-return" type="button" onClick={() => onBatch(batch)}>ERP LOT 보기</button> : <>
           <CasePicker />
           <label htmlFor="flow-lot">자재 LOT</label>
           <input id="flow-lot" required placeholder="자재 묶음 번호" value={input} onChange={(e) => setInput(e.target.value)} />
-          <button>보기</button>
+          <button title="같은 LOT를 다시 조회해 최신 문서와 진행 상태를 확인합니다">보기</button>
           <LotPicker current={batch} onSelect={value => { setInput(value); onBatch(value) }} />
           </>}
           {!INTERNAL && !semiconductor && <select className="fl-examples" aria-label="시연 예시 선택"
