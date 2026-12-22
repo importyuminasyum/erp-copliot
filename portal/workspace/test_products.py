@@ -218,6 +218,39 @@ class ProductTests(TestCase):
         self.assertFalse(self.find("ECN-15"))
         self.assertFalse(self.find("SN-12"))
 
+    @patch("workspace.design_chat.reference")
+    def test_drawing_ecn_followup_rechecks_item_file_and_permissions(self, reference):
+        def ask(question, **context):
+            return self.client.post("/api/agent/chat/", {"question":question, **context}, format="json").json()
+
+        for key, code in (("A","AX-5"), ("B","AX-5"), ("C","AX-50")):
+            self.erp.add("File", key, file_name=f"DWG-AX-5-{key}_도면.pdf",
+                         attached_to_doctype="Item", attached_to_name=code)
+        reference.side_effect = lambda erp, file: ({"A":"ECN-101","B":"","C":"ECN-303"}[file["name"]], "")
+        self.assertEqual(ask("ecn no 알려줘")["source"], "조회 대상 확인")
+        self.assertEqual(ask("AX-5 AX-50 ECN 번호")["source"], "조회 대상 확인")
+        reference.assert_not_called()
+        ctx = {"previous_item":"AX-5", "previous_drawing":"DWG-AX-5-A_도면.pdf"}
+        for q in ("ecn no 알려줘", "ECN No. 알려 주세요", "그 도면 ECN 번호가 뭐야?", "ecn번호?", "ECN은?"):
+            result = ask(q, **ctx)
+            self.assertIn("AX-5 도면의 ECN 번호는 ECN-101", result["text"])
+            self.assertEqual(len(result["drawings"]), 1)
+            self.assertNotIn("ECN-303", str(result))
+        self.assertIn("ECN-303", ask("AX-50 ECN No.", **ctx)["text"])
+        multiple = ask("AX-5 도면 ECN 번호 알려줘")
+        self.assertCountEqual([row["drawing_ecn"] for row in multiple["drawings"]], ["ECN-101",""])
+        self.assertIn("하나로 확인할 수 없습니다", ask("ECN 번호", previous_item="AX-5",
+                                               previous_drawing="DWG-AX-5-B_도면.pdf")["text"])
+        self.assertEqual(ask("ECN No. 155", **ctx)["products"][0]["id"], "AX-5")
+        self.erp.denied.add(("File","A"))
+        reference.reset_mock()
+        self.assertEqual(ask("ECN No.", **ctx)["drawings"], [])
+        self.erp.denied.add(("Item","AX-50"))
+        self.assertEqual(ask("AX-50 ECN 번호 알려줘", **ctx)["drawings"], [])
+        reference.assert_not_called()
+        with self.settings(NIST_ONLY=True):
+            self.assertEqual(ask("ecn no 알려줘", **ctx)["source"], "NIST · 조회 범위")
+
     def test_chat_reuses_product_search_for_all_six_keys(self):
         for term in ["제품명 서보 모터", "품번 AX-5", "ECN No. 155", "ecr-146", "LOT-77", "시리얼 번호 SN-123"]:
             response = self.client.post("/api/agent/chat/", {"question":term+" 이력 조회"}, format="json")

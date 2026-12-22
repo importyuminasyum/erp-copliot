@@ -54,6 +54,7 @@ class Question(serializers.Serializer):
     question = serializers.CharField(max_length=600)
     drawing_context = serializers.BooleanField(required=False, default=False)
     drawing_name = serializers.CharField(max_length=255, required=False)
+    previous_drawing = serializers.CharField(max_length=255, required=False)
     previous_item = serializers.CharField(max_length=140, required=False, allow_blank=True)
     history = Message(many=True, required=False, max_length=6)
     mode = serializers.ChoiceField(choices=["auto", "general", "guide"], default="auto")
@@ -82,9 +83,9 @@ def general(text, history):
 
 
 @employee_view
-def employee_answer(request, text, scope, previous_item='', drawing_name=''):
-    if scope in ("release", "drawings", "design"):
-        return Response(design_chat.answer(request, text, scope, previous_item, drawing_name))
+def employee_answer(request, text, scope, previous_item='', drawing_name='', previous_drawing=''):
+    if scope in ("release", "drawings", "design", "ecn"):
+        return Response(design_chat.answer(request, text, scope, previous_item, drawing_name, previous_drawing))
     if scope == "delivery":
         return Response(delivery.answer(request, text, previous_item))
     if scope == "overview":
@@ -186,7 +187,8 @@ def chat(request):
     if design_scope and not delivery.TERM.search(compact) and (not whole or design_scope == "release"):
         if not hasattr(request, "erp"):
             return message("ERP 연결 필요", "설계 자료와 도면 출도 확인은 ERP 로그인 후 이용하세요.")
-        return employee_answer(request, text, design_scope, body.get("previous_item", ""), body.get("drawing_name", ""))
+        return employee_answer(request, text, design_scope, body.get("previous_item", ""),
+                               body.get("drawing_name", ""), body.get("previous_drawing", ""))
     from . import nist_case
     request_query = re.search(r"재검사|출하보류요청|변경요청|요청현황|반려된요청|승인대기|접수대기|접수완료|인계요청", compact)
     if hasattr(request, "erp") and not progress_query and (request_query or ("출하보류" in compact and not shipment_progress)):

@@ -31,7 +31,7 @@ function sheet(){
   if(busy.value)return
   return append({q:'엑셀 양식 채우기',sheet:true,source:'엑셀 전처리',file:file.value})
 }
-async function send(example,drawingName=''){
+async function send(example,drawingName='',drawingItem=''){
   const q=example||question.value.trim()
   if(busy.value||(!q&&!file.value))return
   if(file.value && (mode.value==='sheet'||(mode.value==='auto'&&/\.xlsx$/i.test(file.value.name)&&(!isERP()||/양식|채워|전처리|변환/.test(q)))))return sheet()
@@ -51,11 +51,15 @@ async function send(example,drawingName=''){
         {role:'user',content:m.q},{role:'assistant',content:m.text.slice(0,2400)}])
       const last=records.value.at(-1)
       const codes=[...new Set((last?.drawings||[]).map(r=>r.item))]
-      const item=/출도|도면.*배포/.test(q)?(codes.length===1?codes[0]:null):last?.delivery_item||(codes.length===1?codes[0]:null)||
+      const item=drawingItem||last?.delivery_item||(codes.length===1?codes[0]:null)||
         (last?.products?.length===1?last.products[0].id:null)
+      // Keep a single drawing through shipment follow-ups for the same item only.
+      const drawing=last?.drawings?.length===1&&last.drawings[0].item===item?last.drawings[0].title:last?.priorDrawing
       const result=await api('agent/chat/','POST',{question:q,history,mode:'auto',
-        ...(last?.drawings?.length?{drawing_context:true}:{}),...(item?{previous_item:item}:{}),...(drawingName?{drawing_name:drawingName}:{})})
-      await append({...result,q})
+        ...(last?.drawings?.length?{drawing_context:true}:{}),...(item?{previous_item:item}:{}),
+        ...(drawing?{previous_drawing:drawing}:{}),...(drawingName?{drawing_name:drawingName}:{})})
+      const priorDrawing=result.delivery_item===item&&!result.drawings?drawing:undefined
+      await append({...result,q,priorDrawing})
     }
   }catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}
 }
@@ -89,6 +93,7 @@ onMounted(()=>{if(initial)send(initial)})
           <RouterLink class="task" v-for="row in m.inbox_refs" :key="row.team+row.number" :to="link(row)">{{row.team}} · {{row.number}} 흐름도 →</RouterLink>
           <div v-for="row in m.drawings" :key="row.title+row.parent+row.modified" class="drawing">
             <b>{{row.title}}</b><small>{{row.parent}} · {{row.description}} · {{row.modified.slice(0,16)}}</small>
+            <strong v-if="m.drawings.length>1&&'drawing_ecn' in row">도면 본문 · {{row.drawing_ecn||'ECN 번호 미확인'}}</strong>
             <div v-if="row.drawing_demo" class="demo-release">
               <strong>{{row.drawing_demo.released?'출도 완료':'출도 미확인'}} · 가상 시연</strong>
               <template v-for="r in row.drawing_demo.runs" :key="r.id">
@@ -109,7 +114,8 @@ onMounted(()=>{if(initial)send(initial)})
             </div>
             <div class="line"><button v-if="row.preview" @click="emit('preview',row)">원본 보기</button>
               <span v-else>미리보기 미지원</span>
-              <button v-if="!row.release" :disabled="busy||!!file" @click="send(row.item+' 도면 출도 확인',row.title)">출도 확인</button>
+              <button v-if="!row.release&&!('drawing_ecn' in row)" :disabled="busy||!!file" @click="send(row.item+' 도면 ECN 번호 알려줘',row.title,row.item)">ECN 번호</button>
+              <button v-if="!row.release" :disabled="busy||!!file" @click="send(row.item+' 도면 출도 확인',row.title,row.item)">출도 확인</button>
               <RouterLink :to="link(row)">업무 흐름 →</RouterLink></div>
           </div>
           <div v-if="m.catalog?.length" class="design-list">

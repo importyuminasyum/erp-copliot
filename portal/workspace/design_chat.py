@@ -19,6 +19,11 @@ from .product_erp import Access
 LIST = re.compile(r"리스트|목록|명단|일람|모두|전부|전체")
 RELEASE = re.compile(r"출도|도면.*(?:배포|발송|승인|적용|생산|구버전)|(?:배포|발송|적용|구버전).*도면|최신(?:개정|ECN).*적용", re.I)
 FOLLOW_RELEASE = re.compile(r"^(?:그럼|그래서)?(?:최신본|최신버전|생산에|생산적용|미적용|구버전|배포메일|메일발송|어떤작업|어느작업)")
+# Match a request for the field, leaving actual values like "ECN No. 155" to product search.
+ECN_QUESTION = re.compile(
+    r"ECN(?:NO\.?|번호|넘버|#)?(?:은|는|이|가|을|를)?(?:좀)?"
+    r"(?:뭐(?:야|지|예요|에요|인가요)?|몇번(?:이야|인가요)?|얼마야|확인|검색|조회|찾아|보여|알려)?"
+    r"(?:해)?(?:줘|주세요|줄래|줄래요|요)?[?.!~]*$", re.I)
 LIMIT = 100
 
 
@@ -27,6 +32,8 @@ def intent(compact):
         return ""
     if RELEASE.search(compact) or re.search(r"최신도면(?:이뭐|뭐|이맞|맞|기준)|SIM-JM-\d+.*(?:적용|착수|도면|생산)", compact, re.I):
         return "release"
+    if ECN_QUESTION.search(compact) and not re.fullmatch(r"ECN(?:이|은)?뭐.*", compact, re.I):
+        return "ecn"
     if LIST.search(compact):
         if drawings.TERM.search(compact):
             return "drawings"
@@ -88,7 +95,19 @@ def release_status(erp, file, code, log):
     return {"status": status, "evidence": " · ".join(details), "ecn": ecn}
 
 
-def answer(request, text, scope, previous, drawing_name=""):
+def ecn_answer(erp, files):
+    """Report references per readable drawing without assuming which revision is effective."""
+    for row, file in files:
+        row["drawing_ecn"], _ = reference(erp, file)
+    if len(files) > 1:
+        return "도면별 ECN 번호를 확인하세요. 생산 적용 기준은 각 도면의 출도 확인에서 볼 수 있습니다."
+    row = files[0][0]
+    if not row["drawing_ecn"]:
+        return f"{row['item']} 도면 본문에서 ECN 번호를 하나로 확인할 수 없습니다. 원본을 확인하세요."
+    return f"{row['item']} 도면의 ECN 번호는 {row['drawing_ecn']}입니다. 도면 본문 기준이며 출도 여부는 별도로 확인하세요."
+
+
+def answer(request, text, scope, previous, drawing_name="", previous_drawing=""):
     access = Access(request)
     match = drawings.CODE.search(text)
     key = match[0].upper() if match else ""
@@ -100,9 +119,16 @@ def answer(request, text, scope, previous, drawing_name=""):
             key = scenario["item"]
     if not key and scope == "release" and previous and not LIST.search(text):
         key = previous.upper()
+    if scope == "ecn":
+        codes = {code.upper() for code in drawings.CODE.findall(text)}
+        if not codes:
+            key = previous.upper()
+            drawing_name = drawing_name or previous_drawing
+        if not key or len(codes) > 1:
+            return {"source":"조회 대상 확인", "text":"ECN 번호를 확인할 품번 하나를 지정하거나 도면 목록에서 ‘ECN 번호’를 선택하세요."}
     mine = bool(re.search(r"내가|제가|본인|(?:^|\s)(?:내|제)\s", text))
     filters = [["attached_to_doctype", "in", list(drawings.PARENTS)]]
-    if scope == "release" and drawing_name:
+    if scope in ("release", "ecn") and drawing_name:
         filters.append(["file_name", "=", drawing_name])
     if mine:
         filters.append(["modified_by", "=", request.employee["usr"]])
@@ -114,7 +140,7 @@ def answer(request, text, scope, previous, drawing_name=""):
             continue
         if mine and file.get("modified_by") != request.employee["usr"]:
             continue
-        if scope == "release" and drawing_name and title != drawing_name:
+        if scope in ("release", "ecn") and drawing_name and title != drawing_name:
             continue
         drawing = is_drawing(title)
         if not drawing and (scope != "design" or kind == "Work Order"):
@@ -124,6 +150,8 @@ def answer(request, text, scope, previous, drawing_name=""):
             continue
         code = parent if kind == "Item" else doc.get("item" if kind == "BOM" else "production_item")
         item = access.get("Item", code)
+        if scope == "ecn" and (not item or code.upper() != key):
+            continue
         if (not item or (key and key not in (code.upper(), parent.upper()) and key not in title.upper()
                           and not (scope == "release" and release_demo.enabled(code)
                                    and key == release_demo.SCENARIO["file_ecn"]))):
@@ -147,7 +175,12 @@ def answer(request, text, scope, previous, drawing_name=""):
             if not key or code.upper() == key:
                 catalog.append({"kind":"품목", "title":items.get(code, {}).get("item_name") or code,
                                 "item":code, "open":code in items, "document":"Item:" + code})
-    if scope == "release":
+    if scope == "ecn":
+        label = "도면 ECN 번호"
+        access.limited |= len(files) > drawings.RESULT_LIMIT
+        files = files[:drawings.RESULT_LIMIT]
+        message = ecn_answer(request.erp, files) if files else ""
+    elif scope == "release":
         access.limited |= len(files) > 5
         files = files[:5]
         log = read_log(request.erp, sorted({r["item"] for r, _ in files}), {})
@@ -177,7 +210,7 @@ def answer(request, text, scope, previous, drawing_name=""):
     if not files and not catalog:
         message = "현재 조회 범위에서 해당 자료를 찾지 못했습니다. 품번과 첨부 열람 권한을 확인하세요."
     if access.limited:
-        message += "\n권한 또는 조회 한도에 따라 일부 자료가 제외됐습니다. 종류별 최대 100건을 확인하며 출도 대조는 최근 도면 5건까지입니다."
+        message += "\n권한 또는 조회 한도에 따라 일부 자료가 제외됐습니다. 종류별 최대 100건을 확인하며 ECN·출도 대조는 최근 도면 5건까지입니다."
     if any(row.get("drawing_demo") for row, _ in files):
         label = "가상 시연 · 도면 출도 및 생산 적용"
     record(request, label, f"도면 {len(files)}건 · 관련 자료 {len(catalog)}건")
