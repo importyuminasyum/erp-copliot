@@ -59,7 +59,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 1_000_000
 DIST = BASE_DIR / "web" / "dist"
 
 # Only the existing per-employee adapter is used. Never fall back to a shared demo admin.
-os.environ.update(COPILOT_ENV="production", COPILOT_ERP_READ_ONLY="1",
+# Quick-login showcase accounts must never be able to write to the ERP.
+ERP_WRITE = MODE == "erp" and os.getenv("PORTAL_ERP_WRITE") == "1"
+os.environ.update(COPILOT_ENV="production", COPILOT_ERP_READ_ONLY="0" if ERP_WRITE else "1",
                   COPILOT_PRODUCTION_DIR=str(STORE / "adapter"), COPILOT_PRODUCTION_DB="",
                   COPILOT_SHOWCASE="0", LLM_MODE="off")
 if MODE == "erp":

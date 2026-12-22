@@ -2,17 +2,29 @@
 import { ref, onMounted } from 'vue'
 import Chat from './Chat.vue'
 import Scan from './Scan.vue'
-import { api, isERP, link } from './api'
+import ChangeDetail from './ChangeDetail.vue'
+import { api, isERP, link, session } from './api'
 
 const mode=ref(isERP()?'내 업무 질문':'성적서 검사')
 const file=ref(null), result=ref(null), error=ref(''), busy=ref(false), history=ref([])
+const proposal=ref(null)
+async function propose(preview){
+  busy.value=true;error.value=''
+  try{
+    const body=new FormData()
+    body.set('file',file.value)
+    body.set('preview',preview?'1':'0')
+    proposal.value=await api('changes/propose/','POST',body)
+    await refresh()
+  }catch(e){error.value=e.message}finally{busy.value=false}
+}
 const question=ref('오늘 할 일'),kind=ref(''),number=ref('')
 async function refresh(){
   try {history.value=await api('history/')} catch(e){error.value=e.message}
 }
-function select(label){mode.value=label;file.value=null;error.value='';result.value=null}
+function select(label){mode.value=label;file.value=null;error.value='';result.value=null;proposal.value=null}
 async function send(){
-  error.value='';busy.value=true;result.value=null
+  error.value='';busy.value=true;result.value=null;proposal.value=null
   try {
     if(mode.value==='내 업무 질문'){
       result.value=await api('agent/ask/','POST',{question:question.value})
@@ -43,11 +55,11 @@ onMounted(refresh)
           <input aria-label="질문" v-model.trim="question" required maxlength="500">
         </template>
         <template v-else>
-          <p class="muted">8MB까지 · 업로드 원본은 보관하지 않습니다. ERP에는 변경 사항을 반영하지 않습니다.</p>
+          <p class="muted">8MB까지 · 업로드 원본은 보관하지 않습니다. 검사와 대조는 ERP 자료를 변경하지 않습니다.</p>
           <label v-if="mode==='성적서 검사'">텍스트가 포함된 품질 성적서 PDF · 최대 5쪽
-            <input type="file" accept=".pdf" required @change="file=$event.target.files[0]"></label>
+            <input type="file" accept=".pdf" required :disabled="busy" @change="file=$event.target.files[0];proposal=null;result=null"></label>
           <template v-else>
-            <label>발주서 또는 거래명세서<input type="file" accept=".pdf,.xlsx,.csv,.tsv" required @change="file=$event.target.files[0]"></label>
+            <label>발주서 또는 거래명세서<input type="file" accept=".pdf,.xlsx,.csv,.tsv" required :disabled="busy" @change="file=$event.target.files[0];proposal=null;result=null"></label>
             <div class="filters"><select aria-label="문서 종류" v-model="kind"><option value="">자동 분류</option><option value="order">발주서</option><option value="receipt">거래명세서</option></select>
               <input aria-label="대조 번호" v-model.trim="number" maxlength="140" placeholder="ERP 문서 번호 (선택)"></div>
           </template>
@@ -69,6 +81,15 @@ onMounted(refresh)
           </div>
           <p v-if="result.judgment.missing_required.length" class="hint">누락 · {{result.judgment.missing_required.join(', ')}}</p>
           <p v-for="(reason,i) in result.judgment.review_reasons" :key="i" class="hint">{{reason.reason||reason}}</p>
+          <div v-if="isERP()&&result.judgment.verdict==='불합격'" class="task">
+            <button v-if="!proposal" :disabled="busy" @click="propose(true)">변경 요청 미리보기</button>
+            <template v-else>
+              <ChangeDetail :row="proposal"/>
+              <RouterLink v-if="proposal.id" to="/changes">요청 #{{proposal.id}} · 승인 대기 →</RouterLink>
+              <p v-else-if="session.mode!=='erp'||session.user.erp_read_only">읽기 전용 · ERP에 반영되지 않습니다.</p>
+              <button v-else :disabled="busy" @click="propose(false)">다른 승인자에게 변경 요청하기</button>
+            </template>
+          </div>
         </template>
         <template v-if="result.counts"><h2>{{result.status}} · {{result.number}}</h2>
           <p v-for="note in result.notes" :key="note">{{note}}</p>

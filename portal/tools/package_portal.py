@@ -5,9 +5,9 @@ import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[2]
-CORE = {"__init__", "auth", "db", "erp", "flow_progress", "home", "home_assignments",
+CORE = {"__init__", "auth", "changes", "db", "erp", "flow_progress", "home", "home_assignments",
         "home_pending", "quality", "settings", "trace"}
-AGENT = {"__init__", "scans", "guidance", "business_document", "compare", "document", "extract", "inbox_chat",
+AGENT = {"__init__", "scans", "guidance", "approval_rules", "business_document", "compare", "document", "extract", "inbox_chat",
          "judge", "layout", "llm", "measurement", "purchase", "recommend", "rules", "workcase_chat"}
 
 

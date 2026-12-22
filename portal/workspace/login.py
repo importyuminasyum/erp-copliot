@@ -36,8 +36,8 @@ class Session(APIView):
             if not user:
                 raise AuthenticationFailed("아이디와 비밀번호를 확인하세요.")
         else:
-            if not adapter_settings.PRODUCTION or not adapter_settings.ERP_READ_ONLY:
-                raise PermissionDenied("읽기 전용 ERP 설정을 확인하세요.")
+            if not adapter_settings.PRODUCTION or adapter_settings.ERP_READ_ONLY == settings.ERP_WRITE:
+                raise PermissionDenied("ERP 쓰기 권한 설정을 확인하세요.")
             result = auth.production_login(usr, pwd)
             token, employee = result["token"], result["user"]
             if settings.MODE == "showcase" and employee["usr"] != usr:

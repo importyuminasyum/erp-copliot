@@ -4,7 +4,7 @@ from io import BytesIO
 
 from django.conf import settings
 from rest_framework.decorators import api_view, parser_classes
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from pypdf import PdfReader
@@ -171,21 +171,28 @@ def compare(request):
     return Response(result)
 
 
-@api_view(["POST"])
-@parser_classes([MultiPartParser])
-def inspect_pdf(request):
-    file = upload(request)
+class Unreadable(APIException):
+    status_code = 422
+
+
+def parse_pdf(file):
     try:
         doc = PdfReader(BytesIO(file.read(MAX_BYTES + 1)))
         if doc.is_encrypted or not 1 <= len(doc.pages) <= 5:
             raise ValidationError("암호가 없는 5쪽 이내의 성적서를 사용하세요.")
         pages = page_text(doc)
     except (PyPdfError, ValueError, OSError, IndexError, KeyError):
-        return Response({"detail": "PDF를 읽을 수 없습니다."}, status=422)
+        raise Unreadable("PDF를 읽을 수 없습니다.")
     if not all(p.strip() for p in pages):
-        return Response({"detail": "텍스트가 없는 페이지가 있어 원본 검토가 필요합니다."}, status=422)
+        raise Unreadable("텍스트가 없는 페이지가 있어 원본 검토가 필요합니다.")
     parsed = extract(pages)
-    judged = judge_extraction(parsed)
+    return parsed, judge_extraction(parsed)
+
+
+@api_view(["POST"])
+@parser_classes([MultiPartParser])
+def inspect_pdf(request):
+    parsed, judged = parse_pdf(upload(request))
     Activity.objects.create(actor=request.user, action="성적서 규칙 검사", outcome=judged["verdict"])
     return Response({"fields": parsed["fields"], "judgment": judged})
 

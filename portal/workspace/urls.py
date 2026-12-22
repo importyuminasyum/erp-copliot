@@ -1,7 +1,10 @@
 from django.urls import path
-from . import views, engineering, assistant
+from . import views, engineering, assistant, approvals
 
 urlpatterns = [
+    path("changes/", approvals.queue),
+    path("changes/propose/", approvals.propose),
+    path("changes/<int:pk>/", approvals.decide),
     path("engineering/", engineering.engineering),
     path("home/inbox/", views.inbox),
     path("workcases/documents/", views.documents),
