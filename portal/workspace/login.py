@@ -8,6 +8,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from app import settings as adapter_settings, auth
+from .events import record
 from .session import profiles, showcase_account, username, end_session
 
 
@@ -51,8 +52,14 @@ class Session(APIView):
         accounts.login(request, user)
         if token:
             request.session["erp"] = token
+        request.user = user
+        if token:
+            request.employee = employee
+        record(request, "로그인", "성공")
         return Response({"csrf": get_token(request)})
 
     def delete(self, request):
+        if request.user.is_authenticated:
+            record(request, "로그아웃", "완료")
         end_session(request)
         return Response(status=204)

@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.db.models import Case, When, Value, Count, Q, Exists, OuterRef
+from workspace.events import record
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -165,6 +166,7 @@ class Topics(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(**self.author())
+        record(self.request, "검토 글 작성", "완료")
 
     def partial_update(self, request, *args, **kwargs):
         obj = self.get_object()
@@ -174,6 +176,7 @@ class Topics(viewsets.ModelViewSet):
             raise ValidationError("해결 상태만 변경할 수 있습니다.")
         obj.resolved = request.data["resolved"]
         obj.save(update_fields=["resolved"])
+        record(request, "검토 상태 변경", "해결" if obj.resolved else "열림")
         return Response(self.get_serializer(obj).data)
 
     @action(detail=True, methods=["post"])
@@ -185,6 +188,7 @@ class Topics(viewsets.ModelViewSet):
         if parent and (parent.discussion_id != topic.pk or parent.parent_id):
             raise ValidationError("같은 글의 댓글에 답글을 작성하세요.")
         item.save(discussion=topic, **self.author())
+        record(request, "검토 댓글 작성", "완료")
         return Response(item.data, status=201)
 
 

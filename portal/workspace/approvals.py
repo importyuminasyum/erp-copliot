@@ -106,7 +106,8 @@ def propose(request):
     state = snapshot(request.erp, lot, item)
     checks = [{"reason": c["reason"], "quote": c["evidence"]["quote"]} for c in failed]
     row = ChangeRequest(owner=request.user, teams=request.employee["teams"], lot=lot, item=item, document=doc,
-        evidence={"document": {"item_code": item, "doc_no": doc}, "checks": checks}, snapshot=state,
+        evidence={"document": {"item_code": item, "doc_no": doc}, "checks": checks,
+                  "failed_checks": [{"grounded": True, "pass": False, "reason": c["reason"]} for c in failed]}, snapshot=state,
         actions=changes.lot_block_actions(lot, doc, " / ".join(c["reason"] for c in failed), state["disabled"]))
     if preview:
         record(request, "변경 요청 미리보기", "확인")

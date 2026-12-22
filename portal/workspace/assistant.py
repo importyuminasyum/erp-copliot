@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from app.agent import guidance, scans
 from app.agent.business_document import DocumentError
 from app.agent.compare import compare_document
-from .models import Activity
+from .events import record
 from .views import upload
 
 HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
@@ -82,12 +82,14 @@ def chat(request):
     body = data.validated_data
     text = body["question"]
     if body["mode"] == "guide":
+        record(request, "업무 안내", "답변")
         return Response(guide(text))
     if re.search(r"(발주|입고|고객|LOT|재고|생산|출하|매출|승인|결재|인계|ERP|문서|미처리|할\s*일)", text, re.I):
         if re.search(r"절차|뜻|설명|기능|방법|사용법", text):
             return Response(guide(text))
         return Response({"source":"업무 안내","text":"실시간 정보는 내 업무 질문이나 업무 흐름에서 문서를 선택해 확인하세요. 일반 대화에서는 ERP를 변경하지 않습니다."})
     reply = general(text, body.get("history", []))
+    record(request, "일반 대화", "답변" if reply else "응답 없음")
     if not reply:
         return Response({"detail":"로컬 모델에서 한국어 답변을 받지 못했습니다. 업무 안내와 ERP 조회는 계속 사용할 수 있습니다."}, status=503)
     return Response({"source":"로컬 Qwen3.5 4B · 일반 대화", "text":reply})
@@ -113,7 +115,7 @@ def scan(request):
             for page, text in zip(result["pages"], pages):
                 if text.strip() and len(text) <= 50000:
                     page["embedded"] = text
-    Activity.objects.create(actor=request.user, action="스캔 인식", outcome=f"{len(result['pages'])}쪽")
+    record(request, "스캔 인식", f"{len(result['pages'])}쪽")
     return Response(result)
 
 
@@ -131,5 +133,5 @@ def review(request):
         return Response({"detail":str(exc)}, status=422)
     except KeyError:
         return Response({"detail":"해당 ERP 문서를 확인할 수 없습니다."}, status=404)
-    Activity.objects.create(actor=request.user, action="스캔 문서 검토", outcome=f"{len(form.pages)}쪽")
+    record(request, "스캔 문서 검토", f"{len(form.pages)}쪽")
     return Response(data)

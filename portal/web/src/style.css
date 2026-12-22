@@ -97,7 +97,7 @@ dd{margin:0;overflow-wrap:anywhere}
 .trace{width:100%;background:#0e2033;border-radius:12px;display:block;margin:16px 0}
 .trace g{cursor:pointer}
 .trace g:hover rect{stroke:white;stroke-width:2}
-@media(max-width:1030px){
+@media(max-width:1180px){
  .mast{flex-wrap:wrap;gap:0;padding:13px 18px 0}
  nav{width:100%;order:3;gap:18px;overflow:auto;flex-wrap:nowrap}
  nav a{line-height:50px;font-size:14px}

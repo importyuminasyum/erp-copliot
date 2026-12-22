@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import Approvals from './Approvals.vue'
+import Audit from './Audit.vue'
 import App from './App.vue'
 import Home from './Home.vue'
 import Flow from './Flow.vue'
@@ -14,6 +15,7 @@ import './style.css'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: '/audit', component: Audit },
     { path: '/changes', component: Approvals },
     { path: '/processes', component: Processes },
     { path: '/', redirect: '/home' }, { path: '/home', component: Home },

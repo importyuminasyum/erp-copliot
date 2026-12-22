@@ -120,3 +120,40 @@ class ApprovalTests(TestCase):
         self.assertEqual(self.decide("recover", row["version"]).json()["status"], "applied")
         self.erp.add_comment.assert_called_once()
         self.erp.set_batch_disabled.assert_called_once()
+
+    def test_audit_scope_filter_and_export(self):
+        self.propose()
+        self.login("boss", True)
+        self.decide()
+        self.assertEqual(self.client.get("/api/audit/").status_code, 403)
+        self.assertEqual(self.client.get("/api/audit/?download=csv").status_code, 403)
+        self.login("manager", audit=True)
+        result = self.client.get("/api/audit/", {"days":"all", "action":"변경 요청 승인"}).json()
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["items"][0]["actor"], "boss")
+        self.assertEqual(result["items"][0]["reason"], "대상과 근거 확인")
+        self.assertEqual(self.client.get("/api/audit/?days=10").status_code, 400)
+        Activity.objects.filter(action="변경 요청 승인").update(detail={"decision":"=1+2"})
+        exported = self.client.get("/api/audit/?download=csv").content.decode("utf-8-sig")
+        self.assertIn("'=1+2", exported)
+        self.assertIn("ERP 반영 결과", exported)
+        self.assertNotIn("R-2411-07", exported)
+        self.assertNotIn("fingerprint", exported)
+        self.assertTrue(Activity.objects.filter(action="감사 기록 내보내기").exists())
+
+    def test_no_replay_when_erp_confirms_no_change(self):
+        self.propose()
+        self.erp.set_batch_disabled.side_effect = TimeoutError
+        self.login("boss", True)
+        row = self.decide().json()
+        self.erp.batch_comments.return_value = []
+        self.assertEqual(self.decide("recover", row["version"]).json()["status"], "failed")
+        self.erp.set_batch_disabled.assert_called_once()
+        self.erp.add_comment.assert_not_called()
+
+    def test_no_write_after_read_only_switch(self):
+        self.propose()
+        self.login("boss", True)
+        with override_settings(ERP_WRITE=False):
+            self.assertEqual(self.decide().status_code, 403)
+        self.erp.set_batch_disabled.assert_not_called()

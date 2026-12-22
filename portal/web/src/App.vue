@@ -1,8 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, session, refresh, isERP } from './api'
 
+const menus=computed(()=>[['home','내 업무'],['flow','업무 흐름'],['measurements','제조 실측'],['reviews','검토 게시판'],['agent','AI 에이전트'],['changes','변경 요청'],['audit','운영 및 감사']]
+  .filter(([path])=>path==='audit'?session.user?.can_audit:(!['flow','changes'].includes(path)||isERP())))
 const router=useRouter()
 const error=ref(''), busy=ref(false), username=ref(''), password=ref('')
 async function start(action, key) {
@@ -48,8 +50,7 @@ onMounted(()=>start())
     <header class="mast">
       <div class="brand"><i class="mark"></i>ERP Copilot</div>
       <nav aria-label="주 메뉴">
-        <RouterLink v-for="[path,name] in [['home','내 업무'],['flow','업무 흐름'],['measurements','제조 실측'],['reviews','검토 게시판'],['agent','AI 에이전트'],['changes','변경 요청']]"
-          v-show="!['flow','changes'].includes(path)||isERP()" :key="path" :class="{on:$route.path.startsWith('/'+path)}" :to="'/'+path">{{name}}</RouterLink>
+        <RouterLink v-for="[path,name] in menus" :key="path" :class="{on:$route.path.startsWith('/'+path)}" :to="'/'+path">{{name}}</RouterLink>
       </nav>
       <div class="account"><span>{{session.user.name}}</span><button :disabled="busy" @click="start('logout')">로그아웃</button></div>
     </header>

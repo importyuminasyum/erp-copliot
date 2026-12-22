@@ -73,6 +73,7 @@ function toggle(id){pin.value=pin.value===id?null:id}
         <button v-for="number in selected.numbers" :key="number" :class="{primary:original===number}"
           @click="original=number===original?'':number">{{original===number?'원본 닫기':'원본 보기'}} {{number}}</button>
       </div>
+      <RouterLink to="/changes" v-if="selected.kind==='change_request'">승인 및 반영 기록 확인 →</RouterLink>
       <Paper v-if="original" :url="originalLink"/>
       <div v-for="edge in flow.links.filter(e=>e.source===selected.id || e.target===selected.id)" :key="edge.source+edge.target" class="task">
         {{flow.docs.find(d=>d.id===(edge.source===selected.id?edge.target:edge.source))?.label}} · {{edge.via_label}}

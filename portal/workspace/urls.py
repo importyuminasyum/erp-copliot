@@ -1,7 +1,8 @@
 from django.urls import path
-from . import views, engineering, assistant, approvals
+from . import views, engineering, assistant, approvals, audit
 
 urlpatterns = [
+    path("audit/", audit.audit),
     path("changes/", approvals.queue),
     path("changes/propose/", approvals.propose),
     path("changes/<int:pk>/", approvals.decide),

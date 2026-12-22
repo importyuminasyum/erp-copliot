@@ -6,7 +6,8 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "test": "node tests/smoke.mjs"
+    "test": "node tests/smoke.mjs",
+    "test:p1": "node tests/flow.mjs && node tests/agent.mjs && node tests/approval.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",

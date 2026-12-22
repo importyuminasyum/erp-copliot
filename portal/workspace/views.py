@@ -25,7 +25,8 @@ from app.flow.case_print import OriginalRef, read_print
 from app.flow.workcase_model import valid_number
 from app.flow_progress import with_progress
 from app.trace import summarize
-from .models import Activity
+from .events import record
+from .models import Activity, ChangeRequest
 
 
 def progress(erp, case):
@@ -79,7 +80,9 @@ def documents(request):
 @employee_view
 def flow(request):
     case = workcases.CaseRef(**request.query_params.dict())
-    return Response(progress(request.erp, workcases.workflow(request.erp, case)))
+    data = progress(request.erp, workcases.workflow(request.erp, case))
+    record(request, "부서 흐름 조회", "확인")
+    return Response(data)
 
 
 @api_view(["GET"])
@@ -87,14 +90,16 @@ def flow(request):
 def original(request):
     ref = OriginalRef(**request.query_params.dict())
     printed = read_print(request.erp, ref)
-    Activity.objects.create(actor=request.user, action="ERP 인쇄본 열람", outcome="확인")
+    record(request, "ERP 인쇄본 열람", "확인")
     return Response({"print": printed})
 
 
 @api_view(["GET"])
 @employee_view
 def batch(request):
-    return Response(batch_data(request))
+    data = batch_data(request)
+    record(request, "LOT 추적", "확인")
+    return Response(data)
 
 
 def batch_data(request):
@@ -107,8 +112,17 @@ def batch_data(request):
         supplier = next((r["supplier"] for r in facts["receipts"] if r.get("supplier")), "")
         actions = recommend(lot, facts["lot"]["item_code"], facts["lot"].get("qty"),
                             supplier, summarize(facts["impact"]), [])
-    # Existing demo approval history is not mounted in this worktree.
-    return progress(request.erp, build_flow(facts, [], actions))
+    # Use only portal requests for the currently readable LOT, item and team.
+    from .approvals import visible
+    statuses = {"pending":"대기", "applying":"반영 중", "applied":"승인·반영", "rejected":"거절",
+                "uncertain":"반영 확인 필요", "recovering":"재확인 중", "failed":"미반영", "stale":"재검사 필요"}
+    requests = [
+        dict(id=row.pk, status=statuses[row.status], target=row.target, kind=row.kind,
+             evidence=row.evidence, created_at=row.created.isoformat(), title="LOT 사용 중지 및 이력")
+        for row in ChangeRequest.objects.filter(lot=lot, item=facts["lot"]["item_code"]).order_by("-pk")
+        if visible(request, row)
+    ]
+    return progress(request.erp, build_flow(facts, requests, actions))
 
 
 @api_view(["GET"])
@@ -124,7 +138,7 @@ def batch_original(request):
         mime, content = read_original(request.erp, doc, query["number"])
     except ValueError:
         return Response({"detail": "표시할 수 없는 첨부 형식입니다."}, status=415)
-    Activity.objects.create(actor=request.user, action="LOT 원본 열람", outcome="확인")
+    record(request, "LOT 원본 열람", "확인")
     if mime == "print":
         return Response({"print": content})
     return HttpResponse(content, content_type=mime)
@@ -147,6 +161,7 @@ def ask(request):
         result = inbox_chat.answer(request.erp, scope)
     if "error" in result:
         raise PermissionDenied(result["error"])
+    record(request, "업무 질문", "답변")
     return Response(result)
 
 
@@ -167,7 +182,7 @@ def compare(request):
                                   request.data.get("kind", ""), request.data.get("number", ""))
     except DocumentError as exc:
         return Response({"detail": str(exc)}, status=422)
-    Activity.objects.create(actor=request.user, action="구매 문서 대조", outcome=result["status"])
+    record(request, "구매 문서 대조", result["status"])
     return Response(result)
 
 
@@ -193,11 +208,14 @@ def parse_pdf(file):
 @parser_classes([MultiPartParser])
 def inspect_pdf(request):
     parsed, judged = parse_pdf(upload(request))
-    Activity.objects.create(actor=request.user, action="성적서 규칙 검사", outcome=judged["verdict"])
+    record(request, "성적서 규칙 검사", judged["verdict"])
     return Response({"fields": parsed["fields"], "judgment": judged})
 
 
 @api_view(["GET"])
 def history(request):
-    return Response(list(Activity.objects.filter(actor=request.user).order_by("-pk").values(
+    return Response(list(Activity.objects.filter(actor=request.user, action__in=[
+        "ERP 인쇄본 열람", "LOT 원본 열람", "구매 문서 대조", "성적서 규칙 검사", "스캔 인식", "스캔 문서 검토",
+        "변경 요청 미리보기", "변경 요청 생성"
+    ]).order_by("-pk").values(
         "action", "outcome", "at")[:30]))
