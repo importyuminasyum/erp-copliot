@@ -1,5 +1,48 @@
 # 팀 개발 방법
 
+<a id="portal"></a>
+
+## Django + Vue 3 전환본
+
+P2까지 반영된 공통 브랜치는 `feat/django-vue-p0`입니다. [처음 실행하는 방법](README.md)대로 별도 작업 폴더를 준비하세요. 아래 명령은 전환본의 저장소 루트에서 시작합니다. 이미 수정한 파일이 있으면 현재 브랜치에 먼저 보관하세요.
+
+```sh
+git status --short --branch
+git fetch origin
+git switch -c feat/portal-lot-filter --no-track origin/feat/django-vue-p0
+```
+
+개인 브랜치 이름은 예시입니다. PR을 만들 때 base에 **feat/django-vue-p0**를 선택하면 기존 시연본과 분리해 변경을 검토할 수 있습니다.
+
+| 작업 영역 | 위치 |
+| --- | --- |
+| 홈 · 흐름도 · 에이전트 · 감사 화면 | `portal/web/src` |
+| DRF · 사내 로그인 · 문서 권한 · 변경 요청 | `portal/workspace` |
+| NIST 실측 · 추천 · 게시글과 댓글 | `portal/quality` |
+| 공통 ERPNext 어댑터 · 판정 규칙 · 3D 배치 | `backend/app`, `frontend/src`의 공유 모듈 |
+
+공유 모듈은 기존 시연본에도 쓰입니다. 해당 모듈을 바꾸면 아래 전환본 검사와 함께 기존 화면·백엔드 관련 검사도 실행하세요. 로컬 DB, 계정 파일, 실제 업무 자료, 감사 내보내기, 가상환경과 빌드 산출물은 커밋에서 제외합니다.
+
+### 전환본 기본 검사
+
+처음 실행한 뒤 저장소 루트에서 진행합니다. Windows PowerShell에서는 `.venv/bin/python`을 `.\.venv\Scripts\python.exe`로, `npm`을 `npm.cmd`로 바꿉니다.
+
+```sh
+cd portal
+.venv/bin/python manage.py check
+.venv/bin/python manage.py makemigrations --check --dry-run
+.venv/bin/python manage.py test
+npm --prefix web run build
+cd ..
+```
+
+[브라우저와 전용 ERP 권한 검사](portal/README.md#tests)에서는 테스트 DB와 실행 중인 시연 환경의 차이를 확인하세요. PR에는 수정한 화면이나 API, 재현 순서, 테스트 결과, 남은 제약을 적어 주세요.
+
+## 기존 시연본 개발 방법
+
+<details>
+<summary>기존 dev 브랜치용 실행 명령과 PR 절차</summary>
+
 새 팀원은 [설치와 실행](README.md), [업무 분담과 피드백](docs/team-guide.md)을 먼저 확인하세요.
 
 ## 기존 작업 사본 갱신
@@ -102,3 +145,5 @@ git push -u origin HEAD
 GitHub에서 **Pull requests → New pull request**를 열고 base를 **dev**, compare를 본인 브랜치로 선택합니다. 작업 내용, 재현 순서, 테스트 결과와 미확인 항목을 적습니다. 리뷰 후 CI 결과를 확인하고 병합합니다. API를 바꾼 경우 [API 명세](docs/api.md)와 테스트도 갱신합니다.
 
 시연 환경에서만 가상 데이터로 개발하세요. 개인 `.env`, 비밀번호, 토큰, 실제 문서와 고객 정보, DB, 가상환경, 빌드 결과는 커밋하지 않습니다. 화면은 백엔드 API를 통합니다. 품질 관련 ERP 변경은 승인된 요청만 반영합니다. 배정 완료는 본인이 직접 확인한 할 일 한 건에 한정합니다. 사내 시범 운영은 ERP 조회 전용으로 시작하세요. 운영 기록 보관 도구는 `python3 -B deploy/internal/test_records.py`로 가상 자료만 검증합니다.
+
+</details>

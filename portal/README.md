@@ -2,13 +2,44 @@
 
 기존 ERPNext 계정으로 업무 인계, 승인 지연, 문서와 출하 고객을 추적합니다. AI 에이전트가 문서와 실측 기록에 근거해 답하고 검사 결과를 설명합니다. 기본값은 **ERP 읽기 전용**입니다. 기존 시연본과 전환본은 코드 실행 경로, 세션, 감사 DB를 분리했습니다. 전환본은 기존 시연 서버 없이 실행할 수 있습니다.
 
-이미 P0 또는 P1을 사용 중이면 같은 모드의 서버를 중지하고 가상환경을 활성화한 뒤 `npm --prefix web ci`, `npm --prefix web run build`, `python manage.py migrate`를 실행합니다. 기존 DB에는 예시 글과 댓글을 다시 넣지 마세요.
+[빠른 시작](#start) · [수동 설치](#manual) · [부서별 시연](#showcase) · [P2 검증 기록](P2-verification.md) · [회귀 테스트](#tests)
 
 ## 1. 처음 실행
 
-Python 3.11과 Node.js 24를 준비합니다. 아래 명령은 **portal 폴더**에서 실행합니다. Git 작업 사본에서는 루트에서 `cd portal`로 이동합니다. 소스 ZIP은 압축을 전부 푼 뒤 같은 폴더로 이동하세요. 상위 backend와 frontend의 일부 공통 모듈도 사용합니다.
+<a id="start"></a>
 
-### macOS 및 Linux
+### 로컬 계정으로 빠르게 시작
+
+Git에서 받는 경우 P2까지 반영된 `feat/django-vue-p0` 브랜치를 사용합니다. 이미 저장소나 소스 ZIP이 있다면 압축을 모두 풀고 최상위 폴더에서 `cd portal`로 이동하세요. 전환본이 상위 `backend`와 `frontend`의 공통 모듈을 사용하므로 `portal` 폴더만 복사하면 실행되지 않습니다.
+
+```sh
+git clone --branch feat/django-vue-p0 --single-branch https://github.com/importyuminasyum/erp-copliot.git erp-copliot-django
+cd erp-copliot-django/portal
+```
+
+Python 3.11과 Node.js 24, npm을 준비합니다. **이 문서의 이후 명령은 모두 `portal` 폴더 기준**입니다.
+
+| 환경 | 첫 실행과 재실행 | 패키지 변경 또는 Vue 수정 후 |
+| --- | --- | --- |
+| macOS · Linux | `python3.11 start_local.py` | `python3.11 start_local.py --setup` |
+| Windows PowerShell | `py -3.11 start_local.py` | `py -3.11 start_local.py --setup` |
+
+첫 실행은 인터넷을 통해 Python과 npm 의존성을 설치하고 Vue를 빌드합니다. DB를 만들고 실측 데이터를 적재한 뒤 터미널에서 개인용 로컬 계정을 생성합니다. 이메일은 생략할 수 있습니다. 입력한 암호는 화면에 표시되지 않습니다. [로컬 업무 공간](http://127.0.0.1:18350/)에 로그인합니다.
+
+설치가 끝나면 **업무 흐름**에서 반도체 가상 사례, **제조 실측**에서 NIST 4,229건, **검토 게시판**에서 예시 글, **AI 에이전트**에서 텍스트 PDF 검사와 업무 안내를 확인하세요. ERPNext와 Ollama는 선택 사항입니다. 종료는 `Ctrl+C`입니다.
+
+- `start_local.py`는 항상 로컬 계정과 로컬 DB를 사용합니다. 기존 P0·P1 설치를 갱신할 때는 서버를 종료한 뒤 `--setup`을 사용하세요. 이미 만든 DB에는 예시 글을 다시 적재하지 않습니다.
+- 포트 18350을 다른 서버가 쓰면 실행 명령에 `--port 18351`을 붙이고 [18351](http://127.0.0.1:18351/)을 여세요. 부서 선택 시연은 18350에서만 동작합니다.
+- 설치 중 연결이 끊기거나 수정한 Vue 화면이 보이지 않으면 `--setup`으로 다시 설치하고 빌드하세요. Windows에서 `npm.ps1` 실행이 제한되면 수동 명령에 `npm.cmd`를 사용하세요.
+- 암호를 잊은 경우 macOS와 Linux에서는 `.venv/bin/python manage.py changepassword 계정명`, Windows에서는 `.\.venv\Scripts\python.exe manage.py changepassword 계정명`을 사용하세요. 기본 local 모드에서 실행합니다.
+
+<a id="manual"></a>
+
+### 수동 설치
+
+이미 빠른 시작을 마쳤다면 다음 설치 단계는 생략합니다. 수동으로 설치할 때는 새 터미널에서 기본 local 모드를 사용합니다. 기존 DB를 쓰는 경우 `loaddata sample_reviews`와 계정 생성은 생략하세요.
+
+#### macOS 및 Linux
 
 ```sh
 python3.11 -m venv .venv
@@ -23,7 +54,7 @@ python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:18350 --noreload
 ```
 
-### Windows PowerShell
+#### Windows PowerShell
 
 ```powershell
 py -3.11 -m venv .venv
@@ -41,19 +72,35 @@ npm.cmd --prefix web run build
 
 다시 실행할 때는 서버 실행 명령만 사용합니다. 화면을 수정했다면 web 빌드를 갱신합니다. Django가 빌드된 페이지와 API를 같은 주소에서 제공합니다.
 
+<a id="showcase"></a>
+
 ## 2. 부서별 시연 ERPNext와 연결
 
-기존 전용 시연 ERP가 실행 중이고 전용 계정이 준비된 컴퓨터에서 사용합니다. 기존 시연 준비 절차는 전체 Git 작업 사본의 docs/showcase.md에 있습니다. 소스 ZIP에는 전용 ERP 서버와 시연 계정이 포함되지 않습니다. 전환본은 가상 ERP를 초기화하거나 계정을 만들지 않습니다. 기존 시연 화면은 18250, 가상 ERP는 18348, Django는 18350 포트를 사용합니다.
+기존 전용 시연 ERP가 실행 중이고 전용 계정이 준비된 컴퓨터에서 사용합니다. 처음 설치하는 팀원은 [전용 ERPNext 준비 방법](https://github.com/importyuminasyum/erp-copliot/blob/feat/django-vue-p0/docs/showcase.md)을 따르세요. 소스 ZIP에는 전용 ERP 서버와 시연 계정이 포함되지 않습니다. 전환본은 가상 ERP를 초기화하거나 계정을 만들지 않습니다. 기존 시연 화면은 18250, 가상 ERP는 18348, Django는 18350 포트를 사용합니다.
 
-위 설치 과정의 패키지 설치와 Vue 빌드까지 마칩니다. local 모드의 실행 서버가 있다면 Ctrl+C로 해당 서버를 종료하고 같은 가상환경에서 다음 명령을 실행하세요. Windows 환경 변수는 `$env:PORTAL_MODE="showcase"`로 설정하고 python 대신 `.\.venv\Scripts\python.exe`를 사용합니다.
+위 빠른 시작 또는 수동 설치를 마치고 local 서버를 `Ctrl+C`로 종료합니다. 여기서는 `manage.py`를 사용합니다. 시연 DB도 **처음에만** 예시 글을 적재합니다. 이미 시연한 환경에서는 `loaddata sample_reviews`를 생략하세요. 이후 다시 켤 때는 모드를 지정하고 서버만 실행합니다.
+
+**macOS · Linux**
 
 ```sh
 export PORTAL_MODE=showcase
-python manage.py migrate
-python manage.py load_nist
-python manage.py loaddata sample_reviews
-python manage.py runserver 127.0.0.1:18350 --noreload
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py load_nist
+.venv/bin/python manage.py loaddata sample_reviews
+.venv/bin/python manage.py runserver 127.0.0.1:18350 --noreload
 ```
+
+**Windows PowerShell**
+
+```powershell
+$env:PORTAL_MODE="showcase"
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py load_nist
+.\.venv\Scripts\python.exe manage.py loaddata sample_reviews
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:18350 --noreload
+```
+
+`manage.py`로 local 모드에 돌아갈 때는 새 터미널을 열거나 macOS·Linux에서 `export PORTAL_MODE=local`, PowerShell에서 `$env:PORTAL_MODE="local"`을 사용하세요.
 
 [127.0.0.1:18350](http://127.0.0.1:18350/)에서만 부서 선택 로그인을 허용합니다. 로컬 시연 계정 정보는 기존 개인 전용 폴더에 유지합니다. 로그인 후 Django가 ERP에서 본인 계정의 활성 상태와 역할을 매 요청 다시 확인합니다. 목록, 원본, 흐름, 질문은 동일한 직원 세션으로 조회합니다. 품질 등록자의 검사 목록과 구매 담당자의 영업·품질 목록은 전용 ERP의 현재 권한에서 제한됩니다.
 
@@ -71,6 +118,8 @@ python manage.py runserver 127.0.0.1:18350 --noreload
 - 실측, 반도체 사례, 전용 ERP 시연은 서로 다른 자료입니다. 반도체 시연에 실제 NIST 생산 이력이나 고객 정보가 포함되어 있지 않습니다.
 
 ### 로컬 모델 선택
+
+이 절을 포함해 아래의 개별 `python` 명령은 `portal/.venv`의 Python을 사용하세요. macOS와 Linux는 `source .venv/bin/activate`로 활성화할 수 있습니다. Windows PowerShell은 `python` 대신 `.\.venv\Scripts\python.exe`를 사용합니다.
 
 Ollama에 qwen3.5:4b 모델이 준비된 경우에만 사용합니다. 별도 터미널에서 `OLLAMA_HOST=127.0.0.1:11486 OLLAMA_NO_CLOUD=1 ollama serve`를 실행하고 Django를 시작하기 전에 `export PORTAL_NIST_AI=1`을 설정하세요. Windows에서는 같은 이름의 환경 변수를 PowerShell에서 설정합니다.
 
@@ -92,7 +141,7 @@ macOS에서 Swift 컴파일러와 한국어 Apple Vision이 있으면 `python to
 [실제 ERP 반영과 복구 결과](P2-verification.md)를 참고하세요. 전용 시연 ERP와 계정이 준비돼 있으면 아래 명령으로 7개 계정의 부서별 조회, 승인·감사 역할과 간편 로그인 쓰기 제한을 검사합니다. Django 테스트 DB를 사용하며 ERP 업무 문서를 변경하지 않습니다. 읽기 전용 검사는 시연 화면을 따로 실행하지 않아도 됩니다.
 
 ```sh
-PORTAL_MODE=showcase python manage.py test tools.check_permissions
+PORTAL_MODE=showcase .venv/bin/python manage.py test tools.check_permissions
 ```
 
 PowerShell에서는 먼저 `$env:PORTAL_MODE="showcase"`로 설정한 뒤 `.\.venv\Scripts\python.exe manage.py test tools.check_permissions`를 실행합니다. 전용 시연 권한표를 바꾼 경우 테스트의 기대값도 검토하세요. 실제 회사 역할에는 해당 표를 적용하지 않습니다. 일반 회귀 테스트에서 실제 ERP 승인·반영을 자동 실행하지 않습니다.
@@ -119,7 +168,11 @@ InspectionGroup 1 ── N InspectionMeasurement 1 ── N Discussion 1 ── 
 ProcessFile  (연결 근거가 생길 때까지 독립 관리)
 ```
 
+<a id="tests"></a>
+
 ## 4. 점검 및 범위
+
+macOS와 Linux에서는 `source .venv/bin/activate`를 실행합니다. Windows PowerShell에서는 `python` 대신 `.\.venv\Scripts\python.exe`, `npm` 대신 `npm.cmd`를 사용합니다. 전용 시연 ERP가 없는 팀원도 아래 검사를 실행할 수 있습니다.
 
 ```sh
 python manage.py check

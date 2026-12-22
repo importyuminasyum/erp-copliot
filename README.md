@@ -1,12 +1,60 @@
-# ERP Copilot
+# ERP Copilot · Django + Vue 3
 
-## Django + DRF + Vue 3 전환본
+기존 ERP를 쓰면서 **업무 흐름**에서 문서와 부서 간 인계를 따라가고, **AI 에이전트**로 근거 문서를 확인하거나 성적서를 검사합니다. 이 브랜치의 웹 앱은 Django · Django REST Framework · Vue 3로 구성했습니다.
 
-**[P2 설치 및 실행 안내](portal/README.md)** · [로컬 화면](http://127.0.0.1:18350/) · [전용 ERP 권한·승인 및 복구 검증](portal/P2-verification.md)
+**[전환본 설치·실습](portal/README.md)** · [P2 전용 ERP 검증 결과](portal/P2-verification.md) · [팀 개발 방법](CONTRIBUTING.md) · [기존 시연본 `dev`](https://github.com/importyuminasyum/erp-copliot/tree/dev)
 
-이 브랜치의 새 서비스는 portal에서 실행합니다. NIST 제조 실측 검색과 추천, 검토 게시판, ERPNext 직원별 업무·문서·LOT 조회, 근거 질문과 PDF 검사를 지원합니다. 2D·3D 전환, 원본 패널 조절, 반도체 설계 변경 시연, 일반 대화, 스캔 검토와 감사 기록을 제공합니다. 기본값과 간편 로그인 시연은 ERP 읽기 전용입니다. 변경 요청과 승인·복구는 별도 사내 설정이 필요합니다. 아래 기존 시연본의 서버를 거치지 않고 Django가 ERPNext와 직접 연결됩니다.
+## 처음 실행하기
 
-## 기존 시연본
+브랜치 이름은 `feat/django-vue-p0`이며 **P2까지의 구현과 검증 결과**를 포함합니다. Git, Python 3.11, Node.js 24와 npm을 준비하세요. 처음에는 패키지를 내려받을 인터넷 연결이 필요합니다. 기본 로컬 실습에는 Docker, ERPNext 계정, Ollama가 필요하지 않습니다.
+
+기존 시연 폴더를 그대로 두려면 상위 폴더에서 아래 두 줄을 실행하세요. 이미 전환본을 받았다면 저장소 루트에서 다음 운영체제별 실행 단계로 넘어갑니다.
+
+```sh
+git clone --branch feat/django-vue-p0 --single-branch https://github.com/importyuminasyum/erp-copliot.git erp-copliot-django
+cd erp-copliot-django
+```
+
+**macOS · Linux**
+
+```sh
+python3.11 portal/start_local.py
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3.11 portal/start_local.py
+```
+
+첫 실행은 가상환경과 Vue 빌드를 준비하고 NIST 실측을 적재합니다. 터미널에서 본인의 **로컬 계정**을 만드세요. 이메일은 Enter로 건너뛸 수 있고 비밀번호 입력 중에는 글자가 표시되지 않습니다. 서버가 시작되면 [http://127.0.0.1:18350/](http://127.0.0.1:18350/)에서 로그인하세요. 종료는 `Ctrl+C`, 재실행은 같은 명령입니다.
+
+| 바로 해볼 일 | 확인할 결과 |
+| --- | --- |
+| **업무 흐름**에서 ‘미적용만 보기’를 누르고 2D와 3D 전환 | 가상 반도체 6개 LOT 중 미적용 2건과 출하 고객 |
+| **제조 실측**에서 `117 Plate Cone` 검색 | NIST 실측 4,229건 중 해당 검사 기록과 공차·원문 판정 |
+| **검토 게시판**에서 실측 기록에 의견 남기기 | 게시글, 댓글, 답글과 해결 상태 |
+| **AI 에이전트 → 성적서 검사**에 [재검사 PDF](backend/samples/QC-2412-003_재검사_불합격.pdf) 업로드 | 백래시 1.4 arcmin, 상한 1.0 초과 및 불합격 근거 |
+
+로컬 실습과 ERPNext 시연은 별도 계정과 DB를 사용합니다. 반도체 사례는 가상 데이터이며 NIST 기록은 실제 제조 실험 자료입니다. 부서별 직원 로그인, 실제 ERP 문서 원본, LOT 추적, 권한별 감사 화면은 [전용 ERP 연결 안내](portal/README.md#showcase)를 따르세요. 부서 선택 시연은 ERP 읽기 전용입니다.
+
+## 전환본을 업데이트할 때
+
+저장소 루트에서 `git status`로 작업 중인 파일을 먼저 확인하세요. 전환 브랜치를 그대로 사용하는 경우 아래 명령으로 받습니다.
+
+```sh
+git switch feat/django-vue-p0
+git pull --ff-only origin feat/django-vue-p0
+```
+
+이후 실행 명령 끝에 `--setup`을 붙여 의존성과 Vue 빌드를 갱신하세요. 예를 들어 Windows는 `py -3.11 portal/start_local.py --setup`입니다. 코드를 수정할 때는 [전환 브랜치에서 개인 작업 브랜치 만들기](CONTRIBUTING.md#portal)부터 진행하세요.
+
+## 기존 시연본 자료
+
+<details>
+<summary>기존 FastAPI · React 시연본 설치와 팀 공유 자료 펼치기</summary>
+
+아래 내용은 기존 `dev` 시연본 전용입니다. Django + Vue 3 팀원은 위 실행 절차를 사용하세요.
 
 회사의 ERP를 그대로 쓰면서 **업무 흐름도**로 문서·제품·고객의 연결을 추적하고, **AI 에이전트**로 문서를 검사하거나 근거를 확인하는 사내 도구입니다. 현재 ERPNext에 연결합니다. 기존 ERP 시연의 회사, 고객, 문서와 수치는 가상입니다. 전환본의 NIST 실험 자료는 별도로 관리합니다.
 
@@ -225,3 +273,5 @@ git switch -c feat/frontend-lot-filter
 | 화면에 시연 재생만 표시 | 5174는 저장본 전용입니다. 5173에서 **시연 및 개발 설정**을 열고 시연 재생을 끕니다. |
 | 비교 LOT가 보이지 않음 | `--full` 단계의 오류와 ERPNext 상태를 확인합니다. 시연 전표는 2026년 거래일을 사용합니다. |
 | 실시간 화면에서 원본 또는 일부 자료가 보이지 않음 | ERP 로그인과 자료 열람 권한을 먼저 확인합니다. 조회 제한과 문서 누락은 구분합니다. |
+
+</details>
