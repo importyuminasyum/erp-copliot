@@ -251,6 +251,67 @@ class ProductTests(TestCase):
         with self.settings(NIST_ONLY=True):
             self.assertEqual(ask("ecn no 알려줘", **ctx)["source"], "NIST · 조회 범위")
 
+    def test_followup_lot_requires_matching_manufacture_and_material(self):
+        self.manufacture()
+        self.erp.add("Stock Entry Detail", "o", item_code="AX-50", parent="STE")
+        entry = self.erp.docs["Stock Entry","STE"]
+        line = entry["items"][0]
+        line.update(serial_and_batch_bundle="bundle", name="s")
+        self.erp.add("Serial and Batch Bundle", "bundle", docstatus=1, item_code="AX-5",
+                     voucher_type="Stock Entry", voucher_no="STE", voucher_detail_no="s",
+                     entries=[dict(batch_no="LOT-77")])
+
+        def lots():
+            return self.client.post("/api/agent/chat/", {"question":"LOT 번호 목록",
+                                    "previous_item":"AX-50"}, format="json").json()["text"]
+
+        self.assertIn("투입 부품 AX-5 · LOT LOT-77", lots())
+        self.assertNotIn("자체 LOT", lots())
+        self.erp.docs["Serial and Batch Bundle","bundle"]["voucher_no"] = "STE-other"
+        self.assertNotIn("LOT-77", lots())
+        line.update(batch_no="LOT-77")
+        self.assertIn("LOT-77", lots())
+        entry["docstatus"] = 0
+        self.assertNotIn("LOT-77", lots())
+        entry["docstatus"] = 1
+        self.erp.denied.add(("Stock Entry","STE"))
+        self.assertNotIn("LOT-77", lots())
+
+    def test_product_followups_recheck_evidence_and_change_target(self):
+        self.manufacture()
+        self.erp.add("Work Order", "WO-1", production_item="AX-5", status="In Process")
+        self.erp.add("Delivery Note Item", "direct", item_code="AX-5", parent="DIRECT")
+        self.erp.add("Delivery Note", "DIRECT", customer="direct-A", posting_date="2026-12-13",
+                     docstatus=1, items=[dict(item_code="AX-5", qty=1)])
+
+        def ask(question, key="AX-5"):
+            result = self.client.post("/api/agent/chat/", {"question":question, "previous_item":key}, format="json")
+            self.assertEqual(result.status_code, 200, result.content)
+            return result.json()
+
+        for q, expected in [("ecr no 알려줘", "ECR-146"), ("BOM도 보여줘", "BOM-A"),
+                            ("그럼 LOT 번호는?", "LOT-77"), ("생산 이력", "WO-1"),
+                            ("생산 이력 조회해줘", "S1"), ("출하 고객은 누구야?", "customer-A"),
+                            ("납품처 알려줘", "direct-A")]:
+            result = ask(q)
+            self.assertEqual(result.get("product_item") or result.get("delivery_item"), "AX-5")
+            self.assertIn(expected, result["text"])
+            self.assertEqual(ask(q,"")["source"], "조회 대상 확인")
+        self.assertIn("BOM-P", ask("BOM")["text"])
+        self.assertNotIn("BOM-A", ask("AX-50 BOM")["text"])
+        self.assertEqual(ask("AX-50 생산 이력")["product_item"], "AX-50")
+        for term in ("LOT-77", "ECR No. 146"):
+            self.assertEqual(ask(term)["products"][0]["id"], "AX-5")
+        self.erp.denied.update({("File","F"),("BOM","BOM-A"),("Batch","LOT-77"),
+                                ("Work Order","WO-1"),("Stock Entry","STE"),("Delivery Note","DIRECT"),
+                                ("Delivery Note","DN-2")})
+        for q, hidden in [("ECR 번호", "ECR-146"), ("BOM", "BOM-A"), ("LOT","LOT-77"),
+                          ("생산 이력", "WO-1"), ("생산 이력","S1"), ("출하 고객", "customer-A"),
+                          ("출하 고객", "direct-A")]:
+            self.assertNotIn(hidden, str(ask(q)))
+        with self.settings(NIST_ONLY=True):
+            self.assertEqual(ask("BOM")["source"], "NIST · 조회 범위")
+
     def test_chat_reuses_product_search_for_all_six_keys(self):
         for term in ["제품명 서보 모터", "품번 AX-5", "ECN No. 155", "ecr-146", "LOT-77", "시리얼 번호 SN-123"]:
             response = self.client.post("/api/agent/chat/", {"question":term+" 이력 조회"}, format="json")

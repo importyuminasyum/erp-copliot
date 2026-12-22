@@ -13,6 +13,30 @@ const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
 const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+// Store only identifiers in this chat. Every follow-up is re-read under the ERP session.
+const focus=ref(null),choices=ref([])
+const followUps=['ECN 번호','ECR 번호','BOM','LOT','생산 이력','출하 고객']
+function selectItem(item,drawing=''){
+  choices.value=[]
+  focus.value=item?{item,drawing}:null
+}
+function updateFocus(result){
+  if(!isERP()||session.nist_only)return
+  const rows=result.drawings||[]
+  const codes=[...new Set(rows.map(r=>r.item))]
+  const products=result.products?.filter(r=>r.dataset==='erp').map(r=>r.id)
+  const options=products||codes
+  const next=result.product_item||result.delivery_item||
+    (options.length===1&&(!products||result.products.length===1)?options[0]:'')
+  if(next){
+    const drawing=rows.length===1&&rows[0].item===next?rows[0].title:
+      (!rows.length&&!products&&next===focus.value?.item?focus.value.drawing:'')
+    selectItem(next,drawing)
+  }else if(products||result.drawings||result.deliveries||result.related||result.overview||result.inbox_refs){
+    selectItem(null)
+    choices.value=options
+  }
+}
 function attach(value){
   file.value=value
   mode.value='auto';kind.value=number.value=error.value=''
@@ -49,17 +73,14 @@ async function send(example,drawingName='',drawingItem=''){
       // Keep business records and uploaded content out of the general conversation.
       const history=records.value.filter(m=>m.conversational).slice(-3).flatMap(m=>[
         {role:'user',content:m.q},{role:'assistant',content:m.text.slice(0,2400)}])
-      const last=records.value.at(-1)
-      const codes=[...new Set((last?.drawings||[]).map(r=>r.item))]
-      const item=drawingItem||last?.delivery_item||(codes.length===1?codes[0]:null)||
-        (last?.products?.length===1?last.products[0].id:null)
-      // Keep a single drawing through shipment follow-ups for the same item only.
-      const drawing=last?.drawings?.length===1&&last.drawings[0].item===item?last.drawings[0].title:last?.priorDrawing
+      const item=drawingItem||focus.value?.item
+      const drawing=item===focus.value?.item?focus.value?.drawing:''
       const result=await api('agent/chat/','POST',{question:q,history,mode:'auto',
-        ...(last?.drawings?.length?{drawing_context:true}:{}),...(item?{previous_item:item}:{}),
-        ...(drawing?{previous_drawing:drawing}:{}),...(drawingName?{drawing_name:drawingName}:{})})
-      const priorDrawing=result.delivery_item===item&&!result.drawings?drawing:undefined
-      await append({...result,q,priorDrawing})
+        ...(drawing||records.value.at(-1)?.drawings?.length?{drawing_context:true}:{}),
+        ...(item?{previous_item:item}:{}),...(drawing?{previous_drawing:drawing}:{}),
+        ...(drawingName?{drawing_name:drawingName}:{})})
+      updateFocus(result)
+      await append({...result,q})
     }
   }catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}
 }
@@ -88,6 +109,7 @@ onMounted(()=>{if(initial)send(initial)})
         <div class="answer">
           <div class="eyebrow">{{m.source}}</div>
           <p v-if="m.text" class="preserve">{{m.text}}</p>
+          <RouterLink v-if="m.product_item" :to="{path:'/flow',query:{productSearch:m.product_item,productId:m.product_item,dataset:'erp'}}">{{m.product_item}} 제품 이력과 연결 문서 →</RouterLink>
           <RouterLink v-if="m.related" :to="m.related">{{m.related.path==='/flow'?'전체 흐름':m.related.path==='/processes'?'가공 기록':'관련 실측'}} 보기 →</RouterLink>
           <a v-for="r in m.guide?.references" :key="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{r.name}} ↗ </a>
           <RouterLink class="task" v-for="row in m.inbox_refs" :key="row.team+row.number" :to="link(row)">{{row.team}} · {{row.number}} 흐름도 →</RouterLink>
@@ -177,6 +199,15 @@ onMounted(()=>{if(initial)send(initial)})
           <input aria-label="대조 번호" v-model.trim="number" maxlength="140" placeholder="ERP 문서 번호 (선택)">
         </template>
       </div>
+      <div v-if="!file&&focus" class="follow-ups" aria-label="품번 이어서 질문">
+        <strong>{{focus.item}}</strong>
+        <button v-for="q in followUps" :key="q" type="button" :disabled="busy||!!question.trim()" @click="send(q)">{{q}}</button>
+        <button type="button" :disabled="busy" @click="selectItem(null)">품번 해제</button>
+      </div>
+      <div v-else-if="!file&&choices.length" class="follow-ups">
+        <strong>이어서 질문할 품번 선택</strong>
+        <button v-for="code in choices" :key="code" type="button" :disabled="busy" @click="selectItem(code)">{{code}}</button>
+      </div>
       <textarea v-model="question" aria-label="에이전트 질문" :disabled="busy" maxlength="600" rows="2" @keydown.enter.exact="enter"
         :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':'업무나 사용법을 물어보세요. 일반 대화도 가능합니다.'"></textarea>
       <div class="line">
@@ -192,8 +223,12 @@ onMounted(()=>{if(initial)send(initial)})
   </section>
 </template>
 <style scoped>
+.follow-ups{display:flex;align-items:center;flex-wrap:wrap;gap:5px;grid-column:1/-1}
+.follow-ups strong{font-size:14px;color:#095c52;overflow-wrap:anywhere;margin-right:5px}
+.composer .follow-ups button{min-height:32px;padding:4px 9px;border-radius:16px;background:#f2f8f9;color:#155958;border-color:#d5e7e8;font-size:13px}
+.follow-ups button:hover{background:#def5ef}
 .conversation{display:flex;flex-direction:column;gap:12px}
-.transcript{overflow:auto;position:relative;max-height:max(44vh,calc(100dvh - 415px));scrollbar-gutter:stable}
+.transcript{overflow:auto;overflow-anchor:none;position:relative;max-height:max(44vh,calc(100dvh - 415px));scrollbar-gutter:stable}
 .intro{padding:clamp(23px,5vh,62px) 4%;text-align:center}
 .intro h2{font-size:clamp(22px,3vw,30px);margin-top:6px}
 .prompts{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:25px auto 0;max-width:650px}

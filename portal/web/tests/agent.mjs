@@ -80,6 +80,21 @@ try {
   await last.getByRole('button',{name:'원본 보기'}).click()
   await p.locator('.side-pane canvas').waitFor()
   await btn('닫기').click()
+  const follow=p.locator('.follow-ups')
+  for(const [q,label] of [['ecr no 알려줘','ECR 번호'],['BOM 보여줘','BOM'],['LOT 번호는?','LOT'],
+      ['생산 이력','생산 이력'],['출하 고객은 누구야?','출하 고객'],['ECN 번호','도면 ECN 번호']]){
+    const body=await send(q)
+    assert.equal(body.previous_item,'JM-3')
+    assert.match(body.previous_drawing,/DWG-JM3-RevB/)
+    assert.deepEqual(body.history,[])
+    assert.match(await last.innerText(),new RegExp('ERPNext · '+label))
+    assert.match(await last.innerText(),/JM-3/)
+    assert.doesNotMatch(await last.innerText(),/세종오토부품|한강정밀기계|MAT-DN-|RA6-26-/)
+    assert.match(await follow.innerText(),/JM-3/)
+    console.log(label,(await last.locator('.preserve').innerText()).slice(0,90))
+  }
+  assert.match(await last.innerText(),/ECN-2611-004/)
+  await snap('product-followups')
   console.log('Drawing → shipment → ECN follow-up PASS')
   const release=await send('도면 출도 했나?')
   assert.equal(release.previous_item,'JM-3')
@@ -114,7 +129,7 @@ try {
   await p.locator('.department a.entry').first().waitFor()
   assert(await p.locator('.department .locked').count()>0)
   assert.equal(await p.locator('.department .locked a,.department a.locked').count(),0)
-  assert.equal(await p.locator('.exchange').filter({has:p.locator('.drawing')}).count(),8)
+  assert.equal(await p.locator('.exchange').filter({has:p.locator('.drawing')}).count(),9)
   console.log('drawings, inbox, guide and overview OK')
   if(process.env.CHECK_MODEL){
     const req=await send('안녕하세요 한 줄로 인사해 줘')

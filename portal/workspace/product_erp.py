@@ -193,7 +193,7 @@ class Access:
                 result.append(candidate(key, title, item.get("item_code") or key, aliases, q))
         return sorted(result, key=lambda x: x["id"]), self.notice()
 
-    def history(self, key):
+    def history(self, key, *, focus=None):
         item = self.item(key)
         if not item:
             raise NotFound(MISSING)
@@ -232,7 +232,9 @@ class Access:
         title = item.get("item_name") or next(iter(aliases.get("name", [])), key)
         append("Item", item, "설계", "품목", [("code", code), ("name", title)])
         for dt, (stage, label, field) in DIRECT.items():
-            if dt == "Item":
+            if dt == "Item" or (focus == "ecr" and dt not in ATTACH_TO):
+                continue
+            if focus == "lot" and dt not in ("Batch", "Serial No", "Quality Inspection"):
                 continue
             for doc in self.rows(dt, [[field, "=", key]]):
                 if doc.get(field) == key:
@@ -242,6 +244,8 @@ class Access:
                         refs.append(("lot", doc["batch_no"]))
                     append(dt, doc, stage, label, refs)
         for dt, (stage, label, child) in TABLES.items():
+            if focus:
+                continue
             names = dict.fromkeys(r.get("parent") for r in self.listing(child, [["item_code", "=", key]], dt))
             for name in names:
                 doc = self.get(dt, name)
@@ -256,10 +260,14 @@ class Access:
             label = (DIRECT.get(dt) or TABLES[dt])[1]
             append(dt, {"name":number, "shared_only":True}, team, label)
         for kind, dt, field, number in self.changes:
+            if focus and kind != focus:
+                continue
             for doc in self.rows(dt, [[field, "=", key]]):
                 if doc.get(field) == key and isinstance(doc.get(number), str) and doc[number]:
                     append(dt, doc, "설계", kind.upper() + " 대장", [(kind, doc[number])])
         for dt, names in parents.items():
+            if focus == "lot":
+                continue
             for first in range(0, len(names), 40):
                 chunk = names[first:first+40]
                 for file in self.rows("File", [["attached_to_doctype", "=", dt], ["attached_to_name", "in", chunk]]):

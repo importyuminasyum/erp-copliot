@@ -15,7 +15,7 @@ from app.agent import guidance, inbox_chat, scans
 from app.agent.business_document import DocumentError
 from app.agent.compare import compare_document
 from .events import record
-from . import delivery, design_chat, drawings
+from . import delivery, design_chat, drawings, product_chat
 from .overview import overview
 from .progress import explain as explain_progress
 from .views import compare_upload, employee_view, inspect_pages, inspection_result, pdf_pages, upload
@@ -86,6 +86,8 @@ def general(text, history):
 def employee_answer(request, text, scope, previous_item='', drawing_name='', previous_drawing=''):
     if scope in ("release", "drawings", "design", "ecn"):
         return Response(design_chat.answer(request, text, scope, previous_item, drawing_name, previous_drawing))
+    if scope in product_chat.LABELS:
+        return Response(product_chat.answer(request, scope, previous_item))
     if scope == "delivery":
         return Response(delivery.answer(request, text, previous_item))
     if scope == "overview":
@@ -159,6 +161,9 @@ def chat(request):
     body = data.validated_data
     text = body["question"]
     compact = re.sub(r"\s+", "", text)
+    field, explicit = product_chat.intent(text)
+    if settings.NIST_ONLY and field:
+        return message("NIST · 조회 범위", "실측 전용 모드에서는 ERP 제품 이력을 확인할 수 없습니다.")
     if settings.NIST_ONLY and design_chat.intent(compact):
         return message("NIST · 조회 범위", "실측 전용 모드에서는 설계 문서와 출도 기록을 확인할 수 없습니다.")
     if settings.NIST_ONLY and delivery.TERM.search(compact):
@@ -177,7 +182,7 @@ def chat(request):
     if not design_scope and body["drawing_context"] and design_chat.FOLLOW_RELEASE.search(compact):
         design_scope = "release"
     shipment_progress = delivery.asks_progress(compact, body.get("previous_item"))
-    if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole and not shipment_progress and not design_scope
+    if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole and not shipment_progress and not design_scope and not field
                                  and not (delivery.RECENT.search(text) and delivery.TERM.search(text))
                                  and not delivery.ASSEMBLY.search(compact)):
         record(request, "업무 안내", "답변")
@@ -198,6 +203,10 @@ def chat(request):
         record(request, "NIST 통합 시연", "제품 이력 확인")
         return message("NIST 실측 · 가상 제품 이력", summary,
                        related={"path": "/flow", "query": {"productSearch": nist_case.CODE}})
+    if field:
+        if not hasattr(request, "erp"):
+            return message("ERP 연결 필요", "제품 이력은 ERP 로그인 후 확인할 수 있습니다.")
+        return employee_answer(request, text, field, explicit or body.get("previous_item", ""))
     if (not whole or shipment_progress or delivery.ASSEMBLY.search(compact)) and delivery.match(compact, body.get("previous_item")):
         if not hasattr(request, "erp"):
             return message("ERP 연결 필요", "납품 여부는 ERP 로그인 후 출하 전표와 고객 인수증을 확인하세요.")

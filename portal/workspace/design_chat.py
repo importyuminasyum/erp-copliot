@@ -214,4 +214,7 @@ def answer(request, text, scope, previous, drawing_name="", previous_drawing="")
     if any(row.get("drawing_demo") for row, _ in files):
         label = "가상 시연 · 도면 출도 및 생산 적용"
     record(request, label, f"도면 {len(files)}건 · 관련 자료 {len(catalog)}건")
-    return {"source":"ERPNext · " + label, "text":message, "drawings":[r for r,_ in files], "catalog":catalog}
+    result = {"source":"ERPNext · " + label, "text":message, "drawings":[r for r,_ in files], "catalog":catalog}
+    if scope == "ecn" and not files:
+        result["product_item"] = key
+    return result

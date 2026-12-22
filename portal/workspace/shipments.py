@@ -69,15 +69,19 @@ def serials(access, kind, doc, line):
     raw = line.get("serial_no") or ""
     if raw.strip():
         return {v.strip() for v in re.split(r"[\r\n,]", raw) if v.strip()}
+    return {r["serial_no"] for r in bundle_entries(access, kind, doc, line) if r.get("serial_no")}
+
+
+def bundle_entries(access, kind, doc, line):
     bundle = line.get("serial_and_batch_bundle")
     if not bundle:
-        return set()
+        return []
     data = access.get("Serial and Batch Bundle", bundle)
     if (not data or data.get("docstatus") != 1 or data.get("voucher_type") != kind
             or data.get("voucher_no") != doc["name"] or data.get("item_code") != line.get("item_code")
             or (data.get("voucher_detail_no") and data["voucher_detail_no"] != line.get("name"))):
-        return set()
-    return {r["serial_no"] for r in data.get("entries") or [] if r.get("serial_no")}
+        return []
+    return data.get("entries") or []
 
 
 def build_paths(access, code, *, finished=False, entries=None):

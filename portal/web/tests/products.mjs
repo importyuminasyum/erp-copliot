@@ -79,6 +79,36 @@ try{
       await answer.waitFor()
       return answer
     }
+    await ask('JM-3')
+    const focus=p.locator('.follow-ups')
+    assert.match(await focus.innerText(),/JM-3/)
+    for(const label of ['ECR 번호','BOM','LOT','생산 이력','출하 고객']){
+      const count=await p.locator('.exchange').count()
+      await focus.getByRole('button',{name:label,exact:true}).click()
+      const reply=p.locator('.exchange').nth(count)
+      await reply.waitFor()
+      const value=await reply.innerText()
+      assert.match(value,/JM-3/)
+      if(label==='BOM')assert.match(value,/BOM-JM-3-001/)
+      if(label==='LOT')assert.match(value,/투입 부품 RD-80 · LOT R-2411-07/)
+      if(label==='생산 이력')assert.match(value,/MAT-STE-2026-00008/)
+      if(label==='출하 고객'){
+        assert.match(value,/한강정밀기계/)
+        assert.match(value,/출하 미확인/)
+        assert.doesNotMatch(value,/MAT-DN-2026-00003/)
+      }
+      console.log(label,value.slice(0,110))
+    }
+    await p.setViewportSize({width:390,height:850})
+    const changed=await ask('RA-6 BOM 보여줘')
+    assert.match(await changed.innerText(),/RA-6/)
+    assert.equal(await focus.locator('strong').innerText(),'RA-6')
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    await shot('product-followups-mobile')
+    await p.setViewportSize({width:1460,height:932})
+    await button('품번 해제').click()
+    const missing=await ask('LOT 알려줘')
+    assert.match(await missing.innerText(),/조회 대상 확인/)
     const pending=await ask('출하 미확인 제품 진행 상황')
     assert.match(await pending.innerText(),/RA6-26-0279/)
     assert.match(await pending.innerText(),/Finished Goods - ETA/)
