@@ -3,6 +3,8 @@ from datetime import timedelta
 import hashlib
 import json
 
+import httpx
+
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F
@@ -14,7 +16,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from app import changes
 from app.agent.approval_rules import _approval_impact, _review_reason
-from app.erp import ERPPermissionError
+from app.erp import ERPError, ERPPermissionError
 from app.trace import TraceConflict
 from .models import ChangeRequest
 from .events import record
@@ -92,6 +94,7 @@ def queue(request):
 def propose(request):
     preview = request.data.get("preview") == "1"
     if not preview and not writable(request):
+        record(request, "변경 요청 차단", "읽기 전용")
         raise PermissionDenied("읽기 전용입니다. 변경 요청 미리보기만 가능합니다.")
     parsed, judged = parse_pdf(upload(request))
     reason = _review_reason({"extraction": parsed, "judgment": judged})
@@ -117,6 +120,7 @@ def propose(request):
             row.save(force_insert=True)
             record(request, "변경 요청 생성", "대기", row, before=state)
     except IntegrityError:
+        record(request, "변경 요청 차단", "중복 요청")
         raise Conflict("진행 중인 LOT 또는 이미 반영한 문서입니다. 변경 요청을 확인하세요.")
     return Response(entry(request, row), status=201)
 
@@ -125,29 +129,50 @@ def move(request, row, status, label, **fields):
     with transaction.atomic():
         updated = ChangeRequest.objects.filter(pk=row.pk, version=row.version, status=row.status).update(
             version=F("version") + 1, status=status, updated=timezone.now(), **fields)
-        if updated != 1:
-            raise Conflict()
-        row.refresh_from_db()
-        record(request, label, status, row, **fields)
+        if updated == 1:
+            row.refresh_from_db()
+            record(request, label, status, row, **fields)
+            return
+    record(request, "변경 처리 차단", "동시 처리", row)
+    raise Conflict()
+
+
+def confirmed(erp, row):
+    """Verify the ERP state independently of the responses to the two writes."""
+    batch = erp.get_doc("Batch", row.lot)
+    if (batch.get("name"), batch.get("item"), batch.get("disabled")) != (row.lot, row.item, 1):
+        return False
+    tag = changes.marker(str(row.run_id))
+    comments = erp.batch_comments(row.lot, tag)
+    return (len(comments) == 1 and tag in comments[0]["content"]
+            and row.document in comments[0]["content"])
 
 
 @api_view(["POST"])
 @employee_view
 def decide(request, pk):
     if not writable(request) or not request.employee.get("can_approve"):
+        record(request, "변경 처리 차단", "승인 권한 없음" if writable(request) else "읽기 전용")
         raise PermissionDenied("ERP 쓰기 설정과 승인 권한이 필요합니다.")
     data = Decision(data=request.data)
     data.is_valid(raise_exception=True)
     body = data.validated_data
     row = ChangeRequest.objects.filter(pk=pk).first()
     if not row or not visible(request, row):
+        record(request, "변경 처리 차단", "조회 범위 외")
         raise NotFound()
     if row.owner_id == request.user.pk:
+        record(request, "변경 처리 차단", "본인 요청", row)
         raise PermissionDenied("등록자와 다른 승인자가 처리해야 합니다.")
     recovery = body["action"] == "recover"
     if row.version != body["version"] or not (recoverable(row) if recovery else row.status == "pending"):
+        record(request, "변경 처리 차단", "버전 또는 상태 불일치", row)
         raise Conflict()
-    fresh = snapshot(request.erp, row.lot, row.item)
+    try:
+        fresh = snapshot(request.erp, row.lot, row.item)
+    except (ERPPermissionError, TraceConflict, KeyError, Conflict):
+        record(request, "변경 처리 차단", "ERP 근거 확인 불가", row)
+        raise
     if body["action"] == "reject":
         move(request, row, "rejected", "변경 요청 거절", decision=body["reason"])
         return Response(entry(request, row))
@@ -163,7 +188,11 @@ def decide(request, pk):
         move(request, row, "applying", "ERP 단계 결과", erp_result=results)
 
     try:
-        if recovery:
+        # If ERP already acknowledged every step, a missing read-back is not
+        # permission to send the comment again. Only recheck in this case.
+        if recovery and len(row.erp_result) == len(row.actions) and all(r["ok"] for r in row.erp_result):
+            results = row.erp_result
+        elif recovery:
             results = changes.recover(request.erp, row)
         else:
             results = changes.apply(request.erp, row.actions, str(row.run_id), checkpoint)
@@ -172,8 +201,12 @@ def decide(request, pk):
     except Exception:
         move(request, row, "uncertain", "ERP 응답 미확인")
         raise Conflict("ERP 상태 확인이 필요합니다. 재확인 전 직접 반복 반영하지 마세요.")
-    if results and all(r["ok"] for r in results):
-        status = "applied"
+    if len(results) == len(row.actions) and all(r["ok"] for r in results):
+        try:
+            verified = confirmed(request.erp, row)
+        except (KeyError, ERPError, httpx.HTTPError):
+            verified = False
+        status = "applied" if verified else "uncertain"
     elif recovery and results and all(r["detail"].startswith("미반영 확인") for r in results):
         status = "failed"
     else:

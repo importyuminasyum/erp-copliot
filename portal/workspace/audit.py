@@ -20,13 +20,28 @@ def cell(value):
     return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t","\r","\n")) else value
 
 
+def step_summary(event):
+    # Keep business fields out of the export. Stage results must be
+    # distinguishable even when both events have the "applying" status.
+    if event.action != "ERP 단계 결과":
+        return ""
+    rows = event.detail.get("erp_result", [])
+    if not rows:
+        return ""
+    status = "응답 확인" if rows[-1]["ok"] else "응답 미확인"
+    return f"{len(rows)}단계 · {status}"
+
+
 def entries(events):
     for event in events.iterator():
         yield {"at": timezone.localtime(event.at).isoformat(timespec="seconds"),
                "actor": event.actor_name or f"직원 #{event.actor_id}", "id": event.pk,
                "action": event.action, "target": event.target,
                "outcome": STATES.get(event.outcome, event.outcome),
-               "reason": event.detail.get("decision", "")}
+               "reason": event.detail.get("decision", ""),
+               "run_id": event.detail.get("run_id", ""),
+               "version": event.detail.get("version", ""),
+               "step": step_summary(event)}
 
 
 @api_view(["GET"])
@@ -51,9 +66,10 @@ def audit(request):
         response["Content-Disposition"] = 'attachment; filename="portal-audit.csv"'
         response.write("\ufeff")
         writer = csv.writer(response)
-        writer.writerow(["번호", "시각", "계정", "업무", "대상", "결과", "처리 사유"])
+        writer.writerow(["번호", "시각", "계정", "업무", "대상", "결과", "처리 사유", "실행 번호", "버전", "단계"])
         for row in entries(events):
-            writer.writerow([cell(row[key]) for key in ("id", "at", "actor", "action", "target", "outcome", "reason")])
+            writer.writerow([cell(row[key]) for key in ("id", "at", "actor", "action", "target", "outcome", "reason",
+                                         "run_id", "version", "step")])
         record(request, "감사 기록 내보내기", "완료", days=days)
         return response
     start = (int(page) - 1) * 30

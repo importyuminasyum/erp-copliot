@@ -41,7 +41,8 @@ onMounted(()=>refresh())
         <div class="scroll"><table><thead><tr><th>번호</th><th>일시 (한국)</th><th>계정</th><th>업무</th><th>대상</th><th>결과</th><th>처리 사유</th></tr></thead>
           <tbody><tr v-for="row in data.items" :key="row.id">
             <td>{{row.id}}</td><td>{{row.at.slice(0,19).replace('T',' ')}}</td><td>{{row.actor}}</td>
-            <td>{{row.action}}</td><td>{{row.target||'—'}}</td><td>{{row.outcome}}</td><td class="reason">{{row.reason||'—'}}</td>
+            <td>{{row.action}}</td><td>{{row.target||'—'}}<small v-if="row.run_id" :title="row.run_id">{{row.run_id.slice(0,8)}} · v{{row.version}}</small></td>
+            <td>{{row.outcome}}<small v-if="row.step">{{row.step}}</small></td><td class="reason">{{row.reason||'—'}}</td>
           </tr></tbody>
         </table></div>
         <p v-if="!data.items.length">해당하는 기록이 없습니다.</p>

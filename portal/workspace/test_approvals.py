@@ -16,8 +16,18 @@ class ApprovalTests(TestCase):
         self.batch = dict(name="R-2411-07", item="RD-80", batch_qty=20, disabled=0, modified="2026-12-03")
         self.erp.get_doc.return_value = self.batch
         self.erp.trace_forward.return_value = []
-        self.erp.set_batch_disabled.return_value = {"disabled": 1}
-        self.erp.add_comment.return_value = {"name": "comment1"}
+        self.erp.batch_comments.return_value = []
+
+        def disable(number, disabled):
+            self.batch["disabled"] = int(disabled)
+            return dict(self.batch)
+
+        def comment(kind, number, text):
+            self.erp.batch_comments.return_value = [{"name": "comment1", "content": text}]
+            return {"name": "comment1"}
+
+        self.erp.set_batch_disabled.side_effect = disable
+        self.erp.add_comment.side_effect = comment
         role = patch("app.auth.resolve")
         self.resolve = role.start()
         self.addCleanup(role.stop)
@@ -71,6 +81,10 @@ class ApprovalTests(TestCase):
         self.assertEqual(self.client.get("/api/changes/").json()["items"], [])
         self.assertEqual(self.decide().status_code, 403)
         self.erp.set_batch_disabled.assert_not_called()
+        denied = Activity.objects.filter(action="변경 처리 차단").order_by("pk")
+        self.assertEqual(list(denied.values_list("outcome", flat=True)), [
+            "승인 권한 없음", "본인 요청", "조회 범위 외", "ERP 근거 확인 불가"])
+        self.assertEqual(denied[2].target, "")
 
     def test_changed_or_rejected(self):
         self.propose()
@@ -137,6 +151,9 @@ class ApprovalTests(TestCase):
         exported = self.client.get("/api/audit/?download=csv").content.decode("utf-8-sig")
         self.assertIn("'=1+2", exported)
         self.assertIn("ERP 반영 결과", exported)
+        self.assertIn(str(ChangeRequest.objects.get().run_id), exported)
+        self.assertIn("1단계 · 응답 확인", exported)
+        self.assertIn("2단계 · 응답 확인", exported)
         self.assertNotIn("R-2411-07", exported)
         self.assertNotIn("fingerprint", exported)
         self.assertTrue(Activity.objects.filter(action="감사 기록 내보내기").exists())
@@ -168,3 +185,33 @@ class ApprovalTests(TestCase):
         body["id"] = "not-in-live-data"
         self.assertEqual(self.client.post(path, body, format="json").status_code, 404)
         self.erp.set_batch_disabled.assert_not_called()
+
+    def test_acknowledged_comment_not_repeated_on_delayed_read(self):
+        self.propose()
+        self.login("boss", True)
+        self.erp.batch_comments.side_effect = [[], []]
+        result = self.decide().json()
+        self.assertEqual(result["status"], "uncertain")
+        result = self.decide("recover", result["version"]).json()
+        self.assertEqual(result["status"], "uncertain")
+        self.erp.batch_comments.side_effect = None
+        result = self.decide("recover", result["version"]).json()
+        self.assertEqual(result["status"], "applied")
+        self.erp.set_batch_disabled.assert_called_once()
+        self.erp.add_comment.assert_called_once()
+
+    def test_receipt_without_disabled_lot_is_not_applied(self):
+        self.propose()
+        self.login("boss", True)
+        self.erp.set_batch_disabled.side_effect = lambda *args: {"disabled": 1}
+        self.assertEqual(self.decide().json()["status"], "uncertain")
+
+    def test_other_document_marker_and_permission_loss(self):
+        self.propose()
+        self.login("boss", True)
+        tag = f"[Copilot-{ChangeRequest.objects.get().run_id}]"
+        self.erp.batch_comments.side_effect = [[{"name":"x","content":tag}], ERPPermissionError("denied")]
+        result = self.decide().json()
+        self.assertEqual(result["status"], "uncertain")
+        self.assertEqual(self.decide("recover", result["version"]).json()["status"], "uncertain")
+        self.erp.add_comment.assert_called_once()

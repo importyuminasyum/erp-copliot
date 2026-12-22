@@ -55,4 +55,10 @@ try {
     assert.equal(await p.locator('.scan-result').count(),0)
   }
   assert.deepEqual(errors,[])
-}finally{await b.close()}
+}finally{
+  if(await btn('로그아웃').isVisible()){
+    await btn('로그아웃').click()
+    await p.locator('.roles').waitFor()
+  }
+  await b.close()
+}

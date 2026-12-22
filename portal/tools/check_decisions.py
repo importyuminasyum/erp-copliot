@@ -23,7 +23,13 @@ class ApprovalBrowser(LiveServerTestCase):
             return dict(lot)
 
         erp.set_batch_disabled.side_effect = disable
-        erp.add_comment.side_effect = [TimeoutError(), {"name":"comment-1"}]
+        def comment(kind, number, text):
+            if erp.add_comment.call_count == 1:
+                raise TimeoutError
+            erp.batch_comments.return_value = [{"name":"comment-1", "content":text}]
+            return {"name":"comment-1"}
+
+        erp.add_comment.side_effect = comment
         users = {name:dict(usr=name, name=name, teams=["품질"], can_approve=name=="approver",
                            can_audit=name=="approver") for name in ("author", "approver")}
 
