@@ -14,6 +14,7 @@ from app import auth, home
 from app.agent import inbox_chat, workcase_chat
 from app.agent.business_document import MAX_BYTES, DocumentError
 from app.agent.compare import compare_document
+from app.agent.document import page_text
 from app.agent.extract import extract
 from app.agent.judge import judge_extraction
 from app.agent.recommend import recommend
@@ -155,7 +156,7 @@ def inspect_pdf(request):
         doc = PdfReader(BytesIO(file.read(MAX_BYTES + 1)))
         if doc.is_encrypted or not 1 <= len(doc.pages) <= 5:
             raise ValidationError("암호가 없는 5쪽 이내의 성적서를 사용하세요.")
-        pages = [(p.extract_text() or "").replace("\\x01", " ") for p in doc.pages]
+        pages = page_text(doc)
     except (PyPdfError, ValueError, OSError, IndexError, KeyError):
         return Response({"detail": "PDF를 읽을 수 없습니다."}, status=422)
     if not all(p.strip() for p in pages):

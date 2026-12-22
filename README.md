@@ -1,6 +1,14 @@
 # ERP Copilot
 
-회사의 ERP를 그대로 쓰면서 **업무 흐름도**로 문서·제품·고객의 연결을 추적하고, **AI 에이전트**로 문서를 검사하거나 근거를 확인하는 사내 도구입니다. 현재 ERPNext에 연결합니다. 저장소의 회사, 고객, 문서와 수치는 시연용 가상 데이터입니다.
+## Django + DRF + Vue 3 전환본
+
+**[P0 설치 및 실행 안내](portal/README.md)** · [로컬 화면](http://127.0.0.1:18350/)
+
+이 브랜치의 새 서비스는 portal에서 실행합니다. NIST 제조 실측 검색과 추천, 검토 게시판, ERPNext 직원별 업무·문서·LOT 조회, 근거 질문과 PDF 검사를 지원합니다. ERP 업무 데이터는 읽기 전용입니다. 아래 기존 시연본의 서버를 거치지 않고 Django가 ERPNext와 직접 연결됩니다.
+
+## 기존 시연본
+
+회사의 ERP를 그대로 쓰면서 **업무 흐름도**로 문서·제품·고객의 연결을 추적하고, **AI 에이전트**로 문서를 검사하거나 근거를 확인하는 사내 도구입니다. 현재 ERPNext에 연결합니다. 기존 ERP 시연의 회사, 고객, 문서와 수치는 가상입니다. 전환본의 NIST 실험 자료는 별도로 관리합니다.
 
 **팀 공유** · [업데이트와 첫 실습](docs/team-guide.md) · [팀 채팅용 공지](docs/team-message.md) · [업무 분담표](docs/tasks.csv) · [팀 공유 ZIP](docs/presentation/ERP-Copilot-Team.zip) · [설치와 분담 안내서 2쪽](docs/presentation/ERP-Copilot-Team-Guide.pdf) · [발표자료 10장](docs/presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 PDF](docs/presentation/ERP-Copilot-Pilot-Guide.pdf)
 

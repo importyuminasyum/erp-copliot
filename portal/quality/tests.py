@@ -75,3 +75,28 @@ class QualityTest(TestCase):
         self.assertEqual(client.post("/api/session/", {}, format="json").status_code, 403)
         client.force_login(self.a)
         self.assertEqual(client.put("/api/measurements/5/reviewed/").status_code, 403)
+
+    def test_independent_process_files(self):
+        call_command("load_nist")
+        data = self.client.get("/api/processes/").json()
+        self.assertEqual(len(data["files"]), 60)
+        self.assertEqual(data["events"], 1206658)
+        self.assertTrue(all(row["inspection_join_state"] == "UNVERIFIED" for row in data["files"]))
+
+    @override_settings(NIST_AI=True)
+    def test_model_only_selects_intent(self):
+        import httpx
+        from unittest.mock import patch
+        url = "/api/measurements/5/ask/"
+        with patch("quality.questions.httpx.Client.post", side_effect=httpx.ConnectError("offline")):
+            result = self.client.post(url, {"question":"판정 기준"}, format="json").json()
+            self.assertIn("0.047", result["text"])
+            self.assertEqual(result["method"], "규칙 분류")
+        with patch("quality.questions.httpx.Client.post") as post:
+            post.return_value.raise_for_status.return_value.json.return_value = {
+                "message":{"content":'group'}}
+            result = self.client.post(url, {"question":"전체 그룹"}, format="json").json()
+            self.assertEqual(result["method"], "로컬 모델 분류")
+            self.assertIn("38건", result["text"])
+            self.assertNotIn("9999", result["text"])
+        self.assertEqual(self.client.post(url, {"question":""}, format="json").status_code, 400)

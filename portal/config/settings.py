@@ -72,3 +72,5 @@ elif MODE == "showcase":
                       COPILOT_TEAM_ROLES="시연 설계,시연 생산,시연 구매,시연 품질,시연 영업")
 else:
     os.environ.update(ERP_URL="http://127.0.0.1:1", COPILOT_TEAM_ROLES="local")
+
+NIST_AI = os.getenv("PORTAL_NIST_AI") == "1"

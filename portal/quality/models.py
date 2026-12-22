@@ -56,3 +56,17 @@ class Comment(models.Model):
     body = models.TextField(max_length=2000)
     parent = models.ForeignKey("self", on_delete=models.CASCADE, null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class ProcessFile(models.Model):
+    """Source file aggregates only. No foreign key to an unverified inspection serial."""
+    source_file = models.TextField(unique=True)
+    part_type = models.CharField(max_length=24)
+    machine = models.CharField(max_length=48)
+    file_instance_number = models.PositiveIntegerField()
+    event_count = models.PositiveIntegerField()
+    first_timestamp_in_file = models.CharField(max_length=48)
+    last_timestamp_in_file = models.CharField(max_length=48)
+    event_types = models.TextField()
+    sha256 = models.CharField(max_length=64)
+    inspection_join_state = models.CharField(max_length=24)

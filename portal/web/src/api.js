@@ -1,0 +1,47 @@
+import { reactive, ref, onScopeDispose } from 'vue'
+
+export const session = reactive({ user: null, mode: '', roles: [], csrf: '' })
+export const teams = ['설계','생산','구매','품질','영업']
+export const isERP = () => session.mode !== 'local'
+export const format = n => Number(n).toLocaleString('ko-KR')
+export function link(row) {
+  return { path:'/flow', query:{ team:row.team, number:row.number } }
+}
+export async function api(path, method='GET', data) {
+  const headers = {}
+  if (method !== 'GET') headers['X-CSRFToken'] = session.csrf
+  if (data && !(data instanceof FormData)) {
+    headers['Content-Type'] = 'application/json'
+    data = JSON.stringify(data)
+  }
+  const version = session.csrf
+  const response = await fetch('/api/'+path, {method,headers,body:data,cache:'no-store',signal:AbortSignal.timeout(60000)})
+  const result = response.status === 204 ? null : await response.json().catch(()=>null)
+  if (!response.ok) {
+    if (response.status===401 && version===session.csrf && session.user) {
+      session.user = null
+      await refresh()
+    }
+    const message = Array.isArray(result) ? result[0] : result?.detail || Object.values(result||{}).flat()[0]
+    throw Error(String(message || '요청을 처리하지 못했습니다. 로그인 상태와 연결을 확인하세요.'))
+  }
+  return result
+}
+export async function refresh() {
+  Object.assign(session,await api('session/'))
+}
+// Only the latest search can update a view.
+export function useLoad() {
+  const pending = ref(false), error = ref(''), data = ref(null)
+  let seq=0
+  onScopeDispose(()=>{seq++})
+  async function run(work) {
+    const id=++seq
+    pending.value=true
+    error.value=''
+    try { const value=await work(); if (id===seq) data.value=value }
+    catch(e) { if (id===seq) {data.value=null;error.value=e.message} }
+    finally {if (id===seq) pending.value=false}
+  }
+  return {pending,error,data,run}
+}

@@ -90,6 +90,15 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
                                | Q(part__iexact=word))
         return qs.order_by("pk")
 
+    @action(detail=True, methods=["post"])
+    def ask(self, request, pk=None):
+        from .questions import explain
+        row = self.get_object()
+        text = request.data.get("question") if isinstance(request.data, dict) else None
+        if not isinstance(text, str) or not 1 <= len(text.strip()) <= 240:
+            raise ValidationError("선택한 실측 기록에 대해 240자 이내로 질문하세요.")
+        return Response(explain(row, text.strip(), evidence(row)))
+
     def retrieve(self, request, *args, **kwargs):
         row = self.get_object()
         return Response({**Row(row).data, "recommendations": recommended(row, request.user)})
@@ -177,3 +186,10 @@ class Topics(viewsets.ModelViewSet):
             raise ValidationError("같은 글의 댓글에 답글을 작성하세요.")
         item.save(discussion=topic, **self.author())
         return Response(item.data, status=201)
+
+
+@api_view(["GET"])
+def processes(request):
+    from .models import ProcessFile
+    rows = list(ProcessFile.objects.order_by("part_type", "file_instance_number").values())
+    return Response({"files": rows, "events": sum(row["event_count"] for row in rows)})

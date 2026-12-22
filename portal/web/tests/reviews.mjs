@@ -1,0 +1,60 @@
+import { chromium } from 'playwright-core'
+import { strict as assert } from 'node:assert'
+
+const base=process.env.TEST_BASE
+assert.ok(/^http:\/\/localhost:\d+$/.test(base))
+const browser=await chromium.launch({channel:'chrome',headless:true})
+const page=await browser.newPage()
+page.setDefaultTimeout(8500)
+const problems=[]
+page.on('pageerror',e=>problems.push(e.message))
+const button=(name)=>page.getByRole('button',{name,exact:true})
+async function login(name) {
+  await page.getByLabel('아이디').fill(name)
+  await page.getByLabel('비밀번호').fill(process.env.TEST_PASSWORD)
+  await button('로그인').click()
+  await button('로그아웃').waitFor()
+}
+async function logout(){
+  await button('로그아웃').click()
+  await button('로그인').waitFor()
+}
+try {
+  await page.goto(base+'/measurements/5')
+  await login('reviewer')
+  await button('내 검토 완료').click()
+  await button('내 검토 완료 취소').waitFor()
+  await button('검토 글 쓰기').click()
+  await page.getByLabel('제목').fill('그룹 117 원문 대조 요청')
+  await page.getByLabel('검토 내용').fill('Plate 측정 근거를 확인해 주세요.')
+  await button('게시하기').click()
+  await button('해결로 표시').waitFor()
+  const postURL=page.url()
+  await logout()
+  await login('colleague')
+  await page.goto(base+'/measurements/5')
+  await button('내 검토 완료').waitFor()
+  await page.goto(postURL)
+  await page.getByLabel('댓글').fill('하한과 비교했습니다.')
+  assert.equal(await button('해결로 표시').count(),0)
+  await button('댓글 등록').click()
+  await button('답글').waitFor()
+  await logout()
+  await login('reviewer')
+  await page.goto(postURL)
+  await button('답글').click()
+  await page.getByLabel('댓글').fill('확인했습니다.')
+  await button('답글 등록').click()
+  await page.getByText('확인했습니다.',{exact:true}).waitFor()
+  await button('해결로 표시').click()
+  await button('다시 열기').waitFor()
+  await page.reload()
+  await button('다시 열기').waitFor()
+  await page.goto(base+'/processes')
+  await page.getByText(/1,206,658/).waitFor()
+  await page.getByLabel('부품').selectOption('Plate')
+  assert.equal(await page.locator('tbody tr').count(),20)
+  await logout()
+  assert.deepEqual(problems,[])
+  console.log('두 직원 · 개인별 검토 · 토론과 답글 · 해결 · 새로고침 · 가공 파일 필터 OK')
+} finally {await browser.close()}

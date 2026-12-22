@@ -2,36 +2,36 @@
 Design, Manufacturing, and Quality data for the box assembly for collaborating around Mfg.io
 
 ## Directory Structure
-+ CAD 
++ CAD
   - Digital Product Definition, in accordance to ASME Y14.41-2012, created using SolidWorks 2016
-+ Clean 
++ Clean
   - Raw output from machine tool adapters with white-space and recording errors cleaned
   - Pipe delimited in accordance with the MTConnect standard v1.3
-+ FAIR 
++ FAIR
   - First article inspection reporting data in QIF 2.1 format
   - Data conforms to QIF XSD (http://qifstandards.org/latest-qif-version/)
   - Each file contains data for 20 instances of the same part
   - NIST / Mitutoyo completed inspection
-+ MTConnect 
++ MTConnect
   - XML-formatted data of the machine tool output data in accordance with the MTConnect standard v1.3
   - Data conforms to MTConnect v1.3 schemas (https://github.com/mtconnect/schema)
-+ NC Code 
++ NC Code
   - Machining programs for operations steps for each part in accordance with ISO 6983 (G-code)
-+ PartData 
++ PartData
   - Combined "Split" data organized into data blocks by part instance
-+ QIF-IncomingInspection 
++ QIF-IncomingInspection
   - Receiving / incoming inspection reporting data in QIF 2.1 format
   - Data conforms to QIF XSD (http://qifstandards.org/latest-qif-version/)
   - Each file contains data for 20 instances of the same part
   - The MTC in the UK completed inspection
-+ Raw 
++ Raw
   - Raw output from machine tool adapters as recorded on the given date and machine
-+ Split 
++ Split
   - Parsed "Clean" data split into data blocks by operation for each part instance
 
 ## Contacts
 
-[Thomas Hedberg](https://www.nist.gov/people/thomas-hedberg). 
+[Thomas Hedberg](https://www.nist.gov/people/thomas-hedberg).
 
 ## Disclaimers
 

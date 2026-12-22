@@ -1,0 +1,962 @@
+[
+  {
+    "model": "quality.processfile",
+    "pk": 1,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-01of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "1",
+      "event_count": "65736",
+      "first_timestamp_in_file": "2017-02-02T16:37:08.9062500Z",
+      "last_timestamp_in_file": "2017-02-13T15:48:33.1091501Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "fc9e3510afeb393ab8a1df69017975138d5546d68fe5e71e9a92c0d54b0d142d",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 2,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-02of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "2",
+      "event_count": "32595",
+      "first_timestamp_in_file": "2017-02-02T18:47:57.0156250Z",
+      "last_timestamp_in_file": "2017-02-13T18:42:54.4060251Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "b2d79bb36484ef4473b0603de4f4b69814e3bcb5c001e6a1094427c61b568f86",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 3,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-03of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "3",
+      "event_count": "40199",
+      "first_timestamp_in_file": "2017-02-02T19:01:02.6406250Z",
+      "last_timestamp_in_file": "2017-02-14T12:01:38.4683750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "a363c834ac41f12497ee668ec43598c878e74faf94e507e7d82229f26d7a54aa",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 4,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-04of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "4",
+      "event_count": "42705",
+      "first_timestamp_in_file": "2017-02-06T15:05:05.3437500Z",
+      "last_timestamp_in_file": "2017-02-14T14:51:58.0777500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "316d9e056eebec9273ca295ce1f81aef3dc8e8df13f9c3a9e7a0801e8488c8db",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 5,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-05of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "5",
+      "event_count": "40246",
+      "first_timestamp_in_file": "2017-02-06T16:12:58.0156250Z",
+      "last_timestamp_in_file": "2017-02-14T16:16:28.4058750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "2d2e508aa034e36d4b2c511676b4bc358c3740f36b2ede2a0379cbde57224a0c",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 6,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-06of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "6",
+      "event_count": "39945",
+      "first_timestamp_in_file": "2017-02-06T17:40:26.9218750Z",
+      "last_timestamp_in_file": "2017-02-14T17:56:26.1871250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "2b78f6f9916bc51c4ebf6487de0edf31a94a83a5c721332f2df70c4c8ea30874",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 7,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-07of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "7",
+      "event_count": "40126",
+      "first_timestamp_in_file": "2017-02-06T18:36:33.6718750Z",
+      "last_timestamp_in_file": "2017-02-14T19:37:02.7183750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "ca818aae02c6046c357079d6184d31e16d16e1b24b7c97f33999f52e2d21c0d8",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 8,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-08of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "8",
+      "event_count": "40343",
+      "first_timestamp_in_file": "2017-02-06T19:22:26.6562500Z",
+      "last_timestamp_in_file": "2017-02-15T11:49:46.2496250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "b49a34bd012a51399e8a90ca2284d31c3acb894ec6176164dd5ec939627f1eca",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 9,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-09of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "9",
+      "event_count": "39883",
+      "first_timestamp_in_file": "2017-02-07T10:40:49.1250000Z",
+      "last_timestamp_in_file": "2017-02-15T14:06:18.3433750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "25a3c946142251c5ca4dd26cc35ea39c2f67cc16e68db8e3599edcaf6367b1f9",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 10,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-10of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "10",
+      "event_count": "39977",
+      "first_timestamp_in_file": "2017-02-07T11:22:04.5937500Z",
+      "last_timestamp_in_file": "2017-02-15T15:53:12.7340000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Runtime_Seconds;Program_Status;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "1ebd6abef8f50d80dea3e1add2a8b67901119acc22e91dd74a52d3b3caf96b42",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 11,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-11of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "11",
+      "event_count": "40041",
+      "first_timestamp_in_file": "2017-02-07T11:53:57.1875000Z",
+      "last_timestamp_in_file": "2017-02-15T17:21:52.8121250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "e72741c2c9c31739c3cfc2d1ed41d096e9ecbafa2cec395672b295b2dffe0ed4",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 12,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-12of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "12",
+      "event_count": "40130",
+      "first_timestamp_in_file": "2017-02-07T12:29:16.0156250Z",
+      "last_timestamp_in_file": "2017-02-15T19:00:31.6402500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "37e6f5e6d70aceba4e8e555a2db5256fa95625bdf26ec279a324ba6637992be0",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 13,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-13of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "13",
+      "event_count": "39962",
+      "first_timestamp_in_file": "2017-02-07T13:01:50.6718750Z",
+      "last_timestamp_in_file": "2017-02-15T20:59:52.7808750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "1117bf130b13c45e018c9fc5bd7293f97a358735b5537af7c1237f10324d848f",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 14,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-14of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "14",
+      "event_count": "40464",
+      "first_timestamp_in_file": "2017-02-07T14:02:33.7343750Z",
+      "last_timestamp_in_file": "2017-02-16T15:11:01.9683750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "7e85526eca4f4e4de469f02d6e6b13ddd33b080bc7b5253b12a658b22d0b5d1d",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 15,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-15of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "15",
+      "event_count": "40011",
+      "first_timestamp_in_file": "2017-02-07T14:52:10.8593750Z",
+      "last_timestamp_in_file": "2017-02-16T17:01:56.2027500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "9c88789c01717446d8f1d8526ea679f2741c63b8e2680ffb388ed3bd4fb68001",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 16,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-16of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "16",
+      "event_count": "42380",
+      "first_timestamp_in_file": "2017-02-07T15:25:13.6562500Z",
+      "last_timestamp_in_file": "2017-02-16T19:09:31.6402500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "a670df6d5a3326be2b82d4052ac3236f35afd38fa901446bbc4c39ff9a8a17d4",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 17,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-17of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "17",
+      "event_count": "40053",
+      "first_timestamp_in_file": "2017-02-07T15:57:13.9531250Z",
+      "last_timestamp_in_file": "2017-02-16T20:33:58.9215000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "878c05cf368cda8b6c49e59bc29c1c536d0aa67b98015ad74688f61a9dfb0ba9",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 18,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-18of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "18",
+      "event_count": "40016",
+      "first_timestamp_in_file": "2017-02-07T16:38:55.1093750Z",
+      "last_timestamp_in_file": "2017-02-17T10:50:20.9058750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "81aad997e9e77baaa6c716caf3f31fdf4f8e5b52103754b4f8593103eee95aee",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 19,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-19of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "19",
+      "event_count": "39982",
+      "first_timestamp_in_file": "2017-02-07T17:34:09.8750000Z",
+      "last_timestamp_in_file": "2017-02-17T12:14:46.1402500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "7392f77654d2d3607c36a668dbfc786bb2c51d2ab2d2264a18c48101d89b7c4f",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 20,
+    "fields": {
+      "source_file": "PartData/Box-Hurco02-20of20.txt",
+      "part_type": "Box",
+      "machine": "Hurco02",
+      "file_instance_number": "20",
+      "event_count": "33629",
+      "first_timestamp_in_file": "2017-02-07T18:19:48.4218750Z",
+      "last_timestamp_in_file": "2017-02-17T14:02:36.4683750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "e9d1885f13e51a325da9786d53004ed8aef4c17b5ab9d3a6d920cacf1bf94c41",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 21,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-01of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "1",
+      "event_count": "11928",
+      "first_timestamp_in_file": "2017-02-07T16:02:27.7500000Z",
+      "last_timestamp_in_file": "2017-02-10T18:34:21.2943750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "8dc056673383341cdf14dac3345d2bf2bd3514f7ec4b95383eb84f90bcb7a581",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 22,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-02of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "2",
+      "event_count": "12243",
+      "first_timestamp_in_file": "2017-02-07T16:26:29.1093750Z",
+      "last_timestamp_in_file": "2017-02-10T18:37:07.8568750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "105a7482ab50689f5741bd67c2190d6a8d42008f1c9445adc324b71e4b3e9b25",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 23,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-03of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "3",
+      "event_count": "11835",
+      "first_timestamp_in_file": "2017-02-07T17:38:19.1562500Z",
+      "last_timestamp_in_file": "2017-02-10T18:39:37.8568750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "fc4eccd580e7ddf92dc6c4090ea33ff3d28b134905d594e73cf69576a4ec02b7",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 24,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-04of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "4",
+      "event_count": "11978",
+      "first_timestamp_in_file": "2017-02-07T18:01:14.6718750Z",
+      "last_timestamp_in_file": "2017-02-10T18:41:51.0131250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "88c5bb4284e7559e25a39bd8b3edb0e278c8e146e3a8f752eb21dce4f8b6c235",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 25,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-05of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "5",
+      "event_count": "11241",
+      "first_timestamp_in_file": "2017-02-07T18:27:14.5625000Z",
+      "last_timestamp_in_file": "2017-02-10T18:45:26.0287500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "69cd8be153cf4903ecf3efa66377dac8355803fca14e83444ff8e80e02d97789",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 26,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-06of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "6",
+      "event_count": "8430",
+      "first_timestamp_in_file": "2017-02-07T18:46:44.2343750Z",
+      "last_timestamp_in_file": "2017-02-10T18:48:30.1068750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "923e18550399dd95b806c3bc691d7b1023c8f367094a4f290316625c9ad32889",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 27,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-07of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "7",
+      "event_count": "12631",
+      "first_timestamp_in_file": "2017-02-07T19:07:14.8750000Z",
+      "last_timestamp_in_file": "2017-02-10T18:51:02.5287500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "ecded2b8e164efe561964b5ca4dba687f780c947f5c3b6e030851334edcebd42",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 28,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-08of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "8",
+      "event_count": "12527",
+      "first_timestamp_in_file": "2017-02-07T19:33:33.7968750Z",
+      "last_timestamp_in_file": "2017-02-10T18:53:10.8256250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "f528fe840e82170196ad2b6cb36775ca80a4f4aea8e5fdff29c0488b232847ef",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 29,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-09of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "9",
+      "event_count": "12485",
+      "first_timestamp_in_file": "2017-02-08T10:25:45.4687500Z",
+      "last_timestamp_in_file": "2017-02-10T18:55:59.6850000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "256f7c59993862dab6f24b10fc838a4ef506940190554abdbf284901bfc2d457",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 30,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-10of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "10",
+      "event_count": "12544",
+      "first_timestamp_in_file": "2017-02-08T10:47:30.4531250Z",
+      "last_timestamp_in_file": "2017-02-10T18:58:52.2475000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "96e0ddb9b47e88b6b597991230eb039e1296b928dbe875dd9f3a4241d6500241",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 31,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-11of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "11",
+      "event_count": "12436",
+      "first_timestamp_in_file": "2017-02-08T11:08:48.6875000Z",
+      "last_timestamp_in_file": "2017-02-10T19:02:04.9350000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "e91982d4ffdb281d25628fba54953eeddd0fac9117d7032a59e6f7e38b329187",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 32,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-12of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "12",
+      "event_count": "12674",
+      "first_timestamp_in_file": "2017-02-08T11:58:46.5781250Z",
+      "last_timestamp_in_file": "2017-02-10T19:06:48.6850000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "909cac41a0513563254a6a936d75dc9864ee2bc1d1e49ff03ee6d00183ef8663",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 33,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-13of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "13",
+      "event_count": "12563",
+      "first_timestamp_in_file": "2017-02-08T12:40:52.5312500Z",
+      "last_timestamp_in_file": "2017-02-10T19:09:36.9975000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "1854b31a39c1490a9e0c1d0627c2789e8966f6d8ba73e9bac86e976ae2596d01",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 34,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-14of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "14",
+      "event_count": "12541",
+      "first_timestamp_in_file": "2017-02-08T13:08:00.7812500Z",
+      "last_timestamp_in_file": "2017-02-10T19:12:13.6225000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "aa177fd4ba39624cd1a08dc55032f7a7970d3ae648adfdf343ab2474d8225a89",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 35,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-15of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "15",
+      "event_count": "12574",
+      "first_timestamp_in_file": "2017-02-08T13:36:56.9375000Z",
+      "last_timestamp_in_file": "2017-02-10T19:14:51.2631250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "8832e3fb0cd9b2ee54c8d395a83c7a3129c846986036f523feec5aec64f2eea0",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 36,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-16of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "16",
+      "event_count": "12543",
+      "first_timestamp_in_file": "2017-02-08T14:00:10.5000000Z",
+      "last_timestamp_in_file": "2017-02-10T19:17:30.6850000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "ca9f4d7787dc1f1fc54713e01baacc48af2951a67cbb9c83ea03442be0ac0147",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 37,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-17of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "17",
+      "event_count": "12608",
+      "first_timestamp_in_file": "2017-02-08T14:21:24.6875000Z",
+      "last_timestamp_in_file": "2017-02-10T19:19:53.2162500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "92c0d05791215258f6285a382b5bd477da4deb28a4338a157a21f530f15037a3",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 38,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-18of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "18",
+      "event_count": "12546",
+      "first_timestamp_in_file": "2017-02-08T14:51:56.9531250Z",
+      "last_timestamp_in_file": "2017-02-10T19:22:55.8100000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "c5b58fe7917b0406ac205bc41841782e803479e03b60b321416dfab9528b5b73",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 39,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-19of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "19",
+      "event_count": "12537",
+      "first_timestamp_in_file": "2017-02-08T15:20:39.3750000Z",
+      "last_timestamp_in_file": "2017-02-10T19:25:24.2787500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "c3c57d5b9be2ea873774cdd6353e891aac40aca4b32d487e1973440b70dcd7ea",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 40,
+    "fields": {
+      "source_file": "PartData/Cover-Hurco04-20of20.txt",
+      "part_type": "Cover",
+      "machine": "Hurco04",
+      "file_instance_number": "20",
+      "event_count": "12565",
+      "first_timestamp_in_file": "2017-02-08T15:47:33.4687500Z",
+      "last_timestamp_in_file": "2017-02-10T19:27:44.1068750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "83d0ca5cec3ec23b93ac53075998925ba010cd3ac59b162d5b41bc0d9cd9a2b5",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 41,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-01of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "1",
+      "event_count": "7478",
+      "first_timestamp_in_file": "2017-02-01T13:59:35.0937500Z",
+      "last_timestamp_in_file": "2017-02-06T12:44:53.5625000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "3356c77cd96a3aa2822a7d5d6d770d803a7c45aaf328eaf51a52d338faa76053",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 42,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-02of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "2",
+      "event_count": "7198",
+      "first_timestamp_in_file": "2017-02-01T14:59:08.8437500Z",
+      "last_timestamp_in_file": "2017-02-06T12:53:36.0468750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "51f8d15a227307c3211f57ab5b1292703860226c913f098dec55dcd116f99f03",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 43,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-03of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "3",
+      "event_count": "7788",
+      "first_timestamp_in_file": "2017-02-01T15:49:42.8437500Z",
+      "last_timestamp_in_file": "2017-02-06T12:58:22.2343750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "f354bbd0be452c33ee0affa1f9fa4464ab019a8e8bf569e6b74288025ebe95d8",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 44,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-04of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "4",
+      "event_count": "6857",
+      "first_timestamp_in_file": "2017-02-01T16:31:27.0937500Z",
+      "last_timestamp_in_file": "2017-02-06T13:01:01.0312500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "90a2dec2a5cde77e076a0e5878295f0611fa1983858b047343f82bf093e90e54",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 45,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-05of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "5",
+      "event_count": "6685",
+      "first_timestamp_in_file": "2017-02-01T17:42:26.1875000Z",
+      "last_timestamp_in_file": "2017-02-06T13:04:03.9687500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "59e79cd23daf6c933e50d88831cbe8a0dceca877493d1ac30e6faeecc01198b7",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 46,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-06of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "6",
+      "event_count": "7033",
+      "first_timestamp_in_file": "2017-02-01T18:22:07.1718750Z",
+      "last_timestamp_in_file": "2017-02-06T13:06:40.6875000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "97449d020f8045a239cda590b7e1f1ba6cf2331e2d0b70fb74998f173fd20a99",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 47,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-07of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "7",
+      "event_count": "7513",
+      "first_timestamp_in_file": "2017-02-01T18:42:15.7500000Z",
+      "last_timestamp_in_file": "2017-02-06T13:10:11.1875000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "16691e04eda6ed2195b7fac9ad2322ec32bd58af8218f401e4028379e8a4e69b",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 48,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-08of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "8",
+      "event_count": "7013",
+      "first_timestamp_in_file": "2017-02-01T19:22:03.2656250Z",
+      "last_timestamp_in_file": "2017-02-06T13:13:17.9062500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "0f474bfc8b2bc7321af98dd68ba7306d14bf286a320c33ddd86a1fa47249a27c",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 49,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-09of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "9",
+      "event_count": "7778",
+      "first_timestamp_in_file": "2017-02-01T19:41:37.7968750Z",
+      "last_timestamp_in_file": "2017-02-06T13:16:42.9687500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "f7a2788bc0f0428309112979d33ab919b3783f8c807c4303cb81c5863f7e7800",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 50,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-10of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "10",
+      "event_count": "7128",
+      "first_timestamp_in_file": "2017-02-02T16:30:58.2500000Z",
+      "last_timestamp_in_file": "2017-02-06T13:24:35.2500000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Override;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "85d5381b6550f6b07c334fdea5259a41382c70c6a6b29397ddabe03900174c69",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 51,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-11of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "11",
+      "event_count": "7270",
+      "first_timestamp_in_file": "2017-02-02T16:51:40.8750000Z",
+      "last_timestamp_in_file": "2017-02-06T13:27:03.2968750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "f7ba1c295a546dfbde9285c87a11cee1ada011d568b1bacc04cd0c560334b0ff",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 52,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-12of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "12",
+      "event_count": "7637",
+      "first_timestamp_in_file": "2017-02-02T17:58:54.3593750Z",
+      "last_timestamp_in_file": "2017-02-06T13:33:50.5312500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "e0ff4a2da7ba237e0415ccbc966632907a18e4e1f985f789af2530f42a2c95fb",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 53,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-13of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "13",
+      "event_count": "6759",
+      "first_timestamp_in_file": "2017-02-02T18:26:37.5000000Z",
+      "last_timestamp_in_file": "2017-02-06T13:41:28.1875000Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "17bb93c526f5d573546be5dbd3646dafe4996e63900a6d0dd76a816fb38ce2d5",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 54,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-14of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "14",
+      "event_count": "7080",
+      "first_timestamp_in_file": "2017-02-02T19:03:25.1406250Z",
+      "last_timestamp_in_file": "2017-02-06T13:46:17.4218750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "152db7e0edf29c1cd9612bc2377bfb67ab160e0bd6f54c6d9dc72889c3316e24",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 55,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-15of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "15",
+      "event_count": "7551",
+      "first_timestamp_in_file": "2017-02-02T19:24:23.5937500Z",
+      "last_timestamp_in_file": "2017-02-06T13:49:09.7343750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "15aec24220f194046600456c946aada9351ce474e062ea187744a47166e22634",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 56,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-16of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "16",
+      "event_count": "6907",
+      "first_timestamp_in_file": "2017-02-06T10:02:36.3593750Z",
+      "last_timestamp_in_file": "2017-02-06T14:17:19.2656250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "bb3d73122df593cc91f26a6a331640a93ab914a4ec8d49463c78a9d043a015bb",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 57,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-17of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "17",
+      "event_count": "7136",
+      "first_timestamp_in_file": "2017-02-06T10:22:19.3750000Z",
+      "last_timestamp_in_file": "2017-02-06T14:20:09.4843750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "4c80338da08d2a3d6b217a087a3d57b3fd5d60e9842e50175e7b48bc6db62e23",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 58,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-18of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "18",
+      "event_count": "7584",
+      "first_timestamp_in_file": "2017-02-06T10:48:37.1718750Z",
+      "last_timestamp_in_file": "2017-02-06T14:23:33.7343750Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "77cbe3c3ecd702852d65c1d88cc7bb95b736422763a3f491ec42ae4508bf0df7",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 59,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-19of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "19",
+      "event_count": "7574",
+      "first_timestamp_in_file": "2017-02-06T11:16:48.7812500Z",
+      "last_timestamp_in_file": "2017-02-06T14:27:48.4687500Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Rapid_Override;Spindle_Speed;Spindle_Time",
+      "sha256": "9075ad5e1a7e977e0b75a808f58a70c472f4e1b63858c334e8c475736675b3fe",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  },
+  {
+    "model": "quality.processfile",
+    "pk": 60,
+    "fields": {
+      "source_file": "PartData/Plate-Hurco04-20of20.txt",
+      "part_type": "Plate",
+      "machine": "Hurco04",
+      "file_instance_number": "20",
+      "event_count": "6837",
+      "first_timestamp_in_file": "2017-02-06T11:58:28.5937500Z",
+      "last_timestamp_in_file": "2017-02-06T14:30:33.7031250Z",
+      "event_types": "Block_Number;Current_Tool;Feed_Rate;Part_Count;Program_Name_Editing;Program_Name_Running;Program_Runtime_Seconds;Program_Status;Spindle_Speed;Spindle_Time",
+      "sha256": "c9bf92a87d0688b685f4247ecb0e3f401f872e3f0b824c9d02a352f6464bec6a",
+      "inspection_join_state": "UNVERIFIED"
+    }
+  }
+]

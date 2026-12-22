@@ -1,0 +1,100 @@
+<script setup>
+import { ref, onMounted, computed } from 'vue'
+import { useRoute,useRouter } from 'vue-router'
+import { api,session,useLoad,teams,link } from './api'
+import { assignmentStatus } from '../../../frontend/src/progressModel.ts'
+import Trace from './Trace.vue'
+const route=useRoute(),router=useRouter()
+const initial=session.user.teams.map(t=>t.replace(/^시연 /,'')).find(t=>teams.includes(t))
+const team=ref(route.query.team||initial||'구매'), number=route.query.number
+const lot=ref(route.query.lot||''), q=ref(route.query.q||''),offset=ref(Number(route.query.offset||0))
+const {data,error,pending,run}=useLoad()
+const selected=ref(0),step=computed(()=>data.value?.steps?.[selected.value])
+const answer=ref(null),question=ref('다음에 해야 할 일과 확인할 문서를 알려줘'),asking=ref(false)
+const original=ref(''),note=ref(''),printing=ref(false)
+const states={confirmed:'확인',limited:'조회 제한',attention:'검토 필요',unknown:'미확인'}
+let sequence=0
+function choose(i){selected.value=i;original.value='';note.value='';printing.value=false;sequence++}
+function find(n=0){
+  router.push({path:'/flow',query:{team:team.value,q:q.value,offset:n}})
+}
+function getLot(){if(lot.value.trim()) router.push({path:'/flow',query:{lot:lot.value.trim()}})}
+function load(){
+  if (route.query.lot) return run(()=>api('batch/?'+new URLSearchParams({lot:route.query.lot})))
+  if (number) return run(()=>api('workcases/flow/?'+new URLSearchParams({team:team.value,number})))
+  run(()=>api('workcases/documents/?'+new URLSearchParams({team:team.value,q:q.value,offset:offset.value})))
+}
+async function print(){
+  const ticket=++sequence
+  printing.value=true;note.value=''
+  try {
+    const result=await api('workcases/original/?'+new URLSearchParams({team:team.value,number,index:selected.value,kind:step.value.kind,step_number:step.value.number}))
+    if(ticket===sequence) original.value=result.print
+  } catch(e){if(ticket===sequence) note.value=e.message} finally{if(ticket===sequence)printing.value=false}
+}
+async function ask() {
+  asking.value=true;answer.value=null
+  try {answer.value=await api('agent/ask/','POST',{question:question.value,team:team.value,number})}
+  catch(e){answer.value={text:e.message}}finally{asking.value=false}
+}
+onMounted(load)
+</script>
+<template>
+  <div class="heading"><div><p class="eyebrow">ERPNext · 직원별 열람 범위</p><h1>업무 흐름</h1></div>
+    <RouterLink v-if="number||route.query.lot" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
+  <div v-if="!number&&!route.query.lot" class="card">
+    <div class="tabs"><button v-for="t in teams" :key="t" :class="{primary:t===team}" @click="team=t;q='';find()">{{t}}</button></div>
+    <form class="filters" @submit.prevent="find()">
+      <input v-model="q" aria-label="문서 검색" placeholder="문서 번호나 품번의 일부" maxlength="100"><button class="primary">문서 검색</button>
+    </form>
+    <form class="filters" @submit.prevent="getLot">
+      <input v-model="lot" aria-label="LOT" placeholder="LOT 번호로 공급사부터 출하 고객까지 추적" maxlength="140" required><button>LOT 추적</button>
+      <button v-if="session.mode==='showcase'" type="button" @click="lot='R-2412-03';getLot()">시연 LOT 보기</button>
+    </form>
+  </div>
+  <p v-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>
+  <p v-if="pending">ERP 문서와 연결 관계를 확인하고 있습니다…</p>
+  <section class="card" v-if="data?.numbers">
+    <h2>{{team}} · 열람 가능한 문서</h2>
+    <p v-if="data.limited" class="hint">열람이 제한된 항목이 있습니다.</p>
+    <p class="muted" v-if="!data.numbers.length">검색 조건에 맞는 문서가 없습니다.</p>
+    <div class="doclist">
+      <RouterLink class="button" v-for="n in data.numbers" :key="n" :to="link({team,number:n})">{{n}} →</RouterLink>
+    </div>
+    <div class="pager"><button v-if="offset" @click="find(Math.max(0,offset-data.page_size))">이전</button>
+      <button v-if="data.more" @click="find(offset+data.page_size)">다음</button></div>
+  </section>
+  <Trace v-if="data?.docs" :flow="data"/>
+  <template v-if="data?.steps">
+    <div class="line"><h2>{{team}} · {{number}}</h2><span>단계를 선택하면 근거가 열립니다.</span></div>
+    <div v-for="(task,i) in data.progress.tasks" :key="i" class="tip">
+      {{assignmentStatus(data.progress,task).route}} · {{task.number}} · <b :class="{warn:assignmentStatus(data.progress,task).late}">{{assignmentStatus(data.progress,task).text}}</b>
+    </div>
+    <div v-if="data.progress.limited||data.progress.error" class="hint">일부 배정 정보를 확인할 수 없습니다.</div>
+    <section class="steps">
+      <button v-for="(s,i) in data.steps" :key="i" :class="{active:i===selected,focus:answer?.case_focus?.includes(i)}" @click="choose(i)">
+        <small>{{String(i+1).padStart(2,'0')}} · {{s.label}}</small><strong>{{s.number||states[s.state]}}</strong>
+        <span class="badge" :class="{bad:s.state!=='confirmed'||s.approval_pending}">{{s.approval_pending?'승인 대기':states[s.state]}}</span>
+      </button>
+    </section>
+    <div class="split">
+      <section class="card" v-if="step">
+        <div class="line"><h2>{{step.label}}</h2><button v-if="step.original" :disabled="printing" @click="original?original='':print()">{{printing?'조회 중…':original?'원본 닫기':'ERP 원본 보기'}}</button></div>
+        <p v-if="step.via" class="muted">{{step.via}}</p>
+        <p v-for="(fact,i) in step.facts" :key="i">{{fact}}</p>
+        <div class="tip" v-if="step.action">{{step.action}}</div>
+        <p v-if="note" role="alert">{{note}}</p>
+        <!-- The shared ERP print parser only emits allowlisted formatting and escaped text. -->
+        <div v-if="original" class="printed" v-html="original"></div>
+      </section>
+      <aside class="card">
+        <h2>문서에 질문하기</h2>
+        <form class="stack" @submit.prevent="ask">
+          <textarea aria-label="문서 질문" required v-model.trim="question" maxlength="500"></textarea>
+          <button class="primary" :disabled="asking||!question">{{asking?'ERP 확인 중…':'근거와 함께 답변 받기'}}</button>
+        </form>
+        <template v-if="answer"><p class="eyebrow">{{answer.source}}</p><p class="preserve">{{answer.text}}</p></template>
+      </aside>
+    </div>
+  </template>
+</template>

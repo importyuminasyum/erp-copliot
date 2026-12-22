@@ -16,11 +16,15 @@ def read_pdf(path: Path) -> dict:
     return _pypdf(path)
 
 
+def page_text(reader) -> list[str]:
+    # 일부 PDF 글꼴은 띄어쓰기를 제어 문자로 추출한다. 값 사이 경계를 보존한다.
+    return [(p.extract_text() or "").replace("\x01", " ") for p in reader.pages]
+
+
 def _pypdf(path: Path) -> dict:
     from pypdf import PdfReader
 
-    # 일부 PDF 글꼴은 띄어쓰기를 제어 문자로 추출한다. 값 사이 경계를 보존한다.
-    pages = [(p.extract_text() or "").replace("\x01", " ") for p in PdfReader(str(path)).pages]
+    pages = page_text(PdfReader(str(path)))
     return {"engine": "pypdf", "pages": pages}
 
 
