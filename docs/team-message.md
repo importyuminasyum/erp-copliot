@@ -18,6 +18,7 @@ http://localhost:5174/ 에서 LOT R-2411-07을 열고 어느 제품이 어느 �
 먼저 E(Windows 설치)와 C(ERP 권한)를 맡을 분을 정하고 싶습니다. A(설계 변경), D(AI 평가), B(사용성), F(발표) 중에서도 원하는 역할을 알려 주세요. 막힌 지점은 사용한 계정 역할과 가상 문서 번호, 기대한 결과와 실제 결과를 함께 남겨 주세요. 작업 브랜치와 PR의 기준은 dev입니다.
 
 - [설치와 첫 실습](https://github.com/importyuminasyum/erp-copliot/blob/dev/docs/team-guide.md)
+- [팀원 자료와 NIST 제조 검사 실습](https://github.com/importyuminasyum/erp-copliot/blob/dev/docs/team-data.md)
 - [업무 분담표](https://github.com/importyuminasyum/erp-copliot/blob/dev/docs/tasks.csv)
 - [피드백 양식](https://github.com/importyuminasyum/erp-copliot/blob/dev/docs/feedback.csv)
 - [발표자료와 시범 도입 안내서](https://github.com/importyuminasyum/erp-copliot/tree/dev/docs/presentation)

@@ -1,6 +1,6 @@
 # ERP Copilot 팀 시작 가이드
 
-[코드 받기 · dev](https://github.com/importyuminasyum/erp-copliot/tree/dev) · [팀 채팅용 공지](team-message.md) · [발표자료 8장](presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 3쪽](presentation/ERP-Copilot-Pilot-Guide.pdf) · [업무 분담표](tasks.csv) · [피드백 양식](feedback.csv)
+[코드 받기 · dev](https://github.com/importyuminasyum/erp-copliot/tree/dev) · [팀 채팅용 공지](team-message.md) · [팀원 자료와 NIST 실습](team-data.md) · [발표자료 8장](presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 3쪽](presentation/ERP-Copilot-Pilot-Guide.pdf) · [업무 분담표](tasks.csv) · [피드백 양식](feedback.csv)
 
 ERP Copilot은 회사에서 쓰는 ERP를 유지하면서 **부서 간 문서 흐름을 보여 주고 AI로 근거와 다음 업무를 확인하는 사내 프로그램**입니다. 현재 ERPNext에 연결하며 열람·변경 권한은 ERP 계정을 기준으로 확인합니다. 업무 흐름도와 AI 에이전트는 각각 사용할 수 있고, 같은 문서를 선택해 질문을 이어갈 수도 있습니다.
 
@@ -107,6 +107,8 @@ py -3.12 -B scripts\showcase_setup.py --install
 | 다음 | D · AI와 성적서 평가 | 처음 보는 가상 양식의 정답지와 규칙·로컬 모델별 오류 및 처리 시간 |
 | 다음 | B · 화면과 사용성 | 신규 사용자의 고객 추적과 발주 잔량 확인 시간, 막힌 지점과 개선안 |
 | 마무리 | F · 발표와 시연 | 검증 결과, 남은 과제, 연결이 끊겼을 때의 대체 화면을 포함한 5분 리허설 |
+
+A와 D가 함께 확인할 [NIST 검사 그룹 117 실습](team-data.md)도 준비했습니다. 같은 번호가 Plate와 Cover에서 각각 쓰이므로 원본 파일을 구분합니다. 이 자료는 현재 앱과 별도로 검토합니다.
 
 세 명이라면 **E+B**(설치·화면), **C+A**(권한·업무 규칙), **D+F**(AI 평가·발표)로 묶어 시작할 수 있습니다. 실제 회사 자료는 승인된 범위에서만 대조하고 공유 파일에는 가상 문서와 익명화된 결과만 남깁니다.
 
