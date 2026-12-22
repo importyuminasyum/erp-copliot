@@ -1,0 +1,277 @@
+<script setup>
+import {computed, onMounted, onScopeDispose, ref} from 'vue'
+import {useRoute} from 'vue-router'
+import {api, format, isERP} from './api'
+import {makeSpace} from './caseSpace'
+import Space from './Space.vue'
+import SplitPanel from './SplitPanel.vue'
+import Paper from './Paper.vue'
+
+defineProps({dim:String})
+const emit=defineEmits(['active'])
+const route=useRoute()
+const labels={auto:'전체 항목',name:'제품명',code:'품번',ecn:'ECN No.',ecr:'ECR No.',lot:'LOT',serial:'시리얼'}
+const fieldLabels={...labels,part_number:'QIF Part Number'}
+const areas={'초도 검사':'material','입고 검사':'product','가공 파일':'quality',
+  설계:'design',구매:'supply',자재:'material',생산:'product',품질:'quality',영업:'sales'}
+const kind=ref('auto'),q=ref(''),results=ref(null),choice=ref(null),history=ref(null)
+const error=ref(''),busy=ref(''),stage=ref(''),selected=ref(null),measurements=ref(null)
+const preview=ref(''),problem=ref(''),loading=ref(false),within=ref(''),onlyHits=ref(false)
+let run=0,openRun=0
+onScopeDispose(()=>{run++;openRun++})
+function close(){
+  openRun++
+  selected.value=measurements.value=null
+  preview.value=problem.value=''
+  loading.value=false
+}
+function pick(value){
+  close()
+  stage.value=value==='root'?'':value
+  within.value=''
+  onlyHits.value=false
+}
+function reset(clear=true){
+  run++
+  pick('')
+  results.value=history.value=choice.value=null
+  busy.value=error.value=''
+  emit('active',false)
+  if(clear){q.value='';kind.value='auto'}
+}
+async function search(){
+  reset(false)
+  if(!q.value.trim())return
+  const id=run
+  busy.value='제품을 찾고 있습니다…'
+  try{
+    const found=await api('products/?'+new URLSearchParams({kind:kind.value,q:q.value.trim()}))
+    if(run!==id)return
+    results.value=found
+    if(found.candidates.length===1)await choose(found.candidates[0])
+  }catch(e){if(run===id)error.value=e.message}
+  finally{if(run===id)busy.value=''}
+}
+async function choose(item){
+  const id=++run
+  pick('')
+  history.value=null
+  choice.value=item
+  busy.value='관련 문서와 열람 권한을 확인하고 있습니다…'
+  error.value=''
+  emit('active',true)
+  try{
+    const data=await api('products/history/?'+new URLSearchParams({id:item.id}))
+    if(run===id)history.value=data
+  }catch(e){if(run===id)error.value=e.message}
+  finally{if(run===id)busy.value=''}
+}
+onMounted(()=>{
+  const initial=route.query.productSearch||window.history.state?.productSearch
+  if(typeof initial==='string'&&initial){
+    q.value=initial.slice(0,140)
+    search()
+  }
+})
+const warnings=computed(()=>[...new Set([results.value?.warning,history.value?.warning].filter(Boolean))])
+function reason(item){return item.matches.map(m=>fieldLabels[m.kind]+' '+m.value).join(' · ')}
+function matched(d){
+  return d.refs.some(([k,v])=>choice.value.matches.some(m=>m.kind===k&&m.value===v))
+}
+const docs=computed(()=>history.value?.documents||[])
+const hits=computed(()=>docs.value.filter(matched))
+const summary=computed(()=>{
+  const rows=docs.value.filter(d=>d.group_id)
+  if(isERP())return docs.value.length+'건 · 현재 계정에서 확인 가능한 기록'
+  const total=rows.reduce((n,d)=>n+d.count,0),fail=rows.reduce((n,d)=>n+d.failed,0)
+  return '검사 '+rows.length+'그룹 · 측정 '+format(total)+'건 · FAIL '+format(fail)+'건'
+})
+const groups=computed(()=>Object.keys(areas).flatMap(key=>{
+  const rows=docs.value.filter(d=>d.stage===key)
+  if(!rows.length)return []
+  const failed=rows.reduce((n,d)=>n+(d.failed||0),0)
+  const highlight=rows.find(matched)
+  const detail=key==='가공 파일'?format(rows.reduce((n,d)=>n+d.events,0))+' 이벤트':
+    isERP()?[...new Set(rows.map(r=>r.label))].join(' · '):'측정 '+format(rows.reduce((n,d)=>n+d.count,0))+'건'
+  return [{id:key,area:areas[key],dept:key,kind:'doc',title:highlight?.title||(rows.length===1?rows[0].title:detail),
+    detail,status:failed?'issue':rows.some(r=>r.flagged)?'attention':'record',failed,hit:!!highlight,
+    count:rows.length,search:[key,...rows.map(r=>[r.title,r.number,...r.refs.flat()].join(' '))].join(' ')}]
+}))
+const model=computed(()=>{
+  const root={id:'root',area:'assembly',dept:'제품',kind:'unit',title:history.value.code||history.value.name,
+    search:[history.value.name,history.value.code].join(' '),detail:summary.value,status:'record'}
+  const graph=makeSpace([root,...groups.value],groups.value.map(g=>({source:'root',target:g.id,kind:g.hit||g.id===stage.value?'trace':'strong'})))
+  for(const zone of graph.zones){
+    const g=groups.value.find(group=>group.area===zone.key)
+    zone.title=g?.id||'제품'
+    zone.detail=g?g.count+'건':'전체'
+  }
+  return graph
+})
+const shown=computed(()=>{
+  const term=within.value.trim().toLowerCase()
+  return docs.value.filter(d=>(!stage.value||d.stage===stage.value)&&(!onlyHits.value||matched(d))&&
+    [d.stage,d.label,d.title,d.number,d.source,d.parent,d.status,...d.refs.flat()].join(' ').toLowerCase().includes(term))
+    .sort((a,b)=>Number(matched(b))-Number(matched(a)))
+})
+function toggleOriginal(){
+  preview.value=preview.value?'':'products/original/?'+new URLSearchParams({ref:selected.value.preview})
+}
+async function open(d){
+  close()
+  selected.value=d
+  if(!d.group_id)return
+  const token=openRun
+  loading.value=true
+  try{
+    const page=await api('measurements/?'+new URLSearchParams({part:history.value.name,group_id:d.group_id}))
+    if(token===openRun)measurements.value=page
+  }catch(e){if(token===openRun)problem.value=e.message}
+  finally{if(token===openRun)loading.value=false}
+}
+</script>
+
+<template>
+  <section class="product-search" aria-label="제품 이력 검색">
+    <form class="lookup" @submit.prevent="search">
+      <strong>제품 통합 검색</strong>
+      <select aria-label="검색 항목" v-model="kind" @change="reset(false)">
+        <option v-for="(label,key) in labels" :key="key" :value="key">{{label}}</option>
+      </select>
+      <input type="search" aria-label="제품 통합 검색" v-model="q" maxlength="140" required @input="reset(false)"
+        placeholder="제품명, 품번, ECN No., ECR No., LOT, 시리얼 번호">
+      <button class="primary" :disabled="!!busy">이력 검색</button>
+      <button type="button" v-if="results||error||busy" @click="reset()">검색 해제</button>
+      <small v-if="!isERP()">NIST 부품명, 시리얼, 검사표의 Part Number로 찾을 수 있습니다. 사내 번호는 확인된 대응표가 필요합니다.</small>
+      <small v-else>제품명은 일부만 입력해도 됩니다. 번호는 전체를 입력하세요. 원본 열람은 ERP 권한을 따릅니다.</small>
+    </form>
+    <p v-if="busy" role="status">{{busy}}</p>
+    <p v-if="error" role="alert">{{error}} <button @click="search">다시 검색</button></p>
+    <p v-for="w in warnings" :key="w" class="muted">{{w}}</p>
+    <div v-if="results&&!results.candidates.length" class="tip" role="status">
+      연결된 제품이 없습니다. {{isERP()?'번호와 ERP 조회 범위를 확인하세요.':'Plate, Box, Cover 또는 시리얼 1로 검색해 보세요.'}}
+    </div>
+    <div class="matches" v-if="results?.candidates.length>1">
+      <strong>제품 {{results.candidates.length}}개 중 선택</strong>
+      <button v-for="item in results.candidates" :key="item.id" @click="choose(item)" :aria-pressed="item.id===choice?.id"
+        :class="{active:item.id===choice?.id}">{{item.name}} {{item.code}}<small>{{reason(item)}}</small></button>
+    </div>
+    <SplitPanel v-if="history">
+      <section class="card product-map">
+        <div class="line"><h2>{{history.name}} <span v-if="history.code&&history.code!==history.name">· {{history.code}}</span></h2>
+          <span class="badge">{{reason(choice)}}</span></div>
+        <p class="muted">{{summary}}</p>
+        <div v-if="dim==='2D'" class="tree">
+          <button class="product-root" :aria-pressed="!stage" @click="pick('')">
+            <small>제품 전체 이력</small>{{history.code||history.name}}<small>{{docs.length}}건</small>
+          </button>
+          <div class="streams">
+            <button v-for="g in groups" :key="g.id" :aria-pressed="stage===g.id" :class="{active:g.id===stage}" @click="pick(g.id)">
+              <span>{{g.id}} · {{g.count}}건 <b v-if="g.hit" class="badge">검색 일치</b></span>
+              <small>{{g.detail}} <b v-if="g.failed" class="warn">· FAIL {{g.failed}}건</b></small>
+            </button>
+          </div>
+        </div>
+        <Space v-else :model="model" :active="stage||'root'" show-context search-hint="관련 문서가 있는 영역 찾기" :marks="groups.filter(g=>g.hit).map(g=>g.id)"
+          :legend="['문서 묶음','제품','검토','FAIL 포함']" @pick="pick($event.id)"/>
+        <small>{{isERP()?'연결선은 품번으로 확인된 관계입니다. ECN 첨부만으로 승인·배포·생산 적용을 판단하지 않습니다.':
+          '같은 부품의 자료를 묶었습니다. 가공 파일과 개별 검사 시리얼의 대응은 확인되지 않았습니다.'}}</small>
+        <details><summary>제품 식별 정보</summary>
+          <p v-for="(label,key) in fieldLabels" :key="key" v-show="history.aliases[key]?.length">
+            <b>{{label}}</b> {{history.aliases[key]?.join(', ')}}
+          </p>
+        </details>
+      </section>
+      <template #panel>
+        <section class="card history-panel">
+          <div class="line"><h2>{{stage||(within||onlyHits?'검색 결과':'전체 이력')}} · {{shown.length}}건</h2>
+            <button v-if="stage||onlyHits||within" @click="pick('')">전체 이력 보기</button></div>
+          <template v-if="selected">
+            <button @click="close">← 이력 목록</button>
+            <p><strong>{{selected.stage}} · {{selected.title}}</strong></p>
+            <small>{{selected.label}} {{selected.status}} {{selected.date?.slice(0,19)}}</small>
+            <p v-if="selected.published">공통 목록 기준일 {{selected.published}}</p>
+            <p v-if="selected.parent">첨부 위치 · {{selected.parent}}</p>
+            <p v-if="selected.serial?.length">시리얼 {{selected.serial.join(', ')}}</p>
+            <p v-if="selected.part_numbers?.length">QIF Part Number {{selected.part_numbers.join(', ')}}</p>
+            <p v-if="selected.source">{{selected.source}}</p>
+            <p v-if="selected.process">{{selected.number}}<br>{{format(selected.events)}} 이벤트<br>종료 {{selected.until}} (UTC)</p>
+            <p v-if="loading" role="status">측정값 확인 중…</p><p role="alert" v-if="problem">{{problem}}</p>
+            <template v-if="measurements">
+              <RouterLink :to="{path:'/measurements',query:{group_id:selected.group_id,part:history.name}}">측정값 {{measurements.count}}건 모두 보기 →</RouterLink>
+              <div class="scroll"><table><thead><tr><th>검사 특성</th><th>측정값</th><th>판정</th></tr></thead>
+                <tbody><tr v-for="m in measurements.results" :key="m.id"><td>{{m.characteristic_name||m.characteristic_type}}</td>
+                  <td>{{m.measured_value||'미기재'}}</td><td :class="{warn:m.characteristic_status==='FAIL'}">{{m.characteristic_status}}</td></tr></tbody>
+              </table></div>
+            </template>
+            <template v-if="selected.preview">
+              <button @click="toggleOriginal">{{preview?'원본 닫기':'ERP 원본 보기'}}</button>
+              <Paper v-if="preview" :url="preview"/>
+            </template>
+            <small v-else-if="isERP()">원본 열람 제한 · ERP 권한 또는 제출 상태를 확인하세요.</small>
+            <p v-if="selected.label==='LOT'"><RouterLink :to="{path:'/flow',query:{lot:selected.number}}">LOT 영향 경로 보기 →</RouterLink></p>
+          </template>
+          <template v-else>
+            <div class="filters">
+              <input type="search" aria-label="이력 내 검색" placeholder="이력에서 문서 찾기" v-model="within">
+              <label v-if="hits.length"><input type="checkbox" v-model="onlyHits">검색 일치만 ({{hits.length}})</label>
+            </div>
+            <small v-if="hits.length&&!onlyHits" class="order">검색과 직접 연결된 기록을 먼저 표시합니다.</small>
+            <div class="history-list">
+              <button v-for="(d,i) in shown" :key="i" @click="open(d)" :class="{hit:matched(d)}">
+                <small>{{d.stage}} · {{d.label}} {{d.date?.slice(0,10)}} <b v-if="matched(d)" class="badge">검색 일치</b></small>
+                <strong>{{d.title}}</strong>
+                <small v-if="d.group_id">시리얼 {{d.serial.join(', ')||'미기재'}} · 측정 {{d.count}}건 <b v-if="d.failed" class="warn">· FAIL {{d.failed}}건</b></small>
+                <small v-else-if="d.process">{{format(d.events)}} 이벤트</small>
+                <small v-else>{{d.status}} {{d.parent}} {{d.published?'· 공통 목록':''}} {{d.preview?'':'· 원본 제한'}}</small>
+              </button>
+              <p v-if="!shown.length">이 조건에 맞는 문서가 없습니다.</p>
+            </div>
+          </template>
+        </section>
+      </template>
+    </SplitPanel>
+  </section>
+</template>
+
+<style scoped>
+.product-search{margin-bottom:15px;overflow-wrap:anywhere}
+.lookup,.matches{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.lookup strong{margin-right:6px}
+.lookup input{flex:1 1 230px}
+.lookup small{width:100%;font-size:13px}
+.matches{margin-top:10px;background:#f3fbfa;border-color:#b8dddb}
+.matches button,.history-list button,.streams button,.product-root{display:block;text-align:left}
+.product-map>.line>.badge{margin-top:0}
+.product-map h2 span{font-weight:500;color:var(--grey)}
+.tree{display:grid;grid-template-columns:minmax(90px,32%) 1fr;align-items:center;margin:22px 0;gap:34px;position:relative}
+.product-root{position:relative;background:var(--navy);color:white;border-color:var(--navy);text-align:center;font-size:18px;padding:18px 8px}
+.product-root small{color:#b5dadd}
+.product-root:hover{background:#164568;color:white}
+.streams{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.streams button{position:relative;padding:10px 13px}
+.streams button:before,.product-root:after{content:'';position:absolute;width:18px;height:2px;background:#76aaa9;top:50%;right:100%}
+.product-root:after{right:auto;left:100%}
+.streams button:after{content:'';position:absolute;right:calc(100% + 16px);width:2px;background:#76aaa9;top:-5px;bottom:-5px}
+.streams button:first-child:after{top:50%}
+.streams button:last-child:after{bottom:50%}
+.tree button[aria-pressed=true]{box-shadow:0 0 0 2px #15958d}
+.streams button span{font-size:16px}
+details{border-top:1px solid var(--line);padding-top:12px;margin-top:16px;font-size:14px}
+summary{font-weight:bold;cursor:pointer;color:var(--teal)}
+.order{margin-top:9px;font-size:13px}
+.history-list{margin-top:10px;max-height:58vh;overflow:auto;display:grid;gap:6px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.history-list button{padding:9px 12px;overflow-wrap:anywhere}
+.history-list button.hit{background:#effaf7;border-color:#59ae9f}
+.history-list strong{font-size:15px}
+.history-panel .scroll{max-height:52vh;margin-top:12px}
+.history-panel table{min-width:0}
+@media(max-width:670px){
+  .lookup{padding:10px}
+  .lookup strong{flex:1}
+  .lookup input{flex-basis:100%;font-size:14px}
+  .lookup button{flex:1}
+  .streams button{padding:8px}
+  .product-root{font-size:15px}
+}
+</style>

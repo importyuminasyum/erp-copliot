@@ -12,6 +12,7 @@ sys.path.insert(0, str(BASE_DIR.parent / "backend"))
 MODE = os.getenv("PORTAL_MODE", "local")
 if MODE not in {"local", "showcase", "erp"}:
     raise ImproperlyConfigured("PORTAL_MODE must be local, showcase or erp")
+PRODUCT_LINKS = os.getenv("PORTAL_PRODUCT_LINKS", "")
 NIST_ONLY = os.getenv("PORTAL_NIST_ONLY") == "1"
 if NIST_ONLY and MODE == "erp":
     raise ImproperlyConfigured("Use local or showcase login for the NIST workspace.")

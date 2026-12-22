@@ -76,6 +76,11 @@ def read_print(erp, ref):
         raise KeyError
     if doctype == "Quality Inspection" and (type(doc.get("docstatus")) is not int or doc["docstatus"] != 1):
         raise KeyError
+    return checked_print(erp, doctype, number)
+
+
+def checked_print(erp, doctype, number):
+    """Only after a successful list and document check under the current ERP user."""
     parser = _Print()
     parser.feed(erp.print_view(doctype, number))
     parser.close()

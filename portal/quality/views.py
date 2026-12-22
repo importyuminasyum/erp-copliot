@@ -81,6 +81,11 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
             for field in ["part", "characteristic_status", "group__inspection_group_id"]:
                 if query.get(field):
                     qs = qs.filter(**{field: query[field][:100]})
+            if query.get("group_id"):
+                group = query["group_id"]
+                if len(group) > 18 or not group.isascii() or not group.isdecimal():
+                    raise ValidationError("검사 그룹을 확인하세요.")
+                qs = qs.filter(group_id=int(group))
             if query.get("source"):
                 qs = qs.filter(group__source_file=query["source"])
             if query.get("flagged") == "1":

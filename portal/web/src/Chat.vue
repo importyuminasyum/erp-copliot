@@ -108,6 +108,8 @@ onMounted(()=>{if(initial)send(initial)})
         <input hidden ref="picker" aria-label="파일 첨부" type="file" :accept="isERP()?'.pdf,.png,.jpg,.jpeg,.csv,.tsv,.xlsx':'.pdf,.png,.jpg,.jpeg,.xlsx'" @change="attach($event.target.files[0])">
         <button type="button" :disabled="busy" @click="picker.click()">＋ 파일 첨부</button>
         <button type="button" v-if="!file" :disabled="busy" @click="sheet">엑셀 양식 채우기</button>
+        <RouterLink v-if="!file&&!busy&&(session.nist_only||session.mode!=='local')" class="button"
+          :to="{path:'/flow',state:{productSearch:question.length<=140?question.trim():''}}">제품 이력 찾기</RouterLink>
         <button class="primary" :disabled="busy||(!question.trim()&&!file)">보내기</button>
       </div>
     </form>

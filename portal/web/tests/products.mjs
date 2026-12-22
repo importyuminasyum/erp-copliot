@@ -1,0 +1,112 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+
+const base='http://127.0.0.1:18350'
+const session=await fetch(base+'/api/session/').then(r=>r.json())
+assert.equal(session.mode,'showcase')
+const browser=await chromium.launch({channel:'chrome',headless:true})
+const p=await browser.newPage({viewport:{width:1460,height:932}})
+const errors=[]
+p.on('pageerror',e=>errors.push(e.message))
+p.on('response',r=>{if(r.status()>=400)console.error(new URL(r.url()).pathname,r.status())})
+p.setDefaultTimeout(16000)
+const button=name=>p.getByRole('button',{name,exact:true})
+const link=name=>p.getByRole('link',{name,exact:true})
+const shot=async name=>{
+  if(process.env.CAPTURE)await p.screenshot({path:process.env.CAPTURE+'/'+name+'.png'})
+}
+const search=async term=>{
+  await p.getByRole('searchbox',{name:'제품 통합 검색',exact:true}).fill(term)
+  await button('이력 검색').click()
+}
+const map=p.locator('.product-map'), rows=p.locator('.history-list button')
+try{
+  await p.goto(base+'/flow')
+  await p.getByRole('button',{name:/품질 승인자/}).click()
+  if(session.nist_only){
+    await search('1')
+    const options=p.locator('.matches button')
+    await options.first().waitFor()
+    assert.equal(await options.count(),2)
+    await options.filter({hasText:'Plate'}).click()
+    await map.waitFor()
+    assert.match(await map.innerText(),/1,380/)
+    assert.equal(await rows.count(),60)
+    await shot('product-2d')
+    await p.getByLabel(/검색 일치만/).check()
+    assert((await rows.count())>0&&await rows.count()<60)
+    await rows.first().click()
+    await p.locator('.history-panel tbody tr').first().waitFor()
+    await link('3D 보기').click()
+    await p.locator('.world [data-node]').first().waitFor()
+    assert.equal(await p.locator('.world [data-node]').count(),4)
+    await p.locator('.history-panel tbody tr').first().waitFor()
+    assert.equal(await p.locator('.world [data-node][opacity="1"]').count(),4)
+    await shot('product-3d')
+    await p.locator('.world [data-node="가공 파일"]').click()
+    assert.equal(await rows.count(),20)
+    await link('2D 보기').click()
+    assert.equal(await rows.count(),20)
+    await p.setViewportSize({width:390,height:850})
+    await shot('product-small')
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    await search('플레이트')
+    await map.waitFor()
+    assert.equal(await rows.count(),60)
+    await p.getByLabel('검색 항목',{exact:true}).selectOption('code')
+    await search('1')
+    await options.first().waitFor()
+    assert.equal(await options.count(),2)
+    assert.match(await options.first().innerText(),/QIF Part Number/)
+    await p.getByLabel('검색 항목',{exact:true}).selectOption('auto')
+    await search('ECN-2611-004')
+    await p.locator('.product-search .tip').waitFor()
+    assert.equal(await map.count(),0)
+    await button('검색 해제').click()
+    await p.locator('.branches').first().waitFor()
+    await p.getByRole('navigation').getByText('AI 에이전트').click()
+    await p.getByLabel('에이전트 질문').fill('Cover')
+    await link('제품 이력 찾기').click()
+    await map.waitFor()
+    assert.match(await map.innerText(),/Cover/)
+  }else{
+    let list
+    for(const term of ['JM-3','관절 모듈','JM3-2428-2','ECN-2611-004']){
+      await search(term)
+      await map.waitFor()
+      assert.match(await map.innerText(),/JM-3/)
+      const view=await rows.locator('strong').allTextContents()
+      console.log(term,view.length,'records')
+      assert(view.length>4)
+      assert(await rows.first().evaluate(e=>e.classList.contains('hit')))
+      const expected=term.startsWith('ECN-')||term.startsWith('JM3-')?term:'JM-3'
+      assert(view[0].startsWith(expected))
+      if(list)assert.deepEqual([...view].sort(),list)
+      list=[...view].sort()
+    }
+    await button('3D 보기').click()
+    await p.locator('.world [data-node]').first().waitFor()
+    await shot('product-erp')
+    await rows.filter({hasText:'ECN-2611-004'}).first().click()
+    await button('ERP 원본 보기').click()
+    await p.locator('.history-panel canvas').waitFor()
+    await button('2D 보기').click()
+    await p.locator('.history-panel canvas').waitFor()
+    await shot('product-original')
+    await search('R-2412-03')
+    await map.waitFor()
+    assert.match(await map.innerText(),/RD-80/)
+    await rows.filter({hasText:'R-2412-03'}).first().click()
+    await link('LOT 영향 경로 보기 →').waitFor()
+    await button('검색 해제').click()
+    await p.getByLabel('문서 검색',{exact:true}).waitFor()
+  }
+  assert.deepEqual(errors,[])
+  console.log('Product search PASS',session.nist_only?'NIST':'ERP')
+}catch(e){
+  console.error(errors, (await p.locator('.product-search').innerText({timeout:1400}).catch(()=>'')).slice(0,600))
+  await shot('products-failed-'+Number(session.nist_only))
+  throw e
+}finally{
+  await browser.close()
+}

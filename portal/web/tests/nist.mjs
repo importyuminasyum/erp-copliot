@@ -26,7 +26,8 @@ try{
   assert.equal(await page.locator('.branches').count(),3)
   assert.equal(await page.locator('.files button').count(),6)
   assert.match(await page.locator('.strip').innerText(),/4,229/)
-  assert.doesNotMatch(await page.locator('body').innerText(),/EN-17|가상|ECN/)
+  assert.doesNotMatch(await page.locator('body').innerText(),/EN-17|가상|ECN-\d/)
+  assert.doesNotMatch(await page.locator('.nist').innerText(),/ECN|ECR|시연 LOT/)
   await capture('nist-flow')
   for(const path of ['engineering/','workcases/overview/','workcases/documents/?team=설계','batch/?lot=R-2412-03','changes/','home/inbox/']){
     const response=await page.request.get(base+'/api/'+path)

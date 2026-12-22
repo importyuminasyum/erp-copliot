@@ -8,6 +8,8 @@ import Space from './Space.vue'
 import {caseSpace} from './caseSpace'
 import Engineering from './Engineering.vue'
 import Overview from './Overview.vue'
+import ProductSearch from './ProductSearch.vue'
+const productActive=ref(false)
 import Trace from './Trace.vue'
 const route=useRoute(),router=useRouter()
 const initial=session.user.teams.map(t=>t.replace(/^시연 /,'')).find(t=>teams.includes(t))
@@ -56,6 +58,8 @@ onMounted(load)
     </div>
     <RouterLink v-if="session.mode!=='local'&&!all&&(number||route.query.lot)" to="/flow?all=1">전체 업무 흐름</RouterLink>
     <RouterLink v-if="session.mode!=='local'&&(number||route.query.lot||route.query.ecn)" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
+  <ProductSearch v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn" :dim="dim" @active="productActive=$event"/>
+  <template v-if="!productActive">
   <Engineering v-if="session.mode==='local'||(route.query.ecn && session.mode==='showcase')"/>
   <div v-else-if="!number&&!route.query.lot" class="card">
     <div class="tabs"><RouterLink class="button" :class="{primary:all}" :to="{path:'/flow',query:{all:'1',view:dim.toLowerCase()}}">전체 흐름</RouterLink>
@@ -108,5 +112,6 @@ onMounted(load)
       </section>
     </template>
     </SplitPanel>
+  </template>
   </template>
 </template>

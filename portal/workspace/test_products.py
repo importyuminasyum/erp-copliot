@@ -1,0 +1,171 @@
+import json
+from tempfile import NamedTemporaryFile
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from app.erp import ERPPermissionError, ERPSessionExpired
+from quality.models import InspectionGroup, InspectionMeasurement
+from .session import username
+
+
+class FakeERP:
+    def __init__(self):
+        self.docs = {}
+        self.denied = set()
+        self.printed = []
+        self.add("Item", "AX-5", item_name="서보 모터", item_code="AX-5")
+        self.add("Item", "AX-50", item_name="서보 모터 B", item_code="AX-50")
+        self.add("Batch", "LOT-77", item="AX-5")
+        self.add("Serial No", "SN-123", item_code="AX-5")
+        self.add("BOM", "BOM-A", item="AX-5")
+        self.add("File", "F", file_name="ECN-155_ECR-146.pdf", attached_to_doctype="BOM", attached_to_name="BOM-A")
+        self.add("Quality Inspection", "Q-DRAFT", item_code="AX-5", docstatus=0)
+        self.add("Delivery Note Item", "row-1", parent="DN", item_code="AX-5")
+        self.add("Delivery Note", "DN", items=[{"item_code":"AX-5"}])
+
+    def add(self, dt, name, **values):
+        self.docs[dt, name] = dict(doctype=dt, name=name, modified="2026-11-01", **values)
+
+    def get_doc(self, dt, name):
+        if (dt, name) in self.denied:
+            raise ERPPermissionError("denied")
+        return self.docs[dt, name]
+
+    def get_list(self, dt, filters, fields, limit, start, parent=None):
+        def ok(value, op, target):
+            if op == "like":
+                return target.strip("%").lower() in str(value).lower()
+            return value in target if op == "in" else value == target
+        return [{k:d.get(k) for k in fields} for (kind, _), d in self.docs.items()
+                if kind == dt and all(ok(d.get(k), op, v) for k,op,v in filters)][start:start+limit]
+
+    def print_view(self, dt, name):
+        self.printed.append((dt, name))
+        return '<div class="print-format"><div class="print-heading"><small class="sub-heading">'+name+'</small></div></div>'
+
+
+@override_settings(MODE="showcase", NIST_ONLY=False, PRODUCT_LINKS="", PROGRESS_DIRECTORY="")
+class ProductTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.erp = FakeERP()
+        self.employee = {"usr":"buyer@test.invalid","teams":["구매"]}
+        self.client.force_login(get_user_model().objects.create_user(username(self.employee["usr"])))
+        session = self.client.session
+        session["erp"] = "session"
+        session.save()
+        resolve = patch("app.auth.resolve",return_value=(self.erp,self.employee))
+        resolve.start()
+        self.addCleanup(resolve.stop)
+
+    def find(self, term, kind="auto"):
+        r = self.client.get("/api/products/", {"q":term,"kind":kind})
+        self.assertEqual(r.status_code, 200, r.content)
+        return [c["id"] for c in r.json()["candidates"]]
+
+    def history(self, key="AX-5"):
+        response = self.client.get("/api/products/history/", {"id":key})
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["documents"]
+
+    def preview(self, token):
+        return self.client.get("/api/products/original/", {"ref":token})
+
+    def test_six_terms_one_product_and_same_history(self):
+        expected = self.history()
+        self.assertEqual({d["number"] for d in expected},
+                         {"AX-5", "BOM-A", "LOT-77", "SN-123", "DN", "F", "Q-DRAFT"})
+        for term in ["서보 모터 B", "서보"]:
+            self.assertIn("AX-50", self.find(term))
+        for q in ["서보 모터", "ax-5", "ECN No. 155", "ecr-146", "LOT-77", "시리얼 번호 SN-123"]:
+            ids = self.find(q)
+            self.assertIn("AX-5", ids)
+            if q != "서보 모터":
+                self.assertEqual(ids, ["AX-5"])
+            self.assertEqual([r["number"] for r in self.history(ids[0])], [r["number"] for r in expected])
+        self.assertFalse(self.find("AX-5", "serial"))
+        self.assertFalse(self.find("ECN-15"))
+        self.assertFalse(self.find("SN-12"))
+
+    def test_recheck_parent_and_doc_on_open(self):
+        docs = {d["number"]:d for d in self.history()}
+        self.assertNotIn("preview", docs["Q-DRAFT"])
+        ref = docs["DN"]["preview"]
+        self.assertEqual(self.preview(ref).status_code, 200)
+        self.erp.denied.add(("Delivery Note", "DN"))
+        self.assertEqual(self.preview(ref).status_code, 404)
+        self.assertEqual(self.preview(ref+"x").status_code, 404)
+        self.assertEqual(self.erp.printed, [("Delivery Note","DN")])
+        self.erp.denied.add(("BOM", "BOM-A"))
+        self.assertFalse(self.find("ECN-155"))
+        self.assertEqual(self.preview(docs["F"]["preview"]).status_code, 404)
+        self.assertNotIn("ECN-155", str(self.history()))
+
+    def test_no_implicit_fallback_and_no_wrong_parent(self):
+        self.erp.docs["Delivery Note","DN"]["items"] = [{"item_code":"AX-50"}]
+        self.assertNotIn("DN", [r["number"] for r in self.history()])
+        with patch.object(self.erp, "get_list", side_effect=ERPSessionExpired("expired")):
+            self.assertEqual(self.client.get("/api/products/", {"q":"test"}).status_code, 401)
+        self.assertEqual(APIClient().get("/api/products/", {"q":"AX"}).status_code, 401)
+
+    def test_long_history_and_erp_page_limit(self):
+        for i in range(517):
+            self.erp.add("Serial No", f"LONG-{i}", item_code="AX-5")
+        original = self.erp.get_list
+
+        def short_page(*args, **kwargs):
+            kwargs["limit"] = min(37, kwargs["limit"])
+            return original(*args, **kwargs)
+
+        with patch.object(self.erp, "get_list", side_effect=short_page):
+            docs = self.history()
+            self.assertEqual(len([d for d in docs if d["number"].startswith("LONG-")]), 517)
+            self.assertEqual(self.find("LONG-516"), ["AX-5"])
+
+    def test_public_links_show_only_published_metadata(self):
+        self.erp.denied.add(("Delivery Note","DN"))
+        with NamedTemporaryFile(mode="w") as out, self.settings(PRODUCT_LINKS=out.name):
+            json.dump({"source":"erp","products":[{"id":"AX-5","documents":[
+                {"team":"영업","number":"DN"},{"team":"영업","number":"NOT-PUBLISHED"}]}]}, out)
+            out.flush()
+            shared = {("영업","DN"):{"status":"제출됨", "modified":"2026-11-01"}}
+            with patch("workspace.product_erp.directory",return_value=(shared,"2026-11-01","")):
+                docs = {d["number"]:d for d in self.history()}
+                self.assertEqual(docs["DN"]["status"], "제출됨")
+                self.assertNotIn("preview", docs["DN"])
+                self.assertNotIn("NOT-PUBLISHED", docs)
+
+    def test_configured_change_register(self):
+        self.erp.add("Change Request", "CR2", part="AX-5", change_number="CH-5")
+        cfg = json.dumps({"doctype":"Change Request","item":"part","ecr":"change_number"})
+        with patch.dict("os.environ", {"COPILOT_ECR_SOURCE":cfg}):
+            self.assertEqual(self.find("CH-5"), ["AX-5"])
+            self.assertIn("CR2", [d["number"] for d in self.history()])
+            self.erp.denied.add(("Change Request","CR2"))
+            self.assertFalse(self.find("CH-5"))
+
+    @override_settings(NIST_ONLY=True)
+    def test_serial_collision_group_identity_and_explicit_mapping(self):
+        for part, serial in [("Plate","1; 2"),("Cover","1"),("Box","10")]:
+            group = InspectionGroup.objects.create(group_key=part, source_file="FAIR/"+part, inspection_group_id="117",
+                serial_numbers=serial, inspection_status="PASS", characteristic_count=1, failed_characteristics=0)
+            InspectionMeasurement.objects.create(group=group, part=part, measurement_key=part,
+                characteristic_id="1", characteristic_status="PASS", characteristic_type="Cone")
+        with patch.object(self.erp,"get_list",side_effect=AssertionError("unexpected ERP data")):
+            self.assertEqual(self.find("1"), ["Cover","Plate"])
+            self.assertEqual(self.find("시리얼 2"), ["Plate"])
+            self.assertEqual(self.find("플레이트"), ["Plate"])
+            self.assertFalse(self.find("ECN-155"))
+            pk = self.history("Plate")[0]["group_id"]
+            page = self.client.get("/api/measurements/", {"group_id":pk}).json()
+            self.assertEqual([r["part"] for r in page["results"]], ["Plate"])
+            with NamedTemporaryFile(mode="w") as out, self.settings(PRODUCT_LINKS=out.name):
+                json.dump({"source":"nist","products":[{"id":"Plate","code":["P-2"],"lot":["L1"],
+                    "ecn":["ECN-155"],"ecr":["ECR-5"]}]}, out)
+                out.flush()
+                for term in ["plate","P-2","L1","ecn-155","ECR-5","2"]:
+                    self.assertEqual(self.find(term), ["Plate"])
+                    self.assertEqual(self.history("Plate")[0]["group_id"], pk)

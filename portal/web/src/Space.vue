@@ -4,7 +4,7 @@ import {center} from '../../../frontend/src/spaceModel.ts'
 import {projector,home} from '../../../frontend/src/spaceProjection.ts'
 import {arrangeLabels,caption} from '../../../frontend/src/spaceLabels.ts'
 import {labelWires} from '../../../frontend/src/spaceWires.ts'
-const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array})
+const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String})
 const emit=defineEmits(['pick'])
 const view=reactive({...home})
 const search=ref(''), filter=ref(''), pan=ref(false)
@@ -40,7 +40,7 @@ function visible(b){
   if(!b||filter.value&&filter.value!==b.area)return false
   if(search.value&&!b.search.toLowerCase().includes(search.value.toLowerCase().trim()))return false
   if(props.pinned)return props.marks?.includes(b.id)||props.highlight?.(b.id)===true||b.id===props.active
-  return !props.marks?.length||props.marks.includes(b.id)
+  return props.showContext||!props.marks?.length||props.marks.includes(b.id)
 }
 function lit(e){
   if(props.pinned) return e.kind==='trace'&&props.edgeLit?.(e.source,e.target)
@@ -63,7 +63,7 @@ function move(e){
 </script>
 <template>
   <div class="space-tools">
-    <input type="search" v-model="search" aria-label="3D 검색" :placeholder="legend?'부품·검사·파일 검색':'문서·품번·고객 검색'">
+    <input type="search" v-model="search" aria-label="3D 검색" :placeholder="searchHint||(legend?'부품·검사·파일 검색':'문서·품번·고객 검색')">
     <select aria-label="3D 영역" v-model="filter"><option value="">전체 영역</option><option v-for="z in model.zones" :key="z.key" :value="z.key">{{z.title}}</option></select>
     <button :aria-pressed="pan" @click="pan=!pan">{{pan?'이동 중':'회전 중'}}</button>
     <button aria-label="3D 확대" @click="zoom(1.2)">＋</button><button aria-label="3D 축소" @click="zoom(1/1.2)">－</button>
@@ -88,7 +88,7 @@ function move(e){
     <g v-for="n in scene.nodes" :key="n.id" :data-node="n.id" :opacity="visible(n)?1:.19" :aria-label="n.title+' '+n.detail"
       :role="n.locked?'img':'button'" :tabindex="n.locked?null:0" :aria-disabled="!!n.locked"
       @click="!n.locked&&emit('pick',n)" @keydown.enter="!n.locked&&emit('pick',n)" @keydown.space.prevent="!n.locked&&emit('pick',n)">
-      <circle v-if="marks?.includes(n.id)" :r="n.side*.84" fill="none" stroke="#ffce69" stroke-width="3"/>
+      <circle v-if="marks?.includes(n.id)" :cx="n.p.x" :cy="n.p.y" :r="n.side*.84" fill="none" stroke="#ffce69" stroke-width="3"/>
       <title>{{n.dept}} · {{n.title}} · {{n.detail}}</title>
       <g :fill="n.fill"><polygon :points="n.box.left" opacity=".8"/><polygon :points="n.box.right" opacity=".62"/><polygon :points="n.box.top"/></g>
       <g :transform="'translate('+(n.p.x+n.side*.72)+' '+n.p.y+')'">

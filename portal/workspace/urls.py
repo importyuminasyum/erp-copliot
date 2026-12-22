@@ -1,8 +1,10 @@
 from django.conf import settings
 from django.urls import path
-from . import views, assistant, sheets
+from . import views, assistant, sheets, products
 
 urlpatterns = [
+    path("products/", products.search),
+    path("products/history/", products.history),
     path("agent/sheets/", sheets.convert),
     path("agent/file/", assistant.attachment),
     path("agent/chat/", assistant.chat),
@@ -16,6 +18,7 @@ if not settings.NIST_ONLY:
     from . import engineering, approvals, audit, focus, drawings, overview
 
     urlpatterns += [
+        path("products/original/", products.original),
         path("audit/", audit.audit),
         path("changes/", approvals.queue),
         path("changes/propose/", approvals.propose),

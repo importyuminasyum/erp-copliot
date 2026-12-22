@@ -4,6 +4,8 @@ import {useRoute} from 'vue-router'
 import {api,format,useLoad} from './api'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
+import ProductSearch from './ProductSearch.vue'
+const productActive=ref(false)
 
 const route=useRoute()
 const dim=computed(()=>route.query.view==='3d'?'3D':'2D')
@@ -58,9 +60,10 @@ function destination(row,extra={}){
       <RouterLink class="button" :class="{primary:dim==='3D'}" to="/flow?view=3d">3D 보기</RouterLink>
     </div>
   </div>
-  <p v-if="pending" role="status">검사 기록을 불러오고 있습니다…</p>
-  <p v-else-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>
-  <div v-else-if="data" class="nist">
+  <ProductSearch :dim="dim" @active="productActive=$event"/>
+  <p v-if="pending&&!productActive" role="status">검사 기록을 불러오고 있습니다…</p>
+  <p v-else-if="error&&!productActive" role="alert">{{error}} <button @click="load">다시 확인</button></p>
+  <div v-else-if="data&&!productActive" class="nist">
     <section class="strip">
       <RouterLink to="/measurements">측정값 <b>{{format(data.total)}}</b></RouterLink>
       <RouterLink to="/measurements?characteristic_status=FAIL">원본 FAIL <b>{{format(data.failed)}}</b></RouterLink>
