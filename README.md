@@ -2,6 +2,8 @@
 
 회사의 ERP를 그대로 쓰면서 **업무 흐름도**로 문서·제품·고객의 연결을 추적하고, **AI 에이전트**로 문서를 검사하거나 근거를 확인하는 사내 도구입니다. 현재 ERPNext에 연결합니다. 저장소의 회사, 고객, 문서와 수치는 시연용 가상 데이터입니다.
 
+**팀 공유** · [업데이트와 첫 실습](docs/team-guide.md) · [팀 채팅용 공지](docs/team-message.md) · [업무 분담표](docs/tasks.csv) · [발표자료 8장](docs/presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 PDF](docs/presentation/ERP-Copilot-Pilot-Guide.pdf)
+
 [부서 선택 시연](docs/showcase.md) · [사내 시범 배포](deploy/internal/README.md) · [직원 사용법](docs/employee-inbox.md) · [운영 보고서](docs/pilot-report.md)
 
 ## 사용 환경 선택
@@ -109,7 +111,7 @@ py -3.12 scripts/dev.py
 
 **AI에게 질문하기**에서 **이 LOT 승인 대기**를 누르면 답변에 표시된 LOT와 상태 그대로 요청 목록을 열 수 있습니다. **변경 요청**에서 LOT, 문서 번호 또는 `#요청번호`로 검색할 수 있습니다. **승인 대기**는 검토할 요청이고, **반영 재확인**은 승인 후 ERP 작업의 일부가 확인되지 않은 요청입니다. 홈의 재확인 안내에서 해당 요청을 열어 LOT 상태와 댓글 결과를 확인하세요. **흐름도에서 요청 보기**로 제품과 출하 고객을 추적하고, 감사 권한이 있으면 **요청 감사 기록**에서 처리 순서와 결과를 확인할 수 있습니다.
 
-> **실시간 승인 시 ERPNext의 LOT 사용 여부와 댓글이 바뀝니다.** 시연 기본 설정은 `AUTH_MODE=off`입니다. 리허설용 부서 계정 9개는 설치 시 생성되지 않습니다. 부서별 열람·승인·감사 분리는 [사내 모드](docs/internal-mode.md)에서 별도 계정으로 검증하세요.
+> **실시간 승인 시 ERPNext의 LOT 사용 여부와 댓글이 바뀝니다.** 이 절의 개발용 ERP는 기본 설정이 `AUTH_MODE=off`이며 리허설용 부서 계정 9개는 자동 생성하지 않습니다. 5개 부서의 가상 계정 7개로 바로 로그인하려면 [독립 시연 ERP](docs/showcase.md)를 사용하세요. 부서별 열람·승인·감사 분리는 [사내 모드](docs/internal-mode.md)에서 별도 계정으로 검증하세요.
 
 <a id="restart"></a>
 ### 종료와 다시 켜기
