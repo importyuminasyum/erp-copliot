@@ -39,7 +39,12 @@ Node.js 24와 npm을 사용합니다. Chrome이 설치되어 있으면 `frontend
 | 명령 | 전제 조건과 확인 범위 |
 | --- | --- |
 | `npm run test:replay` | 별도 서버 없이 임시 Vite 서버를 띄워 구매 누락, ECN 연결, 3D 전환과 외부 요청 여부 확인 |
-| `npm run test:internal-home` | 사내 모드 빌드와 모의 응답을 사용해 권한별 홈과 모바일 확인 |
+| `npm run build:internal && npm run test:inbox` | 사내 홈의 인계·미처리 문서, 우선순위, 중복 제거, 권한 제한·재조회와 모바일 화면 확인 |
+| `npm run test:workcases` | 다섯 부서의 문서 선택, 조회 제한, AI 질문과 근거 단계 이동, 모바일 화면 확인 |
+| `npm run test:workflow` | 모의 API로 100건 초과 집계, 중복 승인 경고, 재확인과 감사 기록, ERP 조회 실패와 재시도 확인 |
+| `npm run test:internal-home` | 사내 화면, 인계와 브리핑, 배정 완료·개인 이력, 감사 권한, 조회 전용 모드, 모바일 확인 |
+| `npm run test:showcase` | 사내·시연 빌드 분리, 7개 모의 역할과 운영 보고서 CSV 확인 |
+| `node tests/showcase-ready.mjs` | [독립 시연](docs/showcase.md)이 실행 중일 때 실제 가상 계정과 AI 근거 확인 |
 | `npm run test:demo` | 전체 시연 서버 실행 중에 홈과 주요 시연 경로 확인 |
 | `npm run test:extended` | 두 LOT가 준비된 전용 시연 환경에서 부서, 문서 질문, 스캔, 설계 변경과 반도체 사례 확인. 일부 OCR은 macOS 전용 |
 
@@ -96,4 +101,4 @@ git push -u origin HEAD
 
 GitHub에서 **Pull requests → New pull request**를 열고 base를 **dev**, compare를 본인 브랜치로 선택합니다. 작업 내용, 재현 순서, 테스트 결과와 미확인 항목을 적습니다. 리뷰 후 CI 결과를 확인하고 병합합니다. API를 바꾼 경우 [API 명세](docs/api.md)와 테스트도 갱신합니다.
 
-시연 환경에서만 가상 데이터로 개발하세요. 개인 `.env`, 비밀번호, 토큰, 실제 문서와 고객 정보, DB, 가상환경, 빌드 결과는 커밋하지 않습니다. 화면은 백엔드 API를 통하고, 업무 중 ERP 쓰기는 승인된 변경 요청으로만 처리합니다.
+시연 환경에서만 가상 데이터로 개발하세요. 개인 `.env`, 비밀번호, 토큰, 실제 문서와 고객 정보, DB, 가상환경, 빌드 결과는 커밋하지 않습니다. 화면은 백엔드 API를 통합니다. 품질 관련 ERP 변경은 승인된 요청만 반영합니다. 배정 완료는 본인이 직접 확인한 할 일 한 건에 한정합니다. 사내 시범 운영은 ERP 조회 전용으로 시작하세요. 운영 기록 보관 도구는 `python3 -B deploy/internal/test_records.py`로 가상 자료만 검증합니다.

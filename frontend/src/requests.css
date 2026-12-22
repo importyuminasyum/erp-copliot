@@ -1,0 +1,33 @@
+.request-filters > div { max-width: 100%; flex-wrap: wrap; }
+.request-filters > div button { white-space: nowrap; }
+.req-grid .stack { min-width: 0; overflow-wrap: anywhere; }
+.req-grid .req-item { overflow-wrap: anywhere; flex-shrink: 0; }
+@media (min-width: 1041px) {
+  .req-grid .list { position: sticky; top: 16px; max-height: max(280px, calc(100vh - 225px)); overflow-y: auto; }
+}
+.req-grid .page-actions > a { font-size: 14px; }
+.page-actions button:disabled { cursor: default; color: #6b778b; background: #f5f7fa; box-shadow: none; }
+.recovery-notice { padding: 14px 18px; border: 1px solid #f4c983; background: #fffaec; color: #874309; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.recovery-notice a { color: inherit; font-weight: 650; }
+.recovery-notice small { display: block; margin-top: 4px; font-size: 13px; }
+.audit-view .audit-filter input { width: min(350px, 100%); }
+.audit-view .audit-filter button.primary { background: var(--accent); color: white; }
+.audit-ledger { padding: 0; margin: 0; background: white; border: 1px solid var(--line); border-radius: 12px; list-style: none; }
+.audit-line { display: grid; grid-template-columns: 146px minmax(155px, 1fr) 2fr; gap: 16px; align-items: start; padding: 16px 20px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.audit-line + .audit-line { border-top: 1px solid var(--line); }
+.audit-when, .audit-who { display: grid; gap: 4px; }
+.audit-when span, .audit-who span, .audit-values, .audit-result small { color: #52647d; font-size: 13px; }
+.audit-target, .audit-context { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+.audit-target a { color: var(--accent); text-underline-offset: 3px; }
+.audit-context { padding: 12px 16px; border-radius: 9px; background: #e6f1ff; color: #20436a; font-size: 14px; }
+.audit-values { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+.audit-values:not(:empty) { margin-top: 5px; }
+.audit-result { display: flex; align-items: start; gap: 9px; padding: 7px 0 0; color: #203551; }
+.audit-result small { display: block; }
+.audit-result .pill { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 880px) {
+  .audit-line { grid-template-columns: minmax(0,1fr); gap: 8px; padding: 14px 15px; }
+  .audit-when, .audit-who { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .audit-info { border-left: 3px solid #d2e4fb; padding-left: 10px; }
+  .request-filters > div button { padding: 8px 9px; font-size: 13px; }
+}

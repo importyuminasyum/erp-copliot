@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Flow } from './FlowView'
 import type { AnswerMarks } from './answerMarks'
 import type { ImpactNode } from './types'
-import { ecnImpacts, traceLayout, withSuppliers, type Trace } from './traceLayout'
+import { ecnImpacts, traceLayout, traceOutputIds, withSuppliers, type Trace } from './traceLayout'
 import './flow-trace.css'
 
 type Stage = Flow['stages'][number]
@@ -90,18 +90,17 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
   const focusId = pinned ?? (marks ? null : peekId)
   const peek = suppliers.find(n => n.id === focusId) ?? trace.nodes.find(n => n.id === focusId)
   const pathId = peek?.id ?? selection
-  const { rows, tallest, related, shippedPath } = traceLayout(trace, pathId)
+  const { rows, tallest, related, shippedPath, pathNode, pathEdge } = traceLayout(trace, pathId)
   const levels = flow.stages.filter(s => s.id.startsWith('level'))
   const last = levels[levels.length - 1]
   const units = trace.nodes.filter(n => n.kind === 'unit')
-  const outputIds = new Set(flow.outputs?.map(row => row.id))
-  const outputs = units.filter(n => n.shipped || n.shipping_status === 'restricted' ||
-    (flow.outputs ? outputIds.has(n.id) : last?.id === 'level' + n.level))
+  const outputIds = traceOutputIds(flow)
+  const outputs = units.filter(n => n.shipped || n.shipping_status === 'restricted' || outputIds.has(n.id))
   const openClaims = flow.docs.filter(d => d.kind === 'customer_claim' && d.status === 'Open')
   const supplierPath = peek?.kind === 'supplier'
   const customers = supplierPath ? trace.nodes.filter(n => n.kind === 'customer' && related.has(n.id)) : []
-  // 고객까지 이어지는 분기만 강조한다. 출하 기록이 없으면 확인된 생산 경로까지 표시한다.
-  const active = (id: string) => marks ? marks.ids.has(id) : !pathId || (related.has(id) && (!customers.length || shippedPath.has(id)))
+  const active = (id: string) => marks ? marks.ids.has(id) : pathNode(id)
+  const activeWire = (from: string, to: string) => marks ? active(from) && active(to) : pathEdge(from, to)
   const claim = (n: ImpactNode) => openClaims.find(d => d.serial === n.label)
   const badge = (n: PortNode) => {
     if (n.kind === 'supplier') return ''
@@ -224,7 +223,7 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
 
   const paths = new Map<string, Wire>()
   for (const w of wires) {
-    if (!paths.has(w.d) || (active(w.from) && active(w.to))) paths.set(w.d, w)
+    if (!paths.has(w.d) || activeWire(w.from, w.to)) paths.set(w.d, w)
   }
   return <section className="trace-panel" aria-label="업무 흐름과 제품별 영향 범위">
     <div className="trace-legend">
@@ -249,9 +248,10 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
           </defs>
           {[...paths.values()].map(({from,to,d}) => {
             const hot = shippedPath.has(to) && (!from.startsWith('supplier:') || from === pathId)
-            const answered=marks && active(from) && active(to)
+            const lit = activeWire(from, to)
+            const answered=marks && lit
             return <path key={d} data-answer={answered||undefined} data-wire={from+'>'+to} className={'trace-wire' + (hot ? ' sent' : '')}
-              opacity={active(from) && active(to) ? 1 : 0.13} d={d}
+              opacity={lit ? 1 : 0.13} d={d}
               markerEnd={answered?'url(#end-answer)':hot ? 'url(#end-sent)' : 'url(#end-other)'} />
           })}
         </svg>

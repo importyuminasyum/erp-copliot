@@ -19,7 +19,8 @@ import requests
 try:
     from dotenv import load_dotenv
 
-    load_dotenv()
+    if os.getenv("PYTHON_DOTENV_DISABLED") != "1":
+        load_dotenv()
 except ImportError:
     pass
 

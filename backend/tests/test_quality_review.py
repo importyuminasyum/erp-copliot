@@ -79,3 +79,52 @@ def test_model_only_unsupported_item_cannot_create_a_numeric_failure(monkeypatch
     result = judge_extraction(extract.extract(pages))
     assert result["verdict"] == "확인 필요" and result["failed"] == []
     assert "외관 검사" in str(result["review_reasons"])
+
+
+def model_report(monkeypatch, summary, transcribed, value="0.76"):
+    pages = [HEADER, f"Backlash max 1.0 {value} arcmin\n{summary}"]
+    fields = {
+        "doc_no": "QC-2412-003", "item_code": "RD-80", "lot_no": "R-2411-07",
+        "doc_overall": transcribed,
+        "measurements": [{"name": "Backlash", "unit": "arcmin", "spec": "max 1.0",
+                          "measured": value, "doc_verdict": ""}],
+    }
+    monkeypatch.setattr(extract.llm, "available", lambda: True)
+    monkeypatch.setattr(extract, "_cached_llm", lambda _: (fields, False))
+    ex = extract.extract(pages)
+    return {"extraction": ex, "judgment": judge_extraction(ex)}
+
+
+@pytest.mark.parametrize("summary,transcribed,value,verdict", [
+    ("Overall: PASS", "PASS", "0.76", "합격"),
+    ("Conclusion: OK", "ok", "0.79", "합격"),
+    ("최종 판정: 적합", "적합", "0.79", "합격"),
+    ("Overall result: FAIL", "FAIL", "1.21", "불합격"),
+    ("종합 판정: NG", "NG", "1.34", "불합격"),
+])
+def test_verified_equivalent_summary_preserves_raw_text(monkeypatch, summary, transcribed, value, verdict):
+    state = model_report(monkeypatch, summary, transcribed, value)
+    result = state["judgment"]
+    assert result["verdict"] == verdict and result["cross_check"]["agree"]
+    assert result["agrees_with_doc"] is True and not result["review_reasons"]
+    assert result["doc_overall"] == transcribed
+    assert state["extraction"]["evidence"]["doc_overall"] == {"page": 2, "quote": summary}
+    assert graph._review_reason(state) is None
+
+
+@pytest.mark.parametrize("summary,transcribed", [
+    ("", "PASS"), ("Overall: OK", "PASS"), ("Overall: PASS", "FAIL"),
+    ("Overall: PASS", "PASS / HOLD"), ("Overall: PASS (conditional)", "PASS"),
+    ("Overall: PASS\nConclusion: FAIL", "PASS"), ("종합 판정: 조건부 합격", "합격"),
+    ("Overall: FAIL", "FAIL"), ("Overall: PASS\n외관 검사 NG", "PASS"),
+])
+def test_unverified_or_conflicting_summary_still_requires_review(monkeypatch, summary, transcribed):
+    state = model_report(monkeypatch, summary, transcribed)
+    assert state["judgment"]["verdict"] == "확인 필요"
+    assert graph._review_reason(state)
+
+
+def test_verified_pass_cannot_override_numeric_failure(monkeypatch):
+    state = model_report(monkeypatch, "Overall: PASS", "PASS", "1.26")
+    assert state["judgment"]["verdict"] == "불합격" and state["judgment"]["agrees_with_doc"] is False
+    assert graph._review_reason(state)

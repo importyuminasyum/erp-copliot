@@ -1,0 +1,37 @@
+.showcase-gate {min-height:100dvh;background:radial-gradient(ellipse at 12% 0,#e3edff,transparent 55%),#f2f6fb;display:grid;place-items:center;padding:clamp(14px,4vh,54px) 16px;color:#142844;overflow:auto;height:100dvh}
+.showcase-gate>section {background:white;border:1px solid #dbe5f2;box-shadow:0 24px 65px #122b5910;border-radius:22px;width:min(810px,100%);padding:clamp(18px,3.6vw,39px);margin:auto}
+.showcase-gate header,.showcase-brand,.showcase-group h2,.showcase-group button {display:flex;align-items:center;gap:11px}
+.showcase-gate header,.showcase-group button {justify-content:space-between}
+.showcase-brand {font-size:19px;font-weight:740;letter-spacing:-.035em}
+.showcase-brand span {display:grid;place-items:center;background:#2858c6;border-radius:11px;color:white;width:36px;height:36px}
+.showcase-gate header>span {font-size:13px;font-weight:670;color:#2857a8;background:#edf4ff;border-radius:6px;padding:6px 10px}
+.showcase-gate h1 {font-size:clamp(22px,3.7vw,31px);line-height:1.32;letter-spacing:-.055em;margin:24px 0 6px;word-break:keep-all}
+.showcase-gate p {margin:0 0 17px;color:#536781;line-height:1.6;font-size:16px;word-break:keep-all}
+.showcase-group {display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:12px;padding:10px 0;border-top:1px solid #e6ecf4}
+.showcase-group h2 {margin:0;font-size:16px;font-weight:680;color:#304563}
+.showcase-group h2 svg {color:#2b5ab5}
+.showcase-group>div {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.showcase-group button {text-align:left;background:#f7faff;border-radius:12px;padding:12px 16px;min-height:70px;margin:0;border:1px solid #d8e3f4;color:#172e50;font-size:16px;font-weight:670;line-height:1.5;transition:background .12s,border-color .12s}
+.showcase-group button small {display:block;font-size:14px;font-weight:400;color:#556981}
+.showcase-group button svg {color:#4465a2;flex:none}
+.showcase-group button:hover:not(:disabled),.showcase-group button:focus-visible {background:#edf4ff;border-color:#4977de;box-shadow:0 0 0 2px #235bcc10;color:#1646b1}
+.showcase-group button:disabled {opacity:.65;cursor:wait}
+.showcase-foot {border-top:1px solid #e6ecf4;color:#596d87;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;padding-top:17px}
+.showcase-foot summary {cursor:pointer;color:#2558b2;font-weight:620}
+.showcase-foot details[open] {width:100%}
+.showcase-foot fieldset {min-width:0;border:none;padding:0;margin:0}
+.showcase-foot form {display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:12px;margin-top:10px;box-shadow:none;border:none;padding:0}
+.showcase-foot form label {display:grid;gap:6px;min-width:0}
+.showcase-foot form input,.showcase-foot form button {min-width:0;height:43px;border:1px solid #cdd9ea;border-radius:9px;padding:10px;font-size:16px}
+.showcase-foot form button {background:#2356c5;color:white;padding-inline:22px}
+.showcase-gate p.error {font-size:14px;color:#a03831;margin:10px 0}
+@media(max-width:700px){
+ .showcase-gate {padding:12px}
+ .showcase-gate>section {padding:18px;min-width:0}
+ .showcase-group {grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 0}
+ .showcase-group>div,.showcase-foot form {grid-auto-flow:row;grid-template-columns:minmax(0,1fr);gap:8px}
+ .showcase-group button {padding:9px 13px;min-height:62px}
+ .showcase-group h2 {font-size:14px}
+ .showcase-gate p {font-size:15px}
+ .showcase-foot {line-height:1.6}
+}

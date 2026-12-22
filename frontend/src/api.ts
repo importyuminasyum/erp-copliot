@@ -1,13 +1,14 @@
+import type { DocumentPage, Team, WorkFlow, WorkRef } from './workcase'
 import type { AgentStatus, AuditLog, BomNode, ChangeRequest, EvalResult, Impact, Run, Source } from './types'
-import mockImpact from './mock/impact_R-2411-07.json'
 import mockBom from './mock/bom_RA-6.json'
 import mockFlow from './mock/flow_R-2411-07.json'
 import mockFlowFull from './mock/flow_R-2412-03.json'
 import * as R from './replay'
 
-export const INTERNAL = import.meta.env.MODE === 'internal'
-const API = import.meta.env.VITE_API_URL ?? (INTERNAL ? '/api' : 'http://localhost:8001')
-const SESSION_KEY = INTERNAL ? 'erp-internal-session' : 'erp-copilot-session'
+export const SHOWCASE = import.meta.env.MODE === 'showcase'
+export const INTERNAL = import.meta.env.MODE === 'internal' || SHOWCASE
+const API = SHOWCASE ? '/api' : import.meta.env.VITE_API_URL ?? (INTERNAL ? '/api' : 'http://localhost:8001')
+const SESSION_KEY = SHOWCASE ? 'erp-showcase-session' : INTERNAL ? 'erp-internal-session' : 'erp-copilot-session'
 export const COMPANY = import.meta.env.VITE_COMPANY_NAME || (INTERNAL ? '사내 업무' : 'ETA 로보틱스(가상)')
 export const DEFAULT_LOT = import.meta.env.VITE_DEFAULT_LOT || (INTERNAL ? '' : 'R-2411-07')
 export const DEFAULT_ITEM = import.meta.env.VITE_DEFAULT_ITEM || (INTERNAL ? '' : 'RA-6')
@@ -27,29 +28,56 @@ export async function apiFetch(url: string, init: RequestInit = {}) {
   return response
 }
 
-/** 백엔드(ERPNext 실시간)를 먼저 읽고, 안 되면 예시 데이터로 보여 준다. */
-async function load<T>(path: string, mock: T | null): Promise<{ data: T; source: Source }> {
+/** 조회 실패와 저장본 재생은 구분한다. 예시 데이터는 명시적으로 재생할 때만 읽는다. */
+async function load<T>(path: string): Promise<{ data: T; source: Source }> {
+  let r: Response
   try {
-    const r = await apiFetch(`${API}${path}`, { signal: AbortSignal.timeout(5000) })
-    if (!r.ok) throw new Error(String(r.status))
-    return { data: (await r.json()) as T, source: 'live' }
+    r = await apiFetch(`${API}${path}`, { signal: AbortSignal.timeout(20000) })
   } catch (e) {
-    if (INTERNAL || !mock) throw e
-    return { data: mock, source: 'mock' }
+    throw new Error(e instanceof Error && e.name === 'TimeoutError'
+      ? 'ERP 응답이 지연되고 있습니다. 잠시 후 다시 조회하세요.'
+      : '서버에 연결할 수 없습니다. 네트워크와 코파일럿 서버를 확인하세요.')
   }
+  if (r.status === 401) throw new Error('ERP 세션이 종료됐습니다. 다시 로그인하세요.')
+  if (r.status === 403) throw new Error('현재 ERP 계정에 필요한 문서 또는 보고서 조회 권한이 없습니다.')
+  if (r.status === 404) throw new Error('ERP에서 해당 자료를 찾지 못했습니다. 입력한 번호를 확인하세요.')
+  if (r.status === 409) throw new Error('ERP 기록이 일치하지 않습니다. 원본과 연결 정보를 확인하세요.')
+  if (!r.ok) throw new Error('실시간 자료를 불러오지 못했습니다. ERP 연결과 조회 권한을 확인하세요.')
+  const data = await r.json().catch(() => null)
+  if (!data) throw new Error('서버 응답을 확인할 수 없습니다. 연결 설정을 확인하세요.')
+  return { data, source: 'live' }
 }
 
 export const REPLAY = !INTERNAL && R.replayOn()
 
-export const getImpact = (batch: string) => {
-  const rep = REPLAY ? R.impact(batch) : null
-  if (rep) return Promise.resolve({ data: rep, source: 'replay' as Source })
-  if (REPLAY) return Promise.reject(new Error('시연 재생에 해당 LOT의 영향 기록이 없습니다.'))
-  return load<Impact>(`/batches/${encodeURIComponent(batch)}/impact`, batch === 'R-2411-07' ? (mockImpact as Impact) : null)
+function recordedImpact(batch: string): Impact | null {
+  if (batch !== mockFlowFull.lot) return R.impact(batch)
+  const { lot, item_code, lot_blocked, trace, outputs } = mockFlowFull
+  const units = trace.nodes.filter(n => n.kind === 'unit')
+  return {
+    batch_no: lot, item_code, batch_disabled: lot_blocked,
+    nodes: trace.nodes as Impact['nodes'], edges: trace.edges,
+    summary: {
+      intermediate: units.length - outputs.length,
+      finished: outputs.length,
+      shipped: units.filter(n => n.shipped).length,
+      customers: new Set(units.flatMap(n => n.shipped ? [n.shipped.customer] : [])).size,
+    },
+  }
 }
 
-export const getBom = (item: string) =>
-  REPLAY && item === 'RA-6' ? Promise.resolve({data: mockBom as BomNode, source: 'mock' as Source}) : load<BomNode>(`/boms/${encodeURIComponent(item)}`, item === 'RA-6' ? (mockBom as BomNode) : null)
+export const getImpact = (batch: string) => {
+  const rep = REPLAY ? recordedImpact(batch) : null
+  if (rep) return Promise.resolve({ data: rep, source: 'replay' as Source })
+  if (REPLAY) return Promise.reject(new Error('시연 재생에 해당 LOT의 영향 기록이 없습니다.'))
+  return load<Impact>(`/batches/${encodeURIComponent(batch)}/impact`)
+}
+
+export const getBom = async (item: string) => {
+  if (!REPLAY) return load<BomNode>(`/boms/${encodeURIComponent(item)}`)
+  if (item !== 'RA-6') throw new Error('시연 재생은 RA-6 부품 구성표만 제공합니다.')
+  return { data: mockBom as BomNode, source: 'replay' as const }
+}
 
 /** 업무 흐름 (서류 연결 지도). 타입은 FlowView.tsx에 있음 */
 export const getFlow = async <T,>(batch: string) => {
@@ -76,7 +104,7 @@ export const getFlow = async <T,>(batch: string) => {
     if (!requests.some(r => r.status !== '거절')) data.actions = []
     return { data: data as unknown as T, source: 'replay' as const }
   }
-  return load<T>(`/batches/${encodeURIComponent(batch)}/flow`, mock)
+  return load<T>(`/batches/${encodeURIComponent(batch)}/flow`)
 }
 export const apiUrl = (path: string) => `${API}${path}`
 
@@ -87,6 +115,43 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(body.detail ?? `오류 ${r.status}`)
   return body as T
+}
+
+export type InboxDocument = WorkRef & {
+  kind: 'handoff' | 'assigned' | 'pending'; title: string; reason: string; action: string
+  from_team: string | null; priority: 'high' | 'normal'; due: string | null
+}
+type InboxArea = 'assignments' | 'pending'
+type InboxSection = { items: InboxDocument[]; more: boolean; limited: boolean; error: boolean; next?: string | null }
+export type InboxData = {
+  scope: 'personal' | 'shared'
+  today?: string
+  teams: string[]; can_review: boolean
+  sections: Partial<Record<InboxArea, InboxSection>>
+}
+type InboxPage = { section: InboxArea; cursor?: string; team?: string }
+export async function getInbox(signal: AbortSignal, page?: InboxPage): Promise<InboxData> {
+  const init = { signal:AbortSignal.any([signal,AbortSignal.timeout(20000)]),cache:'no-store' as const }
+  const scope = INTERNAL ? 'personal' : 'shared'
+  const invalid = '업무 조회 범위를 확인할 수 없습니다.'
+  if (page) {
+    const params = new URLSearchParams({section:page.section})
+    if (page.cursor) params.set('cursor',page.cursor)
+    if (page.section === 'pending' && page.team) params.set('team',page.team)
+    type ResponsePage = Omit<InboxData,'sections'> & InboxSection & {section:InboxArea; team:Team|null}
+    const part = await call<ResponsePage>('/home/inbox/page?' + params,init)
+    if (part.scope !== scope || part.section !== page.section || part.team !== params.get('team')
+      || !Array.isArray(part.items) || typeof part.more !== 'boolean'
+      || (part.more && (typeof part.next !== 'string' || !part.next || part.next === page.cursor))
+      || part.items.some(item => part.section === 'pending'
+        ? item.kind !== 'pending' || (part.team && part.team !== item.team)
+        : item.kind !== 'assigned' && item.kind !== 'handoff')) throw new Error(invalid)
+    return {scope,today:part.today,teams:part.teams,can_review:part.can_review,sections:{[page.section]:part}}
+  }
+  const data = await call<InboxData>('/home/inbox',init)
+  if (data.scope !== scope || !Array.isArray(data.sections?.assignments?.items)
+      || !Array.isArray(data.sections?.pending?.items)) throw new Error(invalid)
+  return data
 }
 
 export const agentStatus = () => (REPLAY ? R.status() : call<AgentStatus>('/agent/status'))
@@ -101,9 +166,50 @@ export const runAgent = (input: { file?: File; sample?: string }) => {
 export const getRun = (id: string) => (REPLAY ? R.get(id) : call<Run>(`/agent/runs/${id}`))
 export const documentUrl = (id: string, page = 1, fileName = '') =>
   REPLAY ? R.documentUrl(fileName, page) : `${API}/agent/runs/${id}/document#page=${page}`
-export const listChangeRequests = () => (REPLAY ? R.changeRequests() : call<ChangeRequest[]>('/change-requests'))
+export type RequestFilter = 'pending' | 'applied' | 'recovery'
+export function needsRecovery(cr: ChangeRequest) {
+  return cr.status === '부분 반영' || cr.status === '반영 확인 필요'
+}
+export type RequestSummary = Record<RequestFilter, number>
+export async function requestSummary(): Promise<RequestSummary> {
+  if (!REPLAY) return call<RequestSummary>('/change-requests/summary')
+  const rows = await R.changeRequests()
+  return {
+    pending: rows.filter(c => c.status === '대기').length,
+    recovery: rows.filter(needsRecovery).length,
+    applied: rows.filter(c => c.status === '승인·반영').length,
+  }
+}
+type RequestSearch = { filter?: RequestFilter; target?: string; q?: string; limit?: number; offset?: number }
+export async function listChangeRequests({ filter, target, q, limit, offset }: RequestSearch = {}) {
+  if (REPLAY) {
+    const term = q?.trim().toLowerCase()
+    const rows = (await R.changeRequests()).filter(c => {
+      if (target && c.target !== target) return false
+      if (filter === 'recovery' && !needsRecovery(c)) return false
+      if (filter === 'pending' && c.status !== '대기') return false
+      if (filter === 'applied' && c.status !== '승인·반영') return false
+      if (term?.startsWith('#')) return '#' + c.id === term
+      return !term || [c.title, c.target, c.evidence?.document?.doc_no].some(v => v?.toLowerCase().includes(term))
+    })
+    return rows.slice(offset ?? 0, limit ? (offset ?? 0) + limit : undefined)
+  }
+  const params = new URLSearchParams()
+  if (filter) params.set('filter', filter)
+  if (target) params.set('target', target)
+  if (q?.trim()) params.set('q', q.trim())
+  if (limit) params.set('limit', String(limit))
+  if (offset) params.set('offset', String(offset))
+  return call<ChangeRequest[]>('/change-requests' + (params.size ? '?' + params : ''))
+}
+export async function getChangeRequest(id: number) {
+  if (!REPLAY) return call<ChangeRequest>('/change-requests/' + id)
+  const found = (await R.changeRequests()).find(c => c.id === id)
+  if (!found) throw new Error('재생 기록에 이 요청이 없습니다.')
+  return found
+}
 // ---- 승인자 로그인 (백엔드 AUTH_MODE=erpnext 일 때만) ----
-export type AuthUser = { usr: string; name: string; roles: string[]; can_approve: boolean; can_audit?: boolean; teams?: string[] }
+export type AuthUser = { usr: string; name: string; roles: string[]; can_approve: boolean; can_audit?: boolean; teams?: string[]; erp_read_only?: boolean }
 let session: { token: string; user: AuthUser } | null = (() => {
   try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') } catch { return null }
 })()
@@ -113,6 +219,7 @@ const saveSession = (v: typeof session) => {
 }
 export const authMode = () => REPLAY ? Promise.resolve({ mode: 'off' as const, roles: [] as string[] }) : call<{ mode: 'off' | 'erpnext'; roles: string[] }>('/auth/mode')
 export const currentUser = () => session?.user ?? null
+export const erpReadOnly = () => INTERNAL && currentUser()?.erp_read_only === true
 export const login = async (usr: string, pwd: string) => {
   const r = await call<{ token: string; user: AuthUser }>('/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usr, pwd }),
@@ -120,9 +227,18 @@ export const login = async (usr: string, pwd: string) => {
   saveSession(r)
   return r.user
 }
+export async function loginShowcase(key: string) {
+  if (!SHOWCASE) throw new Error('시연용 화면에서만 사용할 수 있습니다.')
+  const result = await call<{ token: string; user: AuthUser }>('/showcase/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({key}),
+    signal: AbortSignal.timeout(23000),
+  })
+  if (!result.token || result.user?.usr !== `eta-${key}@example.com`) throw new Error('ERP 계정을 확인할 수 없습니다.')
+  saveSession(result)
+}
 export async function restore() {
-  const config = await call<{ environment: string; mode: string }>('/auth/mode', { signal: AbortSignal.timeout(5000) })
-  if (config.environment !== 'production' || config.mode !== 'erpnext') throw new Error('사내 운영 API 설정을 확인하세요.')
+  const config = await call<{ environment: string; mode: string; showcase?: boolean }>('/auth/mode', { signal: AbortSignal.timeout(5000) })
+  if (config.environment !== 'production' || config.mode !== 'erpnext' || (config.showcase === true) !== SHOWCASE) throw new Error('사내 운영 API 설정을 확인하세요.')
   if (!session) return false
   const user = await call<AuthUser>('/auth/me')
   saveSession({ ...session, user })
@@ -149,7 +265,19 @@ export const decide = (id: number, approve: boolean, by: string, reason: string,
     if (/로그인/.test(e.message)) saveSession(null)  // 만료·서버 재시작 → 다시 로그인
     throw e
   })
-export const auditLogs = () => (REPLAY ? R.audit() : call<AuditLog[]>('/audit-logs'))
+export type PilotDays = 7 | 30
+export type PilotFigures = {
+  days: PilotDays; since: string; until: string; events: number; originals: number
+  changes: Record<'created' | 'approved' | 'rejected' | 'blocked' | 'review_requested' | 'applied' | 'partial' | 'unverified' | 'failed', number>
+  recovery: Record<'requested' | 'held' | 'applied' | 'partial' | 'unverified' | 'failed', number>
+  assignments: Record<'requested' | 'completed' | 'unverified' | 'open' | 'denied' | 'changed' | 'blocked' | 'rechecked_closed' | 'rechecked_open' | 'recheck_failed', number>
+}
+export const pilotReport = (days: PilotDays, signal: AbortSignal) =>
+  call<PilotFigures>('/audit-logs/pilot-report?days=' + days, { signal })
+export const auditLogs = async (requestId?: number) => {
+  if (REPLAY) return (await R.audit()).filter(a => !requestId || a.detail.change_request_id === requestId)
+  return call<AuditLog[]>('/audit-logs' + (requestId ? '?request_id=' + requestId : ''))
+}
 
 /** 서버 시각(UTC) → 한국 시각 'YYYY-MM-DD HH:mm' */
 export const fmtTime = (iso: string | null | undefined) => {
@@ -176,15 +304,19 @@ export const blockedLots = () => REPLAY ? R.blockedLots() :
 
 export async function lotDetails(batch: string, signal: AbortSignal): Promise<Lot> {
   if (REPLAY) {
-    const recording = R.impact(batch)
+    const recording = recordedImpact(batch)
     if (!recording) throw new Error('시연 기록 없음')
-    return { batch_no: batch, item_code: recording.item_code, disabled: recording.batch_disabled }
+    const snapshot = batch === mockFlowFull.lot ? mockFlowFull : mockFlow
+    return { batch_no: batch, item_code: recording.item_code, disabled: recording.batch_disabled, qty: snapshot.stock_qty }
   }
   return call<Lot>('/batches/' + encodeURIComponent(batch), { signal })
 }
 
 export async function lotDirectory(signal: AbortSignal) {
-  if (REPLAY) return { items: [await lotDetails(mockImpact.batch_no, signal)], limited: false }
+  if (REPLAY) return {
+    items: await Promise.all([mockFlow.lot, mockFlowFull.lot].map(lot => lotDetails(lot, signal))),
+    limited: false,
+  }
   const groups = await Promise.all([false, true].map(async disabled => {
     const rows = await call<BlockedLot[]>('/batches?disabled=' + disabled + '&limit=' + (LOT_LIMIT + 1), { signal })
     return rows.map(row => ({ ...row, disabled }))
@@ -203,7 +335,27 @@ export type Inspection = {
 export const qualityInspections = () => (REPLAY ? R.quality() : call<Inspection[]>('/quality/inspections'))
 
 export type ChatMode = 'auto' | 'erp' | 'guide' | 'general'
+async function workRead<T>(path: string, params: URLSearchParams, signal: AbortSignal): Promise<T> {
+  if (REPLAY) throw new Error('부서 업무는 실시간 ERP에서 확인하세요.')
+  let res: Response
+  try {
+    res = await apiFetch(API + '/workcases/' + path + '?' + params,
+      {signal:AbortSignal.any([signal,AbortSignal.timeout(25000)])})
+  } catch { throw new Error('ERP 응답을 받지 못했습니다. 연결 상태를 확인하고 새로고침하세요.') }
+  if (res.status === 403) throw new Error('현재 ERP 계정으로 이 문서를 열람할 수 없습니다.')
+  if (res.status === 404 || res.status === 422) throw new Error('문서를 확인할 수 없습니다. 번호와 ERP 열람 범위를 확인하세요.')
+  if (!res.ok) throw new Error('ERP 조회에 실패했습니다. 잠시 후 새로고침하세요.')
+  return res.json()
+}
+export const listWorkDocuments = (team: Team,q:string,offset:number,signal:AbortSignal) =>
+  workRead<DocumentPage>('documents',new URLSearchParams({team,q,offset:String(offset)}),signal)
+export const getWorkFlow = (ref: WorkRef,signal:AbortSignal) =>
+  workRead<WorkFlow>('flow',new URLSearchParams({...ref}),signal)
+
 export type ChatEvent = {
+  inbox_refs?: WorkRef[]
+  workcase?: WorkRef
+  case_focus?: number[]
   brief?: { missing: {kind:string; label:string; dept:string; why:string}[]; limited:string[]; tasks:string[] }
   check?: string
   text?: string; router?: string; source?: string; lot?: string | null; node?: string | null
@@ -219,6 +371,7 @@ export type ChatEvent = {
   document?: string | null; error?: string; done?: boolean; reset?: boolean
 }
 type ChatRequest = {
+  workcase?: WorkRef
   department?: { team: string; to?: string; strength?: 'strong'|'weak' }
   question: string; mode: ChatMode; lot?: string; focus_id?: string; focus_number?: string; run_id?: string
   history: {role: 'user' | 'assistant'; content: string}[]
@@ -250,9 +403,13 @@ export async function chatStream(body: ChatRequest, signal: AbortSignal, receive
   }
 }
 
-export type Match = { trace?: boolean; kind: string; name: string; detail?: string; lot?: string; item?: string; run?: string }
+export type Match = { team?: Team; trace?: boolean; kind: string; name: string; detail?: string; lot?: string; item?: string; run?: string }
 export type SearchResult = { items: Match[]; unavailable: string[]; limited: boolean }
-export const search = (q: string) => call<SearchResult>('/search?q=' + encodeURIComponent(q), { signal: AbortSignal.timeout(20000) })
+export const search = (q: string, team?: Team) => {
+  const params = new URLSearchParams({ q })
+  if (team) params.set('team', team)
+  return call<SearchResult>('/search?' + params, { signal: AbortSignal.timeout(20000) })
+}
 
 export type OriginPath = {
   lot: string; item: string; node: string; disabled: boolean; document: string | null

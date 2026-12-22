@@ -1,8 +1,10 @@
 import { lotStatus } from './lotStatus'
 import { useEffect, useRef, useState } from 'react'
-import { auditLogs, blockedLots, evalResults, evalValidation, fmtTime, listChangeRequests, lotDetails, LOT_LIMIT, type BlockedLot, type Lot } from './api'
+import { auditLogs, blockedLots, evalResults, evalValidation, fmtTime, listChangeRequests, lotDetails, LOT_LIMIT, type BlockedLot, type Lot, type RequestSummary } from './api'
 import type { AuditLog, ChangeRequest } from './types'
 import WorkStart from './WorkStart'
+import Inbox from './Inbox'
+import RecoveryNotice from './RecoveryNotice'
 import Icon from './Icon'
 import './home.css'
 
@@ -19,7 +21,7 @@ async function evaluationScore() {
   return record ? { correct: record.scores['최종 판정'], total: record.total, full: false } : null
 }
 
-export default function DashboardView({ go, batch, onRefresh }: { go: Go; batch: string; onRefresh: () => void }) {
+export default function DashboardView({ go, batch, summary, onRefresh }: { summary?: RequestSummary | null; go: Go; batch: string; onRefresh: () => void }) {
   const [crs, setCrs] = useState<ChangeRequest[] | null>(null)
   const [lots, setLots] = useState<BlockedLot[] | null>(null)
   const [logs, setLogs] = useState<AuditLog[] | null>(null)
@@ -45,7 +47,7 @@ export default function DashboardView({ go, batch, onRefresh }: { go: Go; batch:
     let active = true
     setLoading(true)
     setErrors([])
-    Promise.allSettled([listChangeRequests(), blockedLots(), auditLogs(), evaluationScore()]).then(results => {
+    Promise.allSettled([listChangeRequests({ filter: 'pending', limit: 6 }), blockedLots(), auditLogs(), evaluationScore()]).then(results => {
       if (!active) return
       const [requests, batches, audit, evaluation] = results
       setCrs(requests.status === 'fulfilled' ? requests.value : null)
@@ -59,7 +61,7 @@ export default function DashboardView({ go, batch, onRefresh }: { go: Go; batch:
   }, [refresh])
 
   const pending = crs?.filter(c => c.status === '대기') ?? []
-  const done = crs?.filter(c => c.status === '승인·반영').length
+  const done = summary?.applied
   const lot = current?.batch_no === batch ? current : null
   const status = lotError ? 'LOT 조회 실패' : !lot ? '조회 중…' : 'ERP ' + lotStatus(lot.disabled)
   const missing = loading ? '불러오는 중…' : '조회할 수 없습니다.'
@@ -67,17 +69,19 @@ export default function DashboardView({ go, batch, onRefresh }: { go: Go; batch:
   return (
     <section className="view scroll home-view">
       <WorkStart batch={batch} lot={lot} status={status} loading={loading}
+        inbox={<Inbox key={refresh} requests={loading ? undefined : crs} summary={summary}/>}
         onRefresh={() => { setRefresh(n => n + 1); onRefresh() }} />
       <div className="home-heading"><h3>확인할 업무</h3><span>전체 자재 기준</span></div>
+      <RecoveryNotice summary={summary} />
       {errors.length > 0 && <div role="alert" className="error">{errors.join(', ')} 데이터를 불러오지 못했습니다. 새로고침으로 다시 시도하세요.</div>}
       <div className="dash-grid">
         <div className="panel">
-          <h3>승인 대기 {crs && <span className="pill amber">{pending.length}건</span>} <button className="link inline" onClick={() => go('requests')}>변경 요청 전체 보기 →</button></h3>
+          <h3>승인 대기 {summary && <span className="pill amber">{summary.pending}건</span>} <button className="link inline" onClick={() => go('requests')}>변경 요청 전체 보기 →</button></h3>
           {!crs && <p className="muted">{missing}</p>}
           {pending.length > new Set(pending.map(c => c.target)).size &&
             <p className="duplicate-note">같은 대상의 요청이 여러 건입니다. 승인 전에 문서 번호와 요청 시각을 확인하세요.</p>}
           {crs && pending.length === 0 && <p className="muted">기다리는 요청이 없어요.</p>}
-          {pending.length > 5 && <a href="#/requests?filter=pending">대기 요청 {pending.length}건 모두 보기 →</a>}
+          {pending.length > 5 && <a href="#/requests?filter=pending">대기 요청 모두 보기 →</a>}
           {pending.slice(0, 5).map((c) => (
             <button key={c.id} className="dash-row" onClick={() => { window.location.hash = '/requests?id=' + c.id }}>
               <span className="pill amber">대기</span>
@@ -107,7 +111,7 @@ export default function DashboardView({ go, batch, onRefresh }: { go: Go; batch:
         <summary>전체 처리 현황과 최근 기록</summary>
         <div className="kpis" aria-busy={loading}>
           <button className={'kpi' + (pending.length ? ' warn' : '')} onClick={() => { window.location.hash = '/requests?filter=pending' }}>
-            <span>승인 대기 <Icon name="arrow" size={15} /></span><b>{crs ? pending.length : '–'}<small>건</small></b>
+            <span>승인 대기 <Icon name="arrow" size={15} /></span><b>{summary?.pending ?? '–'}<small>건</small></b>
           </button>
           <button className="kpi" onClick={() => { window.location.hash = '/requests?filter=applied' }}>
             <span>승인·반영 완료 <Icon name="arrow" size={15} /></span><b>{done ?? '–'}<small>건</small></b>

@@ -63,16 +63,14 @@ export function impactSequence(plan: Impact | null, selected: string | null) {
   if (!plan?.issue) return []
   const { issue, stages, edges, lotId } = plan
   const trace = { nodes: [...plan.nodes.values()], edges: edges.filter(e => e.kind === 'trace') }
-  const { related, shippedPath } = traceLayout(trace, selected)
-  const customerOnly = selected?.startsWith('supplier:') &&
-    trace.nodes.some(n => n.kind === 'customer' && related.has(n.id))
-  const included = (id: string) => !selected || (related.has(id) && (!customerOnly || shippedPath.has(id)))
-  if (!included(lotId)) return []
+  const { pathNode, pathEdge } = traceLayout(trace, selected)
+  if (!pathNode(lotId)) return []
   const reached = new Set([issue.source])
   const steps = stages.map((stage, column) => {
     const ids = stage.blocks.map(b => b.id).filter(id => reached.has(id))
     const currentIds = new Set(ids)
-    const wires = edges.filter(e => currentIds.has(e.source) && included(e.target) && !reached.has(e.target))
+    // 도착 노드는 한 번만 표시하되, 이전 단계에서 도달한 같은 고객의 추가 출하선도 유지한다.
+    const wires = edges.filter(e => currentIds.has(e.source) && (e === issue || pathEdge(e.source, e.target)))
     for (const wire of wires) reached.add(wire.target)
     return { column, name: stage.name, ids, wires: wires.map(e => e.source+'>'+e.target) }
   }).filter(step => step.ids.length)
@@ -108,7 +106,7 @@ export function positionImpact(plan: Impact, width: number, height: number, view
       const node = nodes.get(b.id)
       const sub = b.kind === 'unit' && b.status === 'issue' ? 'ECN 미적용 영향' : b.doc?.number ?? (b.kind === 'supplier' ? '공급사' : b.id === lotId ? node?.item_code ?? '' : '')
       const status = node?.shipping_status === 'restricted' ? '출하 조회 제한' :
-        node?.shipped ? '출하 완료' : b.area === 'product' ? '출하 기록 없음' : b.id === issue?.source ? '불합격' : ''
+        node?.shipped ? '출하 완료' : b.output ? '출하 기록 없음' : b.id === issue?.source ? '불합격' : ''
       items.set(b.id, { point, side, width:Math.min(pitch*zoom-4, pitch*1.4), labelY:y+side*1.08+5, sub, status })
     })
     return { name:s.name, x }

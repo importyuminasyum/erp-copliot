@@ -1,0 +1,52 @@
+# 기존 ERP/개발용 스택과 독립된 가상 데이터 전용 환경. scripts/showcase.py로 실행한다.
+name: erp-copilot-showcase
+services:
+  db:
+    image: mariadb:11.8
+    networks: [isolated]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${SHOWCASE_DB:?Use scripts/showcase.py}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    volumes: [database:/var/lib/mysql]
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 4s
+      timeout: 6s
+      retries: 40
+  redis:
+    image: redis:6.2-alpine
+    networks: [isolated]
+  backend:
+    image: frappe/erpnext:v16.63.0
+    networks: [isolated]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    volumes: [sites:/home/frappe/frappe-bench/sites]
+    command:
+      - /home/frappe/frappe-bench/env/bin/gunicorn
+      - --chdir=/home/frappe/frappe-bench/sites
+      - --bind=0.0.0.0:8000
+      - --workers=3
+      - --timeout=120
+      - frappe.app:application
+  web:
+    image: frappe/erpnext:v16.63.0
+    networks: [isolated, local]
+    depends_on: [backend]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: backend:9000
+      FRAPPE_SITE_NAME_HEADER: frontend
+    volumes: [sites:/home/frappe/frappe-bench/sites]
+    command: nginx-entrypoint.sh
+    ports: ["127.0.0.1:18348:8080"]
+networks:
+  isolated: {internal: true}
+  local: {}
+volumes:
+  database:
+  sites:

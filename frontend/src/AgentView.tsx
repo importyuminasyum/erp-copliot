@@ -3,7 +3,7 @@ import FileTasks from './FileTasks'
 import { useEffect, useRef, useState } from 'react'
 import ChangeRequestCard from './ChangeRequestCard'
 import { PrivatePdf } from './AccessGate'
-import { INTERNAL, REPLAY, agentSamples, agentStatus, documentUrl, getRun, listChangeRequests, runAgent } from './api'
+import { INTERNAL, REPLAY, agentSamples, agentStatus, documentUrl, erpReadOnly, getRun, getChangeRequest, runAgent } from './api'
 import { setReplay } from './replay'
 import type { AgentStatus, ChangeRequest, Run } from './types'
 
@@ -33,8 +33,8 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
       if (!active) return
       setRun(result)
       if (result.change_request_id) {
-        const requests = await listChangeRequests()
-        if (active) setCr(requests.find(c => c.id === result.change_request_id) ?? null)
+        const request = await getChangeRequest(result.change_request_id)
+        if (active) setCr(request)
       }
     }).catch(() => {
       if (active) setErr('저장된 검사 결과를 열 수 없습니다. 실행 기록을 확인하세요.')
@@ -59,8 +59,7 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
       }
       if (r.change_request_id) {
         onChange()
-        const all = await listChangeRequests()
-        setCr(all.find((c) => c.id === r.change_request_id) ?? null)
+        setCr(await getChangeRequest(r.change_request_id))
       }
     } catch (e) {
       setErr((e as Error).message)
@@ -73,13 +72,17 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
   const ev = run?.extraction?.evidence
   const j = run?.judgment
   const held = run?.outcome === '사람 확인 필요'
+  const request = cr && run?.decision_restricted === true && run.change_request_id === cr.id
+    ? { ...cr, decision_restricted:true } : cr
 
   return (
     <section className="view scroll">
       <div className="toolbar">
         <div>
           <h2>성적서 검사 {run && j && !REPLAY && <a className="link inline" href={'#/chat?run=' + run.run_id + (f?.lot_no ? '&lot=' + encodeURIComponent(f.lot_no) : '')}>이 결과 질문하기 ↗</a>}</h2>
-          <p className="muted">PDF에서 측정값을 추출해 기준과 비교합니다. ERP 변경은 승인 후에만 반영됩니다.</p>
+          <p className="muted">{erpReadOnly()
+            ? 'ERP 조회 전용입니다. 등록한 성적서와 분석 결과, 생성한 변경 요청은 코파일럿에 저장됩니다. ERP에는 반영할 수 없습니다.'
+            : 'PDF에서 측정값을 추출해 기준과 비교합니다. ERP 변경은 승인 후에만 반영됩니다.'}</p>
         </div>
         {status && (
           <span className={`badge ${REPLAY ? 'replay' : status.llm ? 'live' : 'mock'}`} title={status.llm ? '로컬 LLM이 값을 추출해요' : 'LLM이 꺼져 있어 규칙(정규식)으로 추출해요'}>
@@ -219,7 +222,7 @@ export default function AgentView({ initialRun, onOpenLot, onChange }: { initial
               같은 LOT와 문서 번호로 진행 중이거나 이미 반영된 요청이 있어 새로 만들지 않았습니다.
               <a href={'#/requests?id=' + run.existing_request_id}>기존 요청 #{run.existing_request_id} 근거 확인 →</a>
             </div>}
-            {cr && <ChangeRequestCard cr={cr} onOpenLot={onOpenLot} onDecided={(c) => { setCr(c); onChange(); getRun(run.run_id).then(setRun).catch(() => {}) }} />}
+            {request && <ChangeRequestCard cr={request} onOpenLot={onOpenLot} onDecided={(c) => { setCr(c); onChange(); getRun(run.run_id).then(setRun).catch(() => {}) }} />}
             {run.outcome === '조치 없음' && !run.erp?.disabled && <div className="panel muted">합격 문서라 ERP를 바꿀 일이 없어요.</div>}
             {run.outcome === '조치 없음' && run.erp?.disabled && <div className="panel muted">합격 문서지만 ERP에서 이 LOT는 이미 <b>사용 중지</b> 상태예요. 다시 쓸지는 담당자가 ERPNext에서 판단해요 (AI는 해제를 제안하지 않아요).</div>}
           </div>

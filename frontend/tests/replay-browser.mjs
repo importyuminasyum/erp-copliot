@@ -67,6 +67,9 @@ try {
   await button('원본 보기').click()
   assert.match(await p.locator('.original-view [role=alert]').innerText(), /저장된 예시에 이 원본이 없습니다/)
   assert.deepEqual(originals, new Set(['/demo/QC-2411-009_합격.pdf', '/demo/QC-2412-003_재검사_불합격.pdf']))
+  await p.goto(base + '/#/impact?lot=R-2412-03')
+  await p.locator('.react-flow__node').filter({ hasText: 'RA6-26-0301' }).first().waitFor()
+  await p.locator('.react-flow__node').filter({ hasText: '한강정밀기계' }).first().waitFor()
   assert.deepEqual(errors, [])
   console.log('저장본 2개 LOT와 원본 PDF 2개, 부서별 설명, 3D 전환 확인. 외부 요청 없음.')
 } finally {

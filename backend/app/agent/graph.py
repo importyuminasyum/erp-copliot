@@ -311,7 +311,7 @@ def apply_or_reject(s: State) -> dict:
                 cr.evidence = {**cr.evidence, "checked_at": now().isoformat()}
         cr.decided_by, cr.decision_reason, cr.decided_at = d.get("by"), d.get("reason"), now()
         log(db, d.get("by") or "?", "변경 요청 승인", cr.target, change_request_id=cr.id,
-            review_version=cr.evidence.get("review", {}).get("version", 0))
+            reason=cr.decision_reason, review_version=cr.evidence.get("review", {}).get("version", 0))
 
         def save_progress(rows):
             cr.status = "부분 반영" if any(r["ok"] for r in rows) else "반영 확인 필요"

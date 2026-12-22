@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
-import { apiFetch, apiUrl, listChangeRequests } from './api'
+import { apiFetch, apiUrl, getChangeRequest } from './api'
 import type { PreviewSplit } from './useFlowSplit'
 import type { Flow } from './FlowView'
 import type { ChangeRequest, Source } from './types'
+import { printPage } from './printPage'
 import './original-preview.css'
 
 type Doc = Flow['docs'][number]
@@ -24,27 +25,15 @@ function originalUrl(lot: string, doc: Doc, number: string, source: Source | nul
   return apiUrl('/batches/' + encodeURIComponent(lot) + '/flow/original?' + params)
 }
 
-// 서버에서 본문과 표만 추린 ERP 인쇄본을 앱과 격리된 읽기 전용 문서로 표시한다.
-function printPage(body: string, zoom: number) {
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-    <style>
-      body{margin:0;padding:14px;color:#172941;font:13px/1.5 system-ui,sans-serif;zoom:${zoom}%}
-      h2{font-size:17px;margin:0 0 12px;border-bottom:2px solid #344967;padding-bottom:8px}
-      h2 small{font:12px monospace} .section-break{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:10px}
-      .column-break{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
-      .data-field{color:#51617a;margin-bottom:8px}.value{color:#101c2c;font-weight:550}
-      table{border-collapse:collapse;width:100%;font-size:12px;overflow-wrap:normal}
-      .column-break:has(table){overflow:auto;flex-basis:100%}
-      th,td{padding:5px;border:1px solid #ccd6e3;vertical-align:top}th{background:#edf3fc}
-      .text-right{text-align:right}.text-center{text-align:center}p{margin:4px 0}
-    </style></head><body>${body}</body></html>`
-}
-
 function RequestOriginal({ data }: { data: ChangeRequest }) {
   return <article className="original-request">
     <h4>{data.title}</h4><p>#{data.id} · {data.status}</p><p>{data.summary}</p>
-    <h4>처리 항목</h4>{data.actions.map((a,i) => <p key={i}>{a.label}</p>)}
+    <h4>처리 항목</h4>{data.actions.map(a => {
+      const result = data.erp_result?.find(r => r.action === a.label)
+      return <p key={a.label}>{a.label}{result && <>
+        <br /><b>{result.ok ? '확인' : '미확인'}</b> · {result.detail}
+      </>}</p>
+    })}
     {data.evidence?.document && <p>근거 문서 · {data.evidence.document.doc_no}</p>}
     {data.decision_reason && <p>처리 사유 · {data.decision_reason}</p>}
   </article>
@@ -68,8 +57,9 @@ export default function OriginalPreview({ question, lot, doc, source, initialNum
     let imageUrl: string | undefined
     async function load(): Promise<Content> {
       if (doc.kind === 'change_request' && (source === 'live' || source === 'replay')) {
-        const request = (await listChangeRequests()).find(c => '#' + c.id === number && c.target === 'Batch/' + lot)
-        if (!request) throw new Error('연결된 변경 요청을 찾지 못했습니다.')
+        if (!/^#[1-9]\d*$/.test(number)) throw new Error('변경 요청 번호를 확인하세요.')
+        const request = await getChangeRequest(Number(number.slice(1)))
+        if ('#' + request.id !== number || request.target !== 'Batch/' + lot) throw new Error('연결된 변경 요청을 찾지 못했습니다.')
         return { request }
       }
       const url = originalUrl(lot, doc, number, source)

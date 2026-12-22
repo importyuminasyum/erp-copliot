@@ -1,6 +1,7 @@
 import { lotStatus } from './lotStatus'
 import { useEffect, useId, useRef, useState } from 'react'
-import { origins, type Match, type OriginPath, type Origins } from './api'
+import { caseLink, caseTeam } from './workcase'
+import { INTERNAL, origins, type Match, type OriginPath, type Origins } from './api'
 import './origins.css'
 
 export function OriginCard({ path: p, chat = false }: { path: OriginPath; chat?: boolean }) {
@@ -26,6 +27,7 @@ export function OriginCard({ path: p, chat = false }: { path: OriginPath; chat?:
 }
 
 export default function OriginResult({ hit: r, comparing = false }: { hit: Match; comparing?: boolean }) {
+  const team = INTERNAL && !comparing && caseTeam(r.team ?? null)
   const [state, setState] = useState<Origins>()
   const [open, setOpen] = useState(false)
   const [err, setErr] = useState('')
@@ -49,7 +51,11 @@ export default function OriginResult({ hit: r, comparing = false }: { hit: Match
   }
   return <div className="origin-result">
     <div className="workline">
-      <small>{r.kind}</small><strong>{r.name}</strong>{r.detail && r.detail !== r.name && <span>{r.detail}</span>}
+      <small>{team && team + ' · '}{r.kind}</small><strong>{r.name}</strong>{r.detail && r.detail !== r.name && <span>{r.detail}</span>}
+      {team && <div className="search-links">
+        <a href={caseLink(team, r.name)}>업무 흐름</a>
+        <a href={caseLink(team, r.name, 'chat')}>AI 질문</a>
+      </div>}
       {r.lot && <a href={'#/flow?' + new URLSearchParams({ lot: r.lot, ...(r.run ? { doc: r.name } : {}) })}>흐름 보기</a>}
       {r.item && <a href={'#/bom?item=' + encodeURIComponent(r.item)}>BOM 보기</a>}
       {r.run && <a href={'#/agent?run=' + r.run}>검사 보기</a>}

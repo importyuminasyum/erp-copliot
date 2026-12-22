@@ -1,0 +1,67 @@
+[
+  {
+    "team": "구매",
+    "icon": "requests",
+    "roles": [
+      {
+        "key": "buy",
+        "name": "구매 담당자",
+        "detail": "발주서 인계와 작성 중인 문서"
+      }
+    ]
+  },
+  {
+    "team": "생산",
+    "icon": "factory",
+    "roles": [
+      {
+        "key": "production",
+        "name": "생산 담당자",
+        "detail": "인계된 품번과 작업 지시"
+      },
+      {
+        "key": "lead",
+        "name": "생산 책임자",
+        "detail": "설계에서 받은 긴급 작업 지시"
+      }
+    ]
+  },
+  {
+    "team": "품질",
+    "icon": "quality",
+    "roles": [
+      {
+        "key": "quality",
+        "name": "품질 등록자",
+        "detail": "입고 검사와 성적서 등록"
+      },
+      {
+        "key": "manager",
+        "name": "품질 승인자",
+        "detail": "검사 기록과 승인 검토"
+      }
+    ]
+  },
+  {
+    "team": "설계",
+    "icon": "bom",
+    "roles": [
+      {
+        "key": "design",
+        "name": "설계 담당자",
+        "detail": "도면과 설계 변경 확인"
+      }
+    ]
+  },
+  {
+    "team": "영업",
+    "icon": "customer",
+    "roles": [
+      {
+        "key": "sales",
+        "name": "영업 담당자",
+        "detail": "고객별 출하와 수주 대조"
+      }
+    ]
+  }
+]

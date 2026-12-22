@@ -21,6 +21,8 @@ jobs:
       - name: 테스트
         working-directory: backend
         run: python -m pytest -q
+      - name: 오프라인 백업과 복구 검증
+        run: python -B deploy/internal/test_records.py
       - name: AI 평가 (기본 20건 + 처음 보는 양식 16건, 규칙 기반, 위험한 오답이 있으면 실패)
         env:
           LLM_MODE: "off"
@@ -48,3 +50,7 @@ jobs:
       - run: npm run test:unit
       - name: 타입 검사 + 빌드
         run: npm run build
+      - name: 사내 모드와 부서별 시연 회귀
+        run: |
+          npm run test:internal-home
+          npm run test:showcase

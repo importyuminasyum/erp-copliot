@@ -7,15 +7,65 @@
 | 메서드 | 경로 | 하는 일 |
 | --- | --- | --- |
 | GET | /health | 서버 상태 |
+| GET | /search | 전체 ERP 자료 또는 부서별 시작 문서 검색 |
+| GET | /home/inbox | 로그인 계정의 배정 업무와 미처리 문서 |
 | GET | /auth/mode | 시연 또는 사내 환경과 인증 방식 |
+| GET | /workcases/original | 현재 부서 업무 흐름의 문서 인쇄본 조회 |
 | GET | /batches/{batch_no}/flow | LOT 기준 부서, 문서, 연결, 누락과 조회 제한 |
 | GET | /batches/{batch_no}/flow/original | doc_id, number로 원본 조회 |
 | GET | /batches/{batch_no}/impact | 모듈, 제품과 고객 영향 범위 |
 | GET | /boms/{item_code} | 품목별 BOM 트리 |
 | POST | /agent/chat | 채팅 및 흐름도 설명 |
 | POST | /agent/runs | 성적서 검사 실행 |
-| GET | /change-requests | 변경 요청 조회 |
+| GET | /change-requests | 변경 요청 검색과 페이지 이동 |
+| GET | /change-requests/summary | 열람 가능한 요청의 상태별 건수 |
+| GET | /change-requests/{id} | 요청 한 건과 판정 근거 |
 | GET | /audit-logs | 감사 기록 조회 |
+
+## 변경 요청과 감사 기록 조회
+
+- `GET /change-requests?filter=pending&target=Batch%2FR-2411-07&offset=0&limit=50`은 특정 LOT의 승인 대기를 조회합니다. `target`은 전체 값이 일치해야 합니다. `q`는 제목, 대상, 문서 번호의 일부를 찾으며 `q=%2312`는 요청 #12만 찾습니다.
+- `filter`는 `pending`(승인 대기), `recovery`(부분 반영 또는 반영 확인 필요), `applied`(승인·반영)를 지원합니다. 생략하면 거절 등 다른 상태도 포함합니다. 권한을 확인한 뒤 대기·재확인 요청을 우선 배치하고 각 그룹은 요청 번호 내림차순으로 정렬합니다. `offset`의 기본값은 0이고 `limit`은 기본 100, 최대 101입니다.
+- `GET /change-requests/summary`는 목록 페이지와 무관하게 현재 계정의 `pending`, `recovery`, `applied` 건수를 반환합니다. `GET /change-requests/12`는 요청이 없거나 열람할 수 없으면 404를 반환합니다.
+- `GET /audit-logs?request_id=12`는 요청 번호와 검사 실행 ID로 연결된 원본 등록·열람 요청·삭제 및 처리 기록 중 최근 200건까지 반환합니다. 다른 요청은 같은 LOT여도 제외합니다. 사내 모드에서는 감사 권한이 필요합니다.
+
+## 업무 홈
+
+`GET /home/inbox`는 로그인 세션에서 사용자를 결정합니다. 사용자 ID나 부서를 지정할 필요가 없습니다. 사내 모드와 전용 부서 선택 시연은 `scope=personal`, 공용 시연은 `scope=shared`입니다. `today`는 업무 서버의 기준일이며 개인 업무 브리핑도 이 날짜를 사용합니다. `teams`와 `can_review`는 현재 계정의 부서와 검토 안내에 사용합니다. 실제 변경 요청에 대한 승인은 승인 API가 다시 확인합니다.
+
+- `sections.assignments`는 본인에게 배정된 열린 ToDo를 최대 12건 확인합니다. 다섯 부서의 지원 문서 중 목록과 원본을 모두 볼 수 있는 문서만 묶습니다. 다른 배정자가 있으면 `handoff`, 그 밖에는 `assigned`로 표시합니다. 배정자 부서가 확인될 때만 `from_team`을 제공합니다.
+- `sections.pending`은 작성자가 본인인 작업 지시, 발주, 품질 검사, 출하 전표를 종류별 최대 4건씩 확인합니다. 미제출과 진행 중인 문서를 번갈아 조회하고, 진행 중인 생산과 입고 건은 잔량이나 입고율 근거가 있어야 표시합니다. 품목은 제출 절차가 없어 제외합니다.
+- 두 영역의 `items`는 문서 분류와 번호, 상태, 근거, 기한, 우선순위, 권장 업무를 담습니다. `limited`는 열람 또는 지원 범위 제한, `more`는 조회 한도 초과, `error`는 영역별 조회 실패입니다. 한도가 적용될 때의 건수와 정렬은 조회 범위 기준입니다. ERP 세션이 만료되면 전체 요청이 401로 끝납니다.
+- 변경 요청은 기존 `/change-requests`와 `/change-requests/summary`에서 별도로 조회합니다. 조회 요청은 원본과 배정을 변경하지 않습니다.
+- `GET /home/inbox/page?section=assignments|pending`은 한 영역을 다시 읽습니다. `pending`은 `team`에 생산·구매·품질·영업 중 하나를 선택할 수 있습니다. 응답의 `next`를 같은 조건의 `cursor`로 전달하세요. 매번 권한과 업무 상태를 확인합니다. 목록이 바뀌면 첫 화면부터 새로고침하세요.
+- `POST /home/assignments/complete`는 사내 로그인에서만 지원합니다. 개인 목록의 `team`, `number`, `todos` 중 한 건의 `todo_id`와 `version`, 명시적인 `confirmed=true`가 필요합니다. 원본·배정·버전을 확인한 뒤 ToDo 한 건만 완료하고 ERP 상태를 다시 확인합니다. 변경된 버전은 409로 거부합니다.
+- `POST /home/assignments/check`는 같은 네 식별 필드를 받아 ERP 상태를 다시 확인합니다. 확인할 때는 `confirmed`를 보내지 않습니다. 응답이 불확실하면 완료 요청 재전송 전에 이 경로를 사용하세요.
+- `GET /home/assignments/history`는 최근 30일 동안 본인이 완료를 요청했고 현재도 확인 가능한 최대 10건을 반환합니다. 감사 기록 전체 열람 권한은 부여하지 않습니다. [직원 안내](employee-inbox.md)를 참고하세요.
+- `GET /audit-logs/pilot-report?days=7`은 사내 감사 담당자 전용입니다. `7` 또는 `30`일의 감사 이벤트 횟수를 집계하며 최근 200건 제한을 적용하지 않습니다. [해석 기준](pilot-report.md)을 참고하세요.
+
+## 배포 모드
+
+등록자와 승인자 분리를 켜면 `/auth/mode`에 `separate_approval=true`가 추가됩니다. 본인이 등록했거나 등록자를 식별할 수 없는 경우 해당 요청 정보에 `decision_restricted=true`가 표시되고 승인·거절·재반영은 403으로 거부됩니다. 이 값이 없어도 ERP 권한·부서와 조회 전용 정책은 별도로 확인합니다.
+
+사내 ERP 조회 전용이면 `/auth/mode`와 로그인한 사용자 정보에 `erp_read_only=true`가 추가됩니다. 배정 완료와 변경 요청 승인·거절·재반영은 403으로 차단합니다. 문서 접수, 변경 제안, 내부 감사 기록은 계속 저장합니다.
+
+전용 가상 회사 환경은 `/auth/mode`에 `showcase=true`를 추가합니다. `POST /api/showcase/login`은 로컬 전용 화면 서버에서만 제공하며 허용된 가상 역할 키를 일반 ERP 로그인으로 연결합니다. 사내 API나 사내 배포용 웹에는 이 경로가 없습니다.
+
+## 부서별 업무 문서와 에이전트
+
+- `GET /search?q=PUR-ORD&team=구매`는 문서 번호와 해당 업무의 관련 필드를 검색합니다. `q`는 2~80자이며 % 문자는 제외합니다. `team`을 생략하면 기존 12개 ERP 유형과 성적서도 찾습니다. 유형별 최대 5건을 반환하며 `limited`는 건수 제한, `unavailable`은 일부를 확인하지 못한 유형입니다. 사내 모드에서는 5개 부서 시작 문서를 목록과 원본에서 모두 확인한 경우에만 `items[].team`과 문서 번호 `name`을 반환합니다. [업무별 검색어](employee-inbox.md)를 참고하세요.
+- `GET /workcases/documents?team=구매&q=PUR-ORD&offset=0`은 ERP에서 목록과 원본을 모두 열 수 있는 문서 번호를 `numbers`로 반환합니다. `q`는 문서 번호 검색어이며 최대 100자입니다. 원본 조회에서 제외한 항목이 있으면 `limited`가 참입니다. `more`가 참이면 현재 `offset`에 `page_size`(24)를 더해 다음 페이지를 조회합니다.
+- `GET /workcases/flow?team=구매&number=PUR-ORD-2026-00001`은 `team`, `number`, `steps`를 반환합니다. 설계는 품번, 생산은 작업 지시, 구매는 발주서, 품질은 검사 기록, 영업은 출하 전표 번호를 사용합니다.
+- `GET /workcases/original`은 기준 문서의 `team`, `number`와 선택 단계의 `index`(0부터 시작), `kind`, `step_number`를 함께 받습니다. 개인 로그인 환경에서 현재 흐름과 ERP 인쇄 권한, 인쇄본의 문서 번호를 재확인합니다. 일치한 본문만 `print`에 반환하고 응답은 캐시하지 않습니다. 제출 전 검사처럼 인쇄가 허용되지 않는 단계는 제외합니다.
+- 각 단계의 `via`는 연결 근거, `facts`는 확인된 값, `action`은 다음 업무입니다. `state`는 확인(`confirmed`), 검토 필요(`attention`), 미확인(`unknown`), 조회 제한(`limited`)을 구분합니다. 제한된 단계의 문서 번호는 반환하지 않습니다.
+
+선택한 문서의 질문은 `POST /agent/chat`으로 보냅니다. `workcase`는 `mode`가 `erp` 또는 `auto`일 때 사용합니다. LOT, 선택 노드, 연결선, 검사 실행 ID와 함께 지정할 수 없습니다.
+
+~~~json
+{"mode":"erp","question":"입고 수량과 잔량을 알려줘","workcase":{"team":"구매","number":"PUR-ORD-2026-00001"},"history":[]}
+~~~
+
+서버는 질문마다 ERP 문서와 열람 범위를 다시 확인합니다. 읽기 전용 답변의 NDJSON 이벤트에서 `case_focus`는 근거가 된 단계의 배열 인덱스입니다. 0부터 시작하며 현재 문서의 흐름도에서만 사용합니다. ERP 원본 조회에 실패하면 기존 대화나 모델로 값을 보충하지 않습니다.
 
 ## 부서와 연결선 설명
 
@@ -94,6 +144,8 @@ POST /agent/chat에서 mode는 erp, history는 빈 배열로 보냅니다. 부�
 | POST | `/agent/runs` | 성적서 PDF `file` 또는 시연 전용 `sample` → 검사 후 변경 제안이 있을 때 승인 대기 | 구현됨 |
 | GET | `/agent/runs/{run_id}` | 실행 단계·추출값·근거·판정·영향 | 구현됨 |
 | GET | `/change-requests` | 변경 요청 목록 | 구현됨 |
+| GET | `/change-requests/summary` | 현재 계정의 대기·재확인·반영 건수 | 구현됨 |
+| GET | `/change-requests/{id}` | 변경 요청 상세 | 구현됨 |
 | POST | `/change-requests/{id}/approve` | `{by, reason, review_version?}` → 영향 재확인 또는 승인·반영 | 구현됨 |
 | POST | `/change-requests/{id}/reject` | `{by, reason}` 사유 필수 | 구현됨 |
 | POST | `/change-requests/{id}/recover` | 부분 반영·반영 확인 필요 상태에서 사유 `reason` 필수. 시연 인증이 꺼져 있으면 `by`도 필수 | 구현됨 |

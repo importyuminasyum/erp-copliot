@@ -2,7 +2,7 @@
 import re
 
 from .measurement import TOKEN, UNITS, interval, measurement, number, unit as normalize_unit, units_in
-from .rules import VERDICT
+from .rules import CONCLUSION, OVERALL, VERDICT
 
 
 def _spec(spec: str) -> tuple[str, float] | None:
@@ -40,7 +40,20 @@ def norm(name: str) -> str:
     return ALIASES.get(k, k)
 
 
-def _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict):
+def _matches_overall(raw: str, evidence: dict, verdict: str) -> bool:
+    """종합 판정의 다른 표기는 원문 전체 행에서 그대로 확인한 경우에만 대조한다."""
+    if raw == verdict:
+        return True
+    source = evidence.get("doc_overall")
+    if not raw or not source or evidence.get("overall_conflicts"):
+        return False
+    quote = source.get("quote", "").strip()
+    match = OVERALL.fullmatch(quote) or CONCLUSION.fullmatch(quote)
+    token = raw.strip().lower()
+    return bool(match and match[1].lower() == token and VERDICT.get(token) == verdict)
+
+
+def _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict, matches_overall):
     """계산에서 제외된 행도 문서에 불합격으로 표시돼 있으면 사람이 확인한다."""
     reasons = []
 
@@ -54,7 +67,7 @@ def _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict)
     row_sources = {}
     for i, row in enumerate(fields.get("measurements", [])):
         name = row["name"]
-        recorded = VERDICT.get((row.get("doc_verdict") or "").strip().lower())
+        recorded = VERDICT.get(re.sub(r"\s+", "", row.get("doc_verdict") or "").lower())
         result = results.get(i)
         source = locations.get(i) or evidence.get("unverified_rows", {}).get(name)
         row_sources[norm(name)] = source
@@ -68,15 +81,22 @@ def _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict)
             add(f"{name} 항목 판정({recorded})을 수치로 확인할 수 없습니다.", source)
     for source in unmatched:
         add("수치로 확인할 수 없는 불합격 표시가 있습니다.", source)
+    for source in evidence.get("unmatched_holds", []):
+        add("보류 또는 미확정 판정이 있습니다.", source)
+    if verdict != "불합격":
+        for source in evidence.get("hold_actions", []):
+            add("사용 또는 출하 보류 요청을 확인하세요.", source)
+    for source in evidence.get("overall_conflicts", []):
+        add("문서에 서로 다른 종합 판정이 있습니다.", source)
     for name in missing:
         if any(norm(name) == norm(k) for k in unit_conflicts.values()):
             continue
         source = row_sources.get(norm(name))
         add(f"필수 검사 항목 {name}의 측정값과 기준을 확인하세요.", source or evidence.get("item_code"))
     overall = fields.get("doc_overall", "")
-    if overall and verdict in ("합격", "불합격") and overall != verdict:
+    if overall and verdict in ("합격", "불합격") and not matches_overall:
         add(f"문서 종합 판정({overall})과 수치 판정({verdict})이 다릅니다.", evidence.get("doc_overall"))
-    return reasons
+    return list(dict.fromkeys(reasons))
 
 
 def judge(fields: dict, evidence: dict) -> dict:
@@ -150,7 +170,8 @@ def judge(fields: dict, evidence: dict) -> dict:
     else:
         verdict = "합격"
     doc_overall = fields.get("doc_overall", "")
-    review_reasons = _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict)
+    matches_overall = _matches_overall(doc_overall, evidence, verdict)
+    review_reasons = _review_reasons(fields, evidence, results, missing, unit_conflicts, verdict, matches_overall)
     return {
         "verdict": "확인 필요" if review_reasons and verdict == "합격" else verdict,
         "review_reasons": review_reasons,
@@ -159,7 +180,7 @@ def judge(fields: dict, evidence: dict) -> dict:
         "missing_required": missing,
         "unit_conflicts": list(unit_conflicts.values()),
         "doc_overall": doc_overall,
-        "agrees_with_doc": (doc_overall == verdict) if doc_overall else None,
+        "agrees_with_doc": matches_overall if doc_overall and not evidence.get("overall_conflicts") else None,
     }
 
 

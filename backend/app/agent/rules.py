@@ -36,12 +36,20 @@ OPS_AFTER = {"이내": "이하", "이하": "이하", "미만": "미만", "이상
 OPS_BEFORE = {"under": "미만", "≤": "이하", "<=": "이하", "<": "미만", "≥": "이상", ">=": "이상", ">": "초과",
               "max": "이하", "maximum": "이하", "최대": "이하", "min": "이상", "minimum": "이상", "최소": "이상"}
 VERDICT = {"합격": "합격", "불합격": "불합격", "pass": "합격", "fail": "불합격", "ok": "합격", "ng": "불합격",
-           "보류": "보류", "적합": "합격", "부적합": "불합격"}
-OVERALL_LABEL = r"(?:종합\s*판정|결론|최종\s*판정|Overall(?:\s*result)?|Conclusion)"
-OVERALL = re.compile(rf"(?:{OVERALL_LABEL}\s*[:：]?|(?:^|[.!?])\s*판정\s*[:：])\s*(\S+)", re.I | re.M)
-CONCLUSION = re.compile(r"(합격|불합격)(?:으로|이라고)\s*판단")
-VERDICT_WORD = re.compile(r"(?P<visual>외관|\bappearance\b)|불합격|부적합|합격|적합|보류|\b(?:PASS|FAIL|OK|NG)\b", re.I)
-NO_FAILURE = re.compile(r"\s*(?:항목|표시|사례|판정)?\s*[이가은는]?\s*[:：]?\s*(?:없|아님|아니|아닙|0\s*건|시\b|건수)")
+           "보류": "보류", "적합": "합격", "부적합": "불합격", "불량": "불합격", "미판정": "보류",
+           "조건부합격": "보류", "조건부적합": "보류", "판정불가": "보류", "판정대기": "보류", "재검필요": "보류",
+           "미합격": "불합격", "미적합": "불합격", "미실시": "보류", "미검사": "보류", "판정보류": "보류"}
+# 표 안에서 글자가 띄어진 '불 합 격'을 '합격'으로 잘라 읽지 않는다. 다른 행까지 합치지 않는다.
+KOREAN_VERDICTS = "|".join(r"[ \t]*".join(w) for w in sorted(VERDICT, key=len, reverse=True) if not w.isascii())
+VERDICT_TOKEN = rf"(?:(?:{KOREAN_VERDICTS})(?!률|율)|\b(?:PASS|FAIL|OK|NG)\b)"
+OVERALL_LABEL = r"(?:종\s*합\s*판\s*정|결론|최\s*종\s*판\s*정|Overall(?:\s*result)?|Conclusion)"
+OVERALL = re.compile(rf"(?:{OVERALL_LABEL}\s*[:：]?|(?:^|[.!?])\s*판정\s*[:：])\s*({VERDICT_TOKEN})", re.I | re.M)
+CONCLUSION = re.compile(rf"({VERDICT_TOKEN})(?:으로|이라고)\s*판단", re.I)
+VERDICT_WORD = re.compile(rf"(?P<visual>외관|\bappearance\b)|{VERDICT_TOKEN}", re.I)
+NO_FAILURE = re.compile(r"\s*(?:항목|표시|사례|판정|사유|건수|수량)?\s*[이가은는]?\s*[:：]?\s*"
+                        r"(?:없|아님|아니|아닙|0+\s*(?:건|개|EA)|0+(?=\s*$)|시\b)", re.I)
+NEGATED_PASS = re.compile(r"\s*(?:판정)?\s*[이가은는]?\s*(?:아\s*(?:님|니|닙)|하지\s*않)")
+HOLD_ACTION = re.compile(r"(?:사용|출하|출고|투입)[을를]?[ \t]*보[ \t]*류(?=해|하|할)")
 NUM = re.compile(rf"(?<![\w#.,/+-])({TOKEN})(?![\w/-]|[.,]\d)")
 # '기준'을 뜻하는 단어. 뒤에 이하/이상이 없으면 상한으로 본다 (백래시·로스트 모션은 작을수록 좋은 항목)
 LIMIT_WORDS = r"(?:limit|spec(?:ification)?|tolerance|기준치|기준|규격|허용치|허용|상한)"
@@ -80,21 +88,30 @@ def _numbers(seg: str, default_unit: str) -> list[dict]:
     return out
 
 
-def _item_verdict(seg: str, *, has_item=True) -> tuple[str, bool]:
-    """수치 항목 뒤 첫 판정만 귀속한다. 뒤이은 외관·기타 항목의 불합격은 별도 검토한다."""
+def _read_verdict(raw: str, tail: str) -> str:
+    value = VERDICT[re.sub(r"\s+", "", raw).lower()]
+    if value == "합격":
+        return "보류" if NEGATED_PASS.match(tail) else value
+    return "" if NO_FAILURE.match(tail) else value
+
+
+def _item_verdict(seg: str, *, has_item=True) -> tuple[str, str]:
+    """수치 항목 뒤 첫 판정만 귀속한다. 뒤이은 외관·기타 항목의 불합격과 보류는 별도 검토한다."""
     recorded = ""
+    # '사용을 보류해 주세요'는 불합격 후 조치 요청이며 검사 판정의 보류와 구분한다.
+    seg = HOLD_ACTION.sub("", seg)
     for word in VERDICT_WORD.finditer(seg):
         if word["visual"]:
             has_item = False
             continue
-        value = VERDICT[word[0].lower()]
-        if value == "불합격" and NO_FAILURE.match(seg, word.end()):
+        value = _read_verdict(word[0], seg[word.end():])
+        if not value:
             continue
         if has_item and not recorded:
             recorded = value
-        elif value == "불합격":
-            return recorded, True
-    return recorded, False
+        elif value in ("불합격", "보류"):
+            return recorded, value
+    return recorded, ""
 
 
 def _to(value: float, unit: str, target: str) -> float:
@@ -245,32 +262,50 @@ def _field(text: str, key: str) -> str:
     return m.group() if m else ""
 
 
-def overall(text: str) -> str:
+def _overall_matches(text: str):
+    """여러 줄에 걸친 종합 판정도 원문 범위를 함께 반환한다."""
     for pat in (OVERALL, CONCLUSION):
-        m = pat.search(text)
-        if m:
-            v = VERDICT.get(m.group(1).strip(".,").lower())
-            if v == "불합격" and NO_FAILURE.match(text, m.end()):
-                continue
-            if v:
-                return v
-    return ""
+        for m in pat.finditer(text):
+            tail = text[m.end():].partition("\n")[0]
+            value = _read_verdict(m[1], tail)
+            if value:
+                yield m, value
+
+
+def overall(text: str) -> str:
+    values = {value for _, value in _overall_matches(text)}
+    return next(iter(values)) if len(values) == 1 else ""
 
 
 def verdict_evidence(pages: list[str]) -> dict:
-    """수치 행에 포함되지 않은 불합격 표시와 종합 판정의 원문 위치를 남긴다."""
+    """수치 행 밖의 판정과 서로 다른 종합 판정의 원문 위치를 남긴다."""
     unmatched = []
-    summary = None
+    holds = []
+    actions = []
+    summaries = {}
     for page_no, page in enumerate(pages, 1):
-        for line in page.splitlines():
-            quote = {"page": page_no, "quote": line.strip()}
-            if overall(line):
-                summary = summary or quote
-                line = CONCLUSION.sub("", OVERALL.sub("", line))
+        for match, value in _overall_matches(page):
+            start = page.rfind("\n", 0, match.start()) + 1
+            end = page.find("\n", match.end())
+            summaries.setdefault(value, {"page": page_no, "quote": page[start:end if end >= 0 else None].strip()})
+        # 종합 판정을 일반 항목으로 두 번 세지 않되, 원문 근거의 행은 유지한다.
+        def blank(m):
+            return re.sub(r"\S", " ", m[0])
+
+        rest = CONCLUSION.sub(blank, OVERALL.sub(blank, page))
+        for original, line in zip(page.splitlines(), rest.splitlines()):
+            quote = {"page": page_no, "quote": original.strip()}
+            if HOLD_ACTION.search(line):
+                actions.append(quote)
             # 첫 구간은 사전 항목 앞의 글, 이후 구간은 각 항목 이름 다음의 글이다.
-            if any(_item_verdict(part, has_item=i > 0)[1] for i, part in enumerate(ALIAS_RE.split(line))):
-                unmatched.append(quote)
-    return {"doc_overall": summary, "unmatched_verdicts": unmatched}
+            for i, part in enumerate(ALIAS_RE.split(line)):
+                _, other = _item_verdict(part, has_item=i > 0)
+                if other:
+                    (unmatched if other == "불합격" else holds).append(quote)
+                    break
+    return {"doc_overall": next(iter(summaries.values())) if len(summaries) == 1 else None,
+            "overall_conflicts": list(summaries.values()) if len(summaries) > 1 else [],
+            "unmatched_verdicts": unmatched, "unmatched_holds": holds, "hold_actions": actions}
 
 
 def extract(pages: list[str]) -> dict:

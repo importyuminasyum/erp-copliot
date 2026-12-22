@@ -1,0 +1,102 @@
+name: erp-copilot-internal
+
+x-build: &build
+  context: ../..
+  dockerfile: deploy/internal/Dockerfile
+
+x-ui-args: &ui-args
+  VITE_COMPANY_NAME: ${INTERNAL_COMPANY_NAME:-사내 업무}
+  VITE_ERP_URL: ${INTERNAL_ERP_WEB_URL:-}
+
+x-api-env: &api-env
+  COPILOT_ENV: production
+  COPILOT_ERP_READ_ONLY: "${INTERNAL_ERP_READ_ONLY:-1}"
+  COPILOT_SEPARATE_APPROVAL: "${INTERNAL_SEPARATE_APPROVAL:-1}"
+  TZ: ${INTERNAL_TZ:-Asia/Seoul}
+  COPILOT_PRODUCTION_DIR: /var/lib/copilot
+  ERP_URL: ${INTERNAL_ERP_URL:?INTERNAL_ERP_URL 설정 필요}
+  COPILOT_TEAM_ROLES: ${INTERNAL_TEAM_ROLES:?INTERNAL_TEAM_ROLES 설정 필요}
+  APPROVER_ROLES: ${INTERNAL_APPROVER_ROLES:?INTERNAL_APPROVER_ROLES 설정 필요}
+  CORS_ORIGINS: ${INTERNAL_CORS_ORIGINS:?INTERNAL_CORS_ORIGINS 설정 필요}
+  COPILOT_PDF_DAYS: ${INTERNAL_PDF_DAYS:-30}
+  LLM_MODE: ${INTERNAL_LLM_MODE:-off}
+  LLM_BASE_URL: ${INTERNAL_LLM_BASE_URL:-}
+  LLM_MODEL: ${INTERNAL_LLM_MODEL:-}
+
+x-runtime: &runtime
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,noexec,size=128m,mode=1777
+
+services:
+  api:
+    <<: *runtime
+    build:
+      <<: *build
+      target: api
+    environment: *api-env
+    volumes:
+      - records:/var/lib/copilot
+    restart: unless-stopped
+    stop_grace_period: 45s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, os, sys
+          from urllib.request import urlopen
+          def get(path):
+              with urlopen("http://127.0.0.1:8001" + path, timeout=3) as r:
+                  return json.load(r)
+          mode = get("/auth/mode")
+          expected = os.environ["COPILOT_ERP_READ_ONLY"] == "1"
+          separate = os.environ["COPILOT_SEPARATE_APPROVAL"] == "1"
+          ready = (get("/health").get("status") == "ok" and mode.get("environment") == "production"
+                   and mode.get("mode") == "erpnext" and not mode.get("showcase")
+                   and mode.get("erp_read_only", False) is expected
+                   and mode.get("separate_approval", False) is separate)
+          sys.exit(0 if ready else 1)
+      interval: 15s
+      timeout: 8s
+      retries: 4
+      start_period: 30s
+
+  web:
+    <<: *runtime
+    build:
+      <<: *build
+      target: web
+      args: *ui-args
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true
+    ports:
+      - host_ip: 127.0.0.1
+        target: 8080
+        published: "${INTERNAL_PORT:-18750}"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 3 -O /dev/null http://127.0.0.1:8080/ && wget -q -T 3 -O /dev/null http://127.0.0.1:8080/api/health"]
+      interval: 15s
+      timeout: 8s
+      retries: 4
+
+  # 명시적으로 실행할 때만 같은 환경과 화면 빌드를 확인한다.
+  check:
+    <<: *runtime
+    profiles: [tools]
+    build:
+      <<: *build
+      target: check
+      args: *ui-args
+    environment: *api-env
+    volumes:
+      - records:/var/lib/copilot
+
+volumes:
+  records:

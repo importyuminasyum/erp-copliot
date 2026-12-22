@@ -12,17 +12,15 @@ export function traceLayout(g: Trace, selected: string | null) {
     parents.get(e.target)!.push(e.source)
     children.get(e.source)!.push(e.target)
   }
-  // 선택한 품목의 상위 경로와 하위 경로를 따로 추적해 다른 조립 분기를 제외한다.
-  const related = new Set<string>()
-  if (selected) {
-    for (const links of [parents, children]) {
-      const seen = new Set([selected])
-      for (const id of seen) {
-        related.add(id)
-        for (const neighbor of links.get(id) ?? []) seen.add(neighbor)
-      }
+  const visit = (links: Map<string, string[]>) => {
+    const seen = new Set(selected ? [selected] : [])
+    for (const id of seen) {
+      for (const neighbor of links.get(id) ?? []) seen.add(neighbor)
     }
+    return seen
   }
+  const upstream = visit(parents), downstream = visit(children)
+  const related = new Set([...upstream, ...downstream])
   const byLevel = new Map<number, Trace['nodes']>()
   for (const node of g.nodes) {
     if (!byLevel.has(node.level)) byLevel.set(node.level, [])
@@ -50,7 +48,22 @@ export function traceLayout(g: Trace, selected: string | null) {
   for (const id of shippedPath) {
     for (const parent of parents.get(id) ?? []) shippedPath.add(parent)
   }
-  return { rows, tallest, related, shippedPath, byLevel }
+  // 공급사 선택 시 고객까지 이어진 가지만 표시한다. 출하 증빙이 없으면 생산 경로를 유지한다.
+  const customerOnly = selected?.startsWith('supplier:') &&
+    g.nodes.some(n => n.kind === 'customer' && related.has(n.id))
+  const pathNode = (id: string) => !selected || (related.has(id) && (!customerOnly || shippedPath.has(id)))
+  // 양 끝이 모두 관련 노드여도 선택한 모듈을 우회하는 LOT → 완제품 직행선은 제외한다.
+  const pathEdge = (from: string, to: string) => !selected || (pathNode(from) && pathNode(to) &&
+    ((upstream.has(from) && upstream.has(to)) || (downstream.has(from) && downstream.has(to))))
+  return { rows, tallest, related, shippedPath, byLevel, pathNode, pathEdge }
+}
+
+// 분기마다 생산이 끝나는 단계가 다르다. 출력 목록이 없는 이전 저장본만 마지막 단계로 판단한다.
+export function traceOutputIds(flow: Flow) {
+  if (flow.outputs) return new Set(flow.outputs.map(o => o.id))
+  const levels = flow.stages.filter(s => s.id.startsWith('level'))
+  const last = levels[levels.length - 1]
+  return new Set(flow.trace?.nodes.filter(n => n.kind === 'unit' && last?.id === 'level' + n.level).map(n => n.id))
 }
 
 // 입고 기록의 공급사마다 현재 LOT에 연결한다. 같은 LOT 안의 개별 제품 출처는 구분하지 않는다.

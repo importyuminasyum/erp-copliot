@@ -1,6 +1,7 @@
 import { lotStatus } from './lotStatus'
 import { traceLayout } from './traceLayout'
 import LotPicker from './LotPicker'
+import LookupError from './LookupError'
 import { useEffect, useMemo, useState } from 'react'
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react'
 import { getImpact, REPLAY } from './api'
@@ -38,7 +39,7 @@ function ColumnHead({ data }: NodeProps<Node<{ text: string }>>) {
 const nodeTypes = { card: Card, head: ColumnHead }
 
 function layout(g: Impact, selected: string | null): { nodes: Node<Data | { text: string }>[]; edges: Edge[] } {
-  const { related, byLevel, rows, shippedPath } = traceLayout(g, selected)
+  const { related, byLevel, rows, shippedPath, pathEdge } = traceLayout(g, selected)
   const nodes: Node<Data | { text: string }>[] = COLUMN_NAMES.slice(0, byLevel.size).map((text, i) => ({
     id: `head:${i}`, type: 'head', position: { x: i * COL_W, y: -56 }, data: { text }, selectable: false,
   }))
@@ -54,6 +55,7 @@ function layout(g: Impact, selected: string | null): { nodes: Node<Data | { text
   }
   const edges: Edge[] = g.edges.map((e) => {
     const hot = shippedPath.has(e.target) || e.target.startsWith('customer:')
+    const lit = pathEdge(e.source, e.target)
     const stroke = hot ? '#c2410c' : selected ? '#315acb' : '#8497b2'
     const strokeWidth = selected ? 2.4 : hot ? 2 : 1.6
     return {
@@ -61,11 +63,11 @@ function layout(g: Impact, selected: string | null): { nodes: Node<Data | { text
       id: `${e.source}->${e.target}`,
       source: e.source,
       target: e.target,
-      animated: hot && (!selected || (related.has(e.source) && related.has(e.target))),
+      animated: hot && lit,
       style: {
         stroke,
         strokeWidth,
-        opacity: selected && !(related.has(e.source) && related.has(e.target)) ? 0.16 : 1,
+        opacity: lit ? 1 : 0.16,
       },
     }
   })
@@ -78,6 +80,7 @@ export default function ImpactView({ batch, initialNode, onBatch, onSource }: { 
   const [err, setErr] = useState<string | null>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [input, setInput] = useState(batch)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -94,13 +97,13 @@ export default function ImpactView({ batch, initialNode, onBatch, onSource }: { 
         if (initialNode && data.nodes.some(n => n.id === initialNode)) setSel(initialNode)
         onSource(source)
       })
-      .catch(() => {
+      .catch(e => {
         if (!active) return
         setG(null)
-        setErr(REPLAY ? '녹화된 영향 경로가 없어요. LOT 찾기에서 시연용 번호를 선택하세요.' : `LOT ${batch}를 조회할 수 없어요. 번호와 ERP 연결을 확인하세요.`)
+        setErr(e.message)
       })
     return () => { active = false }
-  }, [batch, initialNode, onSource])
+  }, [batch, initialNode, onSource, retry])
 
   const flow = useMemo(() => (g ? layout(g, sel) : null), [g, sel])
   const selected = g?.nodes.find((n) => n.id === sel)
@@ -142,7 +145,8 @@ export default function ImpactView({ batch, initialNode, onBatch, onSource }: { 
           </div>
         )}
       </div>
-      {err && <p className="error">{err}</p>}
+      {err && (batch ? <LookupError message={err} onRetry={() => setRetry(n => n + 1)}
+        hasRecording={batch === 'R-2411-07' || batch === 'R-2412-03'} /> : <p className="muted">{err}</p>)}
       {!err && !g && <div className="panel muted" role="status">영향 경로를 불러오는 중…</div>}
       {g && flow && (
         <div className="split">
