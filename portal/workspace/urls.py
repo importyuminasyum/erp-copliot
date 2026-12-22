@@ -1,10 +1,13 @@
 from django.conf import settings
 from django.urls import path
-from . import views, assistant, sheets, products
+from . import views, assistant, sheets, products, conversion
 
 urlpatterns = [
     path("products/", products.search),
     path("products/history/", products.history),
+    path("agent/convert/read/", conversion.recognize),
+    path("agent/convert/export/", conversion.export),
+    path("agent/convert/sample/", conversion.sample),
     path("agent/sheets/", sheets.convert),
     path("agent/file/", assistant.attachment),
     path("agent/chat/", assistant.chat),

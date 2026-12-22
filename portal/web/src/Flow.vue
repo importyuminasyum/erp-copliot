@@ -62,7 +62,7 @@ onMounted(load)
     </div>
     <RouterLink v-if="session.mode!=='local'&&!all&&(number||route.query.lot)" to="/flow?all=1">전체 업무 흐름</RouterLink>
     <RouterLink v-if="session.mode!=='local'&&(number||route.query.lot||route.query.ecn)" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
-  <ProductSearch v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn" :dim="dim" @active="productActive=$event"/>
+  <ProductSearch v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn" :dim="dim" @active="productActive=$event" @dimension="dim=$event"/>
   <template v-if="!productActive">
   <Engineering v-if="session.mode==='local'||(route.query.ecn && session.mode==='showcase')"/>
   <div v-else-if="!number&&!route.query.lot" class="card find-panel">

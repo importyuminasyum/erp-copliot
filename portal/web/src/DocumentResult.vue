@@ -21,10 +21,14 @@ async function propose(preview){
 <template>
   <Scan v-if="result.pages" :read="result" @updated="emit('updated')"/>
   <template v-if="result.judgment">
-    <h2>{{result.judgment.verdict}}</h2>
-    <p>{{result.fields.doc_no||'문서 번호 미확인'}} · {{result.fields.lot_no||'LOT 미확인'}}</p>
+    <div class="inspection-head" :class="{failed:result.judgment.verdict==='불합격'}">
+      <div><small>성적서 · 규칙 판정</small><h2>{{result.judgment.verdict}}</h2></div>
+      <div><strong>{{result.fields.doc_no||'문서 번호 미확인'}}</strong><small>{{result.fields.item_code||'품번 미확인'}} · {{result.fields.lot_no||'LOT 미확인'}}</small></div>
+      <RouterLink v-if="isERP()&&result.fields.lot_no" :to="{path:'/flow',query:{lot:result.fields.lot_no}}">LOT 영향 경로 →</RouterLink>
+    </div>
     <div v-for="(check,i) in result.judgment.checks" :key="i" class="task">
       <b>{{check.name}}</b> · {{check.measured}} {{check.unit}} · {{!check.grounded?'확인 필요':check.pass?'합격':'불합격'}}
+      <small v-if="check.spec_label">기준 · {{check.spec_label}}</small>
       <small v-if="check.evidence?.quote">{{check.evidence.quote}}</small>
     </div>
     <p v-if="result.judgment.missing_required.length" class="hint">누락 · {{result.judgment.missing_required.join(', ')}}</p>
@@ -46,3 +50,8 @@ async function propose(preview){
   </template>
   <p v-if="error" role="alert">{{error}}</p>
 </template>
+
+<style scoped>
+.inspection-head{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;background:#e9f5f3;color:#095c52;border-radius:12px;padding:12px 16px;margin-block:10px}
+.inspection-head.failed{background:#fff0e9;color:#9e3b14}
+</style>

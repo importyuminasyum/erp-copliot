@@ -13,7 +13,15 @@ import CaseJourney from './CaseJourney.vue'
 import FailureImpact from './FailureImpact.vue'
 
 defineProps({dim:String})
-const emit=defineEmits(['active'])
+const emit=defineEmits(['active','dimension'])
+const spotlight=ref(false),stageRoot=ref(),expandButton=ref()
+function toggleStage(value){
+  spotlight.value=value
+  nextTick(()=>{
+    if(value){stageRoot.value.scrollTop=0;stageRoot.value.focus()}
+    else expandButton.value?.focus({preventScroll:true})
+  })
+}
 const route=useRoute(),router=useRouter()
 const failure=ref(null)
 let previousScroll=0
@@ -92,10 +100,12 @@ function openEvidence(doc,number){
   preview.value=selected.value.batchUrl
 }
 function showRequest(number){
+  if(spotlight.value)toggleStage(false)
   const row=docs.value.find(d=>d.origin==='simulated'&&d.number===number)
   if(row)open(row)
 }
 function showDrawing(){
+  if(spotlight.value)toggleStage(false)
   const d=docs.value.find(row=>row.label==='첨부'&&row.title===history.value.drawing_demo?.file&&row.preview)
   if(d){
     open(d)
@@ -103,6 +113,7 @@ function showDrawing(){
   }
 }
 function shipmentFor(serial){
+  if(spotlight.value)toggleStage(false)
   shipmentFocus.value=serial
   switchPath(true)
 }
@@ -302,7 +313,15 @@ async function open(d){
 
 <template>
   <FailureImpact v-if="failure" :inline="!!history" :measurement="failure" :dim="dim" @close="closeImpact"/>
-  <section v-show="!failure" class="product-search" aria-label="제품 이력 검색">
+  <section ref="stageRoot" v-show="!failure" class="product-search" :class="{spotlight}" aria-label="제품 이력 검색"
+    tabindex="-1" @keydown.esc="spotlight&&toggleStage(false)">
+    <div class="present-bar" v-if="spotlight">
+      <div><small>ERP COPILOT · 변경 이력</small><h2>{{history.name}} · 설계 변경부터 출하까지</h2></div>
+      <div class="line">
+        <button v-for="view in ['2D','3D']" :key="view" :class="{active:dim===view}" @click="emit('dimension',view)">{{view}}</button>
+        <button @click="toggleStage(false)">발표 종료</button>
+      </div>
+    </div>
     <form class="lookup" @submit.prevent="search">
       <strong>제품 통합 검색</strong>
       <select aria-label="검색 항목" v-model="kind" @change="reset(false)">
@@ -312,6 +331,7 @@ async function open(d){
         placeholder="제품명, 품번, ECN No., ECR No., LOT, 시리얼 번호">
       <button class="primary" :disabled="!!busy">이력 검색</button>
       <button type="button" v-if="results||error||busy" @click="reset()">검색 해제</button>
+      <RouterLink v-if="demoMode&&!results" class="button" :to="{path:'/flow',query:{productSearch:'JM-3',release:'1',view:dim.toLowerCase()}}">JM-3 설계 변경 → 출하</RouterLink>
       <button type="button" v-if="demoMode&&!results" class="case-start" @click="example">NIST 실측 + 가상 제품 보기</button>
       <RouterLink v-if="demoMode&&!results" :to="{path:'/measurements',query:{characteristic_status:'FAIL'}}">NIST 불합격 보기 →</RouterLink>
       <small v-if="choice?.dataset==='nist-case'">시연용 제품 이력입니다. 실제 측정값과 가상 문서는 오른쪽에서 출처별로 볼 수 있습니다.</small>
@@ -348,6 +368,10 @@ async function open(d){
           </button>
           <button v-if="batch||paths.length" :class="{primary:showPath}" :aria-pressed="showPath" @click="switchPath(true)">{{batch?'LOT':'부품 투입'}} → 완제품 → 고객</button>
           <button :class="{primary:!showPath&&!releaseView}" :aria-pressed="!showPath&&!releaseView" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
+        </div>
+        <div class="release-tools" v-if="history.drawing_demo&&releaseView&&!spotlight">
+          <button ref="expandButton" class="primary" @click="toggleStage(true)">발표 보기</button>
+          <RouterLink to="/agent?work=ecr">AI 에이전트로 설명 보기 →</RouterLink>
         </div>
         <DrawingRelease v-if="history.drawing_demo&&releaseView" :demo="history.drawing_demo" :dim="dim" :focus-run="String(route.query.run||'')" @request="showRequest" @drawing="showDrawing" @shipment="shipmentFor"/>
         <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
@@ -470,6 +494,24 @@ async function open(d){
 .source.nist{color:#03624f;background:#d6f6ea}
 .connections .history-list{max-height:32vh}
 
+.release-tools{display:flex;align-items:center;gap:14px;margin:12px 0;flex-wrap:wrap}
+.release-tools button{min-height:34px;padding:6px 12px}
+.product-search.spotlight{position:fixed;inset:0;z-index:90;overflow:auto;background:#0b2135;padding:0 clamp(12px,4vw,72px) 24px;outline:none;margin:0}
+:global(body:has(.spotlight)){overflow:hidden}
+.present-bar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;color:white;max-width:1420px;margin:0 auto;padding:17px 0}
+.present-bar small{color:#8de2d3;font-size:12px;letter-spacing:1px}
+.present-bar button{background:#173b52;border-color:#376078;color:white}
+.present-bar button.active{background:#a2e9da;color:#102b42}
+.spotlight>:not(.present-bar,.resizable),.spotlight .product-map>:not(.release-path){display:none}
+.spotlight :deep(.resizable){display:block;max-width:1420px;margin:0 auto}
+.spotlight :deep(.primary-pane){position:static;max-height:none;overflow:visible}
+.spotlight :deep(.side-pane),.spotlight :deep(.divider){display:none}
+.spotlight :deep(.release-path){font-size:16px}
+.spotlight :deep(.release-path .world){max-height:49vh}
+.spotlight :deep(.release-path .path button){padding:20px 14px;font-size:17px}
+.spotlight :deep(.release-path .runs span),.spotlight :deep(.release-path .path small){font-size:15px}
+@media(min-width:1000px){.spotlight :deep(.release-path .request){float:right;width:45%;margin:0 0 8px 15px}
+.spotlight :deep(.runs){clear:both}}
 .product-search{margin-bottom:15px;overflow-wrap:anywhere}
 .lookup,.matches{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
 .lookup strong{margin-right:6px}

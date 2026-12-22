@@ -15,6 +15,9 @@ function clear(){focus.value=bucket.value='';onlyLate.value=onlyOpen.value=false
 const single=computed(()=>data.groups.length===1)
 const overdue=row=>row.progress.days>0
 const matches=row=>(!bucket.value||row.progress.state===bucket.value||row.progress[bucket.value])&&(!onlyLate.value||overdue(row))&&(!onlyOpen.value||row.can_open)
+const priorities=computed(()=>filtered.value.flatMap(group=>group.rows
+  .filter(row=>matches(row)&&overdue(row)).map(row=>({row,team:group.team})))
+  .sort((a,b)=>b.row.progress.days-a.row.progress.days).slice(0,3))
 const model=computed(()=>{
   const areas={설계:'design',구매:'supply',품질:'quality',생산:'product',영업:'sales'}
   const nodes=filtered.value.flatMap(g=>g.rows.filter(matches).map(row=>({
@@ -71,6 +74,14 @@ function page(offset){
     <small>현재 페이지의 완료율 · 중지·취소 {{data.metrics.excluded}}건과 미확인 {{data.metrics.unknown}}건 제외 · 원본은 ERP 권한 기준 <span v-if="data.published">· 공통 목록 {{data.published}}</span></small>
     <p v-if="data.warning" class="hint">{{data.warning}}</p>
     <p v-if="data.tasks_limited" class="hint">일부 배정·인계 정보를 확인할 수 없어 확인된 기한만 집계했습니다.</p>
+    <div class="priorities" v-if="!compact&&priorities.length">
+      <b>먼저 볼 지연 업무</b>
+      <component v-for="{row,team} in priorities" :key="team+row.number" :is="row.can_open?'RouterLink':'span'"
+        :to="row.can_open?link(row):undefined">
+        <strong>{{team}} · {{row.progress.days}}일 경과</strong> {{row.number}}
+        <small>{{row.progress.approval_late?'승인 지연':row.progress.handoff_late?'인계 지연':'기한 경과'}} · {{row.can_open?'문서 확인 →':'목록만'}}</small>
+      </component>
+    </div>
     <HandoffTrail v-if="!compact" :department="single?data.groups[0].team:focus"/>
     <template v-if="dim==='3D'">
       <p v-if="!model.zones.length" class="muted">표시할 문서가 없습니다.</p>
@@ -102,6 +113,11 @@ function page(offset){
   </section>
 </template>
 <style scoped>
+.priorities{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fff6ec;border:1px solid #ecd9c1;padding:9px 13px;border-radius:12px;margin:12px 0}
+.priorities b{color:#823e17;font-size:14px;margin-right:9px}
+.priorities :is(a,span){flex:1 1 200px;padding:2px 12px;border-left:2px solid #e6b786;overflow-wrap:anywhere;font-size:13px}
+.priorities strong{color:#963c16;margin-right:5px}
+.priorities small{font-size:12px}
 .overview.card{padding:16px}
 .overview-title+.summary{margin-top:0}
 @container(min-width:960px){

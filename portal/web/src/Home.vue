@@ -30,6 +30,15 @@ onMounted(load)
       <RouterLink class="button" to="/flow?all=1">전체 업무 흐름</RouterLink>
       <RouterLink class="button" to="/flow?view=3d">3D 흐름</RouterLink>
       <RouterLink class="button primary" to="/agent?today=1">오늘 할 일 묻기 →</RouterLink></div></div>
+  <div class="start-here" v-if="session.mode==='showcase'&&isERP()">
+    <div><p class="eyebrow">ERP COPILOT · 시연</p><h2>문서에서 시작해 제품과 고객까지 추적하세요</h2>
+    <p>시연 ERP의 열람 권한으로 조회합니다. 가상 기록은 별도로 표시됩니다.</p></div>
+    <div class="start-actions">
+      <RouterLink to="/agent?tool=sample"><small>문서 인식</small>성적서 → 엑셀</RouterLink>
+      <RouterLink to="/agent?work=ecr"><small>AI 에이전트</small>JM-3 변경 이력</RouterLink>
+      <RouterLink to="/flow?productSearch=JM-3&release=1&view=3d"><small>업무 가시화</small>출하 경로 보기</RouterLink>
+    </div>
+  </div>
   <ERPReviewStrip v-if="session.mode==='erp'"/>
   <div class="line shortcuts" v-if="isERP()">
     <RouterLink to="/agent?work=late">부서별 미처리·지연 분석 →</RouterLink>
@@ -72,5 +81,12 @@ onMounted(load)
 </template>
 
 <style scoped>
+.start-here{background:#103149;color:white;padding:22px 24px;border-radius:15px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:15px;margin-bottom:20px}
+.start-here p{font-size:13px;color:#b7d3e3;margin:4px 0}
+.start-here .eyebrow,.start-actions small{color:#8ce6d6;font-size:12px}
+.start-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.start-actions a{border:1px solid #406176;border-radius:10px;padding:12px 17px;background:#1b4057;color:white;display:grid;gap:5px}
+.start-actions a:hover{border-color:#8ce6d6;text-decoration:none}
+@media(max-width:670px){.start-here{padding:16px}.start-actions{width:100%;gap:5px}.start-actions a{font-size:13px;padding:10px 8px;word-break:keep-all}}
 .shortcuts{justify-content:start;gap:8px 22px;padding:12px 16px;margin:-4px 0 18px;border-left:4px solid var(--teal);background:white;border-radius:8px;font-size:14px}
 </style>

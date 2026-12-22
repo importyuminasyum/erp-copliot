@@ -1,7 +1,7 @@
 <script setup>
 import {nextTick, onBeforeUnmount, ref, watch} from 'vue'
 import {api} from './api'
-const {url}=defineProps({url:String})
+const {url,localFile}=defineProps({url:String,localFile:File})
 const html=ref(''), photo=ref(''),page=ref(1),total=ref(0),canvas=ref(),message=ref('')
 let seq=0, pdf, task, drawing
 function clear(){
@@ -25,14 +25,14 @@ async function render(n,token=seq){
   drawing=sheet.render({canvas:canvas.value,viewport})
   try {await drawing.promise} catch(e){if(e.name!=='RenderingCancelledException')message.value='페이지를 표시할 수 없습니다.'}
 }
-watch(()=>url,async value=>{
+watch(()=>localFile||url,async value=>{
   const token=++seq
   clear();message.value='원본을 불러오는 중입니다…'
   try{
-    const body=await api(value)
+    const body=value instanceof File?value:await api(value)
     if(token!==seq)return
     if(body.print)html.value=body.print
-    else if(body.type==='application/pdf'){
+    else if(body.type==='application/pdf'||/\.pdf$/i.test(body.name||'')){
       const lib=await import('pdfjs-dist')
       const worker=await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
       lib.GlobalWorkerOptions.workerSrc=worker.default

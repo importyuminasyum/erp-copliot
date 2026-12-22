@@ -7,7 +7,7 @@ import SplitPanel from './SplitPanel.vue'
 import {api,isERP,useLoad,session} from './api'
 
 const route=useRoute()
-const initial=route.query.today?'오늘 할 일':({late:'부서별 지연 현황',requests:'변경 요청 현황',review:'재검사·출하 보류 요청'})[route.query.work]
+const initial=route.query.today?'오늘 할 일':({ecr:'JM-3 ECR부터 출하 고객까지',late:'부서별 지연 현황',requests:'변경 요청 현황',review:'재검사·출하 보류 요청'})[route.query.work]
 const side=ref(''),drawing=ref(null),thread=ref(0),busy=ref(false),panel=ref()
 const {data:history,pending,error,run}=useLoad()
 function refresh(){
@@ -29,7 +29,7 @@ function show(name,row){
         <button :disabled="busy" @click="thread++;show('')">새 대화</button></div>
     </div>
     <SplitPanel>
-      <Chat :key="thread" :initial="!thread && isERP() && typeof initial==='string'?initial:''"
+      <Chat :key="thread" :tool="!thread?String(route.query.tool||''):''" :initial="!thread && isERP() && typeof initial==='string'?initial:''"
         @busy="busy=$event" @preview="show('drawing',$event)" @updated="refresh"/>
       <template #panel>
         <section v-if="side" ref="panel" class="card">
@@ -52,7 +52,8 @@ function show(name,row){
   </div>
 </template>
 <style scoped>
-.single{max-width:980px;margin:auto}
+.single{max-width:1020px;margin:auto}
+.single:has(.convert){max-width:1300px}
 .single :deep(.resizable){display:block}
 .single :deep(.divider),.single :deep(.side-pane){display:none}
 .assistant :deep(.primary-pane){position:static;max-height:none;overflow:visible}

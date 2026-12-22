@@ -270,8 +270,16 @@ def attachment(request):
     suffix = file.name.lower().rsplit(".", 1)[-1]
     if mode == "scan" or (mode == "auto" and suffix in ("jpg", "jpeg", "png")):
         return read_scan(request, file.read())
-    if mode == "compare" or (mode == "auto" and suffix in ("xlsx", "csv", "tsv")):
+    if mode == "compare":
         return compare_upload(request, file)
+    if mode == "auto" and suffix in ("xlsx", "csv", "tsv"):
+        if not hasattr(request, "erp"):
+            return Response({"table_preview":True})
+        compared = compare_upload(request, file)
+        # Unknown layouts still have useful rows. Keep permission and ERP failures visible.
+        if compared.status_code == 422:
+            return Response({"table_preview":True, "notice":"구매 대조 미완료 · " + compared.data["detail"]})
+        return compared
     if suffix != "pdf":
         return Response({"detail": "지원하는 문서 형식인지 확인하세요."}, status=422)
     pages = pdf_pages(file)
@@ -284,7 +292,7 @@ def attachment(request):
             if re.search(r"발주서|발주번호|거래명세|입고전표|납품명세|구매오더|PUR-(?:ORD|PRE)|purchaseorder", header, re.I):
                 return compare_upload(request, file)
             if not re.search(r"백래시|backlash|판정|검사항목", header, re.I):
-                return Response({"detail": "문서 종류를 확인하기 어렵습니다. 첨부의 처리 방식을 선택해 주세요."}, status=422)
+                return Response({"table_preview":True, "notice":"성적서나 구매 문서로 분류되지 않아 표와 원문을 표시합니다."})
     return inspection_result(request, *inspect_pages(pages))
 
 

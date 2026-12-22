@@ -94,10 +94,11 @@ try {
     if(label==='ECR 번호'){
       assert.match(await last.innerText(),/가상 ECR 요청 · ECR-SIM-JM3-001/)
       assert.match(await last.innerText(),/ECN-2611-004/)
-      assert.match(await last.innerText(),/출하 고객을 확인하지 못했습니다/)
+      assert.match(await last.innerText(),/출하 고객 미확인/)
+      assert.equal(await last.locator('.run-evidence').count(),3)
       await last.getByText('3D ECR → 출하 고객').waitFor()
     }
-    console.log(label,(await last.locator('.preserve').innerText()).slice(0,90))
+    console.log(label,(await last.innerText()).slice(0,90))
   }
   assert.match(await last.innerText(),/ECN-2611-004/)
   await snap('product-followups')

@@ -1,9 +1,9 @@
 <script setup>
 import {ref,computed,onMounted,nextTick,watch} from 'vue'
 import {api} from './api'
-const {initial}=defineProps({initial:File})
+const {initial,sourceText}=defineProps({initial:File,sourceText:String})
 const emit=defineEmits(['updated'])
-const target=ref(initial),origin=ref(null),paste=ref(''),method=ref('manual')
+const target=ref(initial),origin=ref(null),paste=ref(sourceText||''),method=ref(sourceText?'paste':'manual')
 const schema=ref(null),selection=ref({}),mapping=ref({}),start=ref(2)
 const busy=ref(false),error=ref(''),preview=ref(null),overwrite=ref(false),result=ref(),done=ref(false)
 const rules=computed(()=>Object.fromEntries(Object.entries(mapping.value).filter(([,v])=>v.from)
