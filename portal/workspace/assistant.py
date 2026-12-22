@@ -15,7 +15,7 @@ from app.agent import guidance, inbox_chat, scans
 from app.agent.business_document import DocumentError
 from app.agent.compare import compare_document
 from .events import record
-from . import drawings
+from . import delivery, drawings
 from .overview import overview
 from .progress import explain as explain_progress
 from .views import compare_upload, employee_view, inspect_pages, inspection_result, pdf_pages, upload
@@ -52,6 +52,7 @@ class Message(serializers.Serializer):
 
 class Question(serializers.Serializer):
     question = serializers.CharField(max_length=600)
+    previous_item = serializers.CharField(max_length=140, required=False, allow_blank=True)
     history = Message(many=True, required=False, max_length=6)
     mode = serializers.ChoiceField(choices=["auto", "general", "guide"], default="auto")
 
@@ -79,7 +80,9 @@ def general(text, history):
 
 
 @employee_view
-def employee_answer(request, text, scope):
+def employee_answer(request, text, scope, previous_item=''):
+    if scope == "delivery":
+        return Response(delivery.answer(request, text, previous_item))
     if scope == "overview":
         data = overview(request)
         return message("ERPNext · 전체 업무 흐름",
@@ -151,6 +154,8 @@ def chat(request):
     body = data.validated_data
     text = body["question"]
     compact = re.sub(r"\s+", "", text)
+    if settings.NIST_ONLY and delivery.TERM.search(compact):
+        return message("NIST · 조회 범위", "실측 전용 모드에서는 납품 여부를 확인할 수 없습니다. ERP 출하 전표와 고객 인수증이 필요합니다.")
     if settings.NIST_ONLY:
         return nist_chat(request, text, compact, body.get("history", []))
     topic = guidance.topic(text)
@@ -174,6 +179,10 @@ def chat(request):
         record(request, "NIST 통합 시연", "제품 이력 확인")
         return message("NIST 실측 · 가상 제품 이력", summary,
                        related={"path": "/flow", "query": {"productSearch": nist_case.CODE}})
+    if not whole and delivery.match(compact, body.get("previous_item")):
+        if not hasattr(request, "erp"):
+            return message("ERP 연결 필요", "납품 여부는 ERP 로그인 후 출하 전표와 고객 인수증을 확인하세요.")
+        return employee_answer(request, text, "delivery", body.get("previous_item", ""))
     if hasattr(request, "erp") and not whole and not drawings.lookup(text):
         term = product_term(text)
         if term:
@@ -196,6 +205,8 @@ def chat(request):
         return message("파일 첨부", "아래 파일 첨부에서 문서를 선택하세요. 성적서는 규칙으로 검사하고 구매 문서는 ERP 전표와 대조합니다.")
     if re.search(r"발주|입고|고객|LOT|재고|생산|출하|매출|승인|결재|인계|ERP|문서|미처리|할일|도면|품번|설계|ECN|ECR|BOM|작업지시|원본", compact, re.I):
         return message("업무 안내", "‘전체 업무 흐름’을 조회하거나 내 업무 질문은 ‘오늘 할 일’, ‘미처리 문서’, ‘최근 작업 도면’처럼 입력하세요. 특정 문서나 LOT는 업무 흐름에서 선택해 질문할 수 있습니다.")
+    if delivery.FOLLOW.fullmatch(compact) or delivery.TERM.search(compact):
+        return message("조회 대상 확인", "확인할 품번이나 문서 번호를 알려주세요. 예를 들어 ‘JM-3 납품 확인’으로 질문하세요.")
     return conversation(request,text,body.get("history", []))
 
 

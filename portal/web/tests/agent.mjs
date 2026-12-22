@@ -32,6 +32,19 @@ try {
   await p.locator('.side-pane canvas').waitFor()
   await snap('unified')
   await btn('닫기').click()
+  await send('최근 도면 파일이랑 납품 완료 됐는지')
+  const last=p.locator('.exchange').last()
+  assert.match(await last.innerText(),/JM-3/)
+  assert.match(await last.innerText(),/출하 전표/)
+  for(const text of ['납품 했어 ?', '어디서 확인해 ?', '조회해줘']){
+    const body=await send(text)
+    assert.equal(body.previous_item,'JM-3')
+    assert.deepEqual(body.history,[])
+    assert.match(await last.innerText(),/ERPNext · 출하 전표/)
+    assert.doesNotMatch(await last.innerText(),/완료했습니다|로컬 Qwen/)
+  }
+  console.log('JM-3 delivery',await last.locator('.answer').innerText())
+  await snap('delivery-check')
   await send('미처리 문서')
   await send('발주서 대조 방법')
   assert.match(await p.locator('.exchange .preserve').last().innerText(),/구매 문서 대조/)
@@ -40,7 +53,7 @@ try {
   await p.locator('.department a.entry').first().waitFor()
   assert(await p.locator('.department .locked').count()>0)
   assert.equal(await p.locator('.department .locked a,.department a.locked').count(),0)
-  assert.equal(await p.locator('.drawing').count(),1)
+  assert.equal(await p.locator('.exchange').filter({has:p.locator('.drawing')}).count(),2)
   console.log('drawings, inbox, guide and overview OK')
   if(process.env.CHECK_MODEL){
     const req=await send('안녕하세요 한 줄로 인사해 줘')

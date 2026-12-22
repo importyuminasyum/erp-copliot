@@ -47,7 +47,12 @@ async function send(example){
       // Keep business records and uploaded content out of the general conversation.
       const history=records.value.filter(m=>m.conversational).slice(-3).flatMap(m=>[
         {role:'user',content:m.q},{role:'assistant',content:m.text.slice(0,2400)}])
-      const result=await api('agent/chat/','POST',{question:q,history,mode:'auto'})
+      const last=records.value.at(-1)
+      const codes=[...new Set((last?.drawings||[]).map(r=>r.item))]
+      const item=last?.delivery_item||(codes.length===1?codes[0]:null)||
+        (last?.products?.length===1?last.products[0].id:null)
+      const result=await api('agent/chat/','POST',{question:q,history,mode:'auto',
+        ...(item?{previous_item:item}:{})})
       await append({...result,q})
     }
   }catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}
@@ -84,6 +89,12 @@ onMounted(()=>{if(initial)send(initial)})
             <b>{{row.title}}</b><small>{{row.parent}} · {{row.description}} · {{row.modified.slice(0,16)}}</small>
             <div class="line"><button v-if="row.preview" @click="emit('preview',row)">원본 보기</button>
               <span v-else>미리보기 미지원</span><RouterLink :to="link(row)">업무 흐름 →</RouterLink></div>
+          </div>
+          <div v-if="m.deliveries?.length" class="evidence-notes">
+            <small>제출된 출하 전표 · 최근 5건까지</small>
+            <RouterLink v-for="r in m.deliveries" :key="r.number" class="task" :to="link(r)">
+              {{r.number}} · {{r.date||'전표일 미기재'}} · {{r.customer||'고객 미기재'}} → 영업 흐름
+            </RouterLink>
           </div>
           <RequestAnswer v-if="m.request_mode" :answer="m"/>
           <RouterLink class="task" v-for="r in m.products" :key="r.dataset+r.id"

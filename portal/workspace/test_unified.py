@@ -31,6 +31,45 @@ class UnifiedAgentTests(TestCase):
     def chat(self,text,**params):
         return self.client.post("/api/agent/chat/",{"question":text,**params},format="json")
 
+    def test_drawing_and_followup_recheck_shipping_evidence(self):
+        docs = {
+            "Item": {"JM-3":{"name":"JM-3"}},
+            "File": {"D":{"name":"D","file_name":"DWG-JM3-RevB.pdf",
+                          "attached_to_doctype":"Item","attached_to_name":"JM-3"}},
+            "Delivery Note": {},
+            "Delivery Note Item": {},
+        }
+        for i, extra in enumerate([{}, {"docstatus":0}, {"docstatus":2}, {"is_return":1},
+                                   {"items":[{"item_code":"JM-30","qty":2}]}, {"items":[{"item_code":"JM-3","qty":0}]}]):
+            dn = f"DN-{i}"
+            docs["Delivery Note"][dn] = {"name":dn,"docstatus":1,"items":[{"item_code":"JM-3","qty":1}],
+                                         "customer":"고객"+str(i), **extra}
+            docs["Delivery Note Item"][dn] = {"name":"line-"+dn,"parent":dn}
+
+        def keys(kind, **kw):
+            return list(docs[kind].values())[kw.get("start",0):]
+        self.erp.get_list.side_effect = keys
+        self.erp.get_doc.side_effect = lambda kind, name: docs[kind][name]
+        first = self.chat("최근 도면 파일이랑 납품 완료 됐는지").json()
+        self.assertEqual(first["drawings"][0]["item"], "JM-3")
+        self.assertEqual(first["delivery_item"], "JM-3")
+        for text in ["납품 했어 ?", "어디서 확인해 ?", "조회해줘"]:
+            r = self.chat(text, previous_item=first["delivery_item"]).json()
+            self.assertEqual([doc["number"] for doc in r["deliveries"]], ["DN-0"])
+            self.assertIn("고객 인수", r["text"])
+            self.assertNotIn("고객1", str(r))
+            self.assertNotIn("완료했습니다", str(r))
+        docs["Delivery Note"]["DN-0"]["docstatus"] = 2
+        self.assertEqual(self.chat("조회해줘", previous_item="JM-3").json()["deliveries"], [])
+        self.erp.get_doc.side_effect = ERPPermissionError("denied")
+        denied = self.chat("JM-3 납품 확인").json()
+        self.assertEqual(denied["deliveries"], [])
+        self.assertNotIn("고객0", str(denied))
+        for text in ["납품 했어 ?", "어디서 확인해 ?", "조회해줘"]:
+            self.assertIn("품번", self.chat(text).json()["text"])
+        with self.settings(NIST_ONLY=True):
+            self.assertIn("실측 전용", self.chat("납품했어?").json()["text"])
+
     def test_drawing_and_preview_recheck(self):
         file = dict(name="FILE",file_name="DWG-JM3-RevB.pdf",file_url="/private/files/DWG-JM3-RevB.pdf",
                     modified="2026-12-21",attached_to_doctype="Item",attached_to_name="JM-3")
