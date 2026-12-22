@@ -4,20 +4,42 @@
 
 **[전환본 설치·실습](portal/README.md)** · [P2 전용 ERP 검증 결과](portal/P2-verification.md) · [팀 개발 방법](CONTRIBUTING.md) · [기존 시연본 `dev`](https://github.com/importyuminasyum/erp-copliot/tree/dev)
 
+## 팀원용 시작 안내
+
+| 목적 | 실행 방법 | 확인할 내용 |
+| --- | --- | --- |
+| 설치 없이 발표 보기 | [오프라인 발표 자료](docs/presentation/ERP-Copilot.html)에서 **Download raw file**을 눌러 저장한 뒤 브라우저로 열기 | 좌우 방향키로 보는 화면 8개와 시연 PDF·XLSX 예시 파일 3개 |
+| 개인 PC에서 기능 실습 | [처음 실행하기](#start-local) | NIST 실측, 2D·3D 흐름, 에이전트, PDF와 엑셀 변환 |
+| 부서별 실제 화면 시연 | [전용 ERPNext 준비 및 연결](portal/README.md#showcase) 후 **품질 승인자** 로그인 | [4분 발표 순서](portal/DEMO.md) · JM-3 변경 요청부터 고객까지 추적 |
+
 기본 실행은 **NIST 실측 전용**입니다. 로그인 직후 전체 흐름이 열립니다. 상단의 **3D 흐름**을 누르면 문서를 먼저 선택하지 않아도 입체 화면으로 이동합니다. 실측 검사와 가공 파일 사이의 시리얼 연결은 검증되지 않아 별도로 집계합니다.
 
 별도 ERPNext 연결 시 **AI 에이전트**에 ‘최근 작업 도면’ 또는 ‘전체 업무 흐름’을 입력하세요. **내 업무 → 전체 업무 흐름**에서도 부서별 진행 상황을 볼 수 있습니다. [통합 대화와 엑셀 사용법](portal/README.md#한-대화창에서-업무-확인하기)을 참고하세요.
 
 ### 이번 전환본의 주요 기능
 
+- **PDF ↔ 엑셀 변환**에서 원문과 추출된 표를 대조하고 수정한 셀을 엑셀 또는 한글 PDF로 저장합니다. 스캔 인식은 별도 설치가 필요합니다.
+- **JM-3 변경 이력**은 ECR 요청 → ECN 승인 → 도면 배포 → 생산 적용 → 출하 고객을 연결합니다. 생산 건을 고르고 **발표 보기**에서 2D와 3D를 전환하세요. `Esc`로 돌아옵니다.
+
 - **업무 흐름**에서 부서별 완료율과 미처리, 승인·인계 지연을 확인하고 2D와 3D로 전환합니다. 제품명·품번·ECN·ECR·LOT·시리얼로 관련 이력을 찾을 수 있습니다.
 - **AI 에이전트**에 “최근 도면 파일이랑 납품 완료 됐는지”를 입력하고 “어디서 확인해?”로 이어서 질문할 수 있습니다. [도면과 출하 근거 확인](portal/README.md#도면과-납품-기록을-함께-확인하기)에는 필요한 ERP 권한과 판정 범위가 정리되어 있습니다.
 - [전용 시연 ERP](portal/README.md#showcase)에서 NIST 원본 불합격 항목을 선택하면 실측 근거와 가상 출하 경로를 구분해 봅니다. 재검사·출하 보류 요청은 별도 승인과 담당 부서 접수를 거치며 시연 요청은 실제 ERP를 변경하지 않습니다.
 - [사내 시험 배포 및 부서별 확인 절차](portal/PILOT.md)는 읽기 전용으로 시작합니다. 부서별 시연 로그인과 실제 ERP 조회에는 ERPNext를 별도로 준비해야 합니다.
 
+<details>
+<summary>발표 화면 미리보기 · JM-3 설계 변경과 출하 이력</summary>
+
+![JM-3의 도면 적용 두 건과 미적용 한 건을 보여 주는 3D 흐름](docs/presentation/JM-3-3D.png)
+
+시연 ERP의 예시 전표와 가상 설계 변경을 연결한 화면입니다. 생산 기준은 승인과 배포 메일 발송까지 끝난 Rev B입니다. Rev A를 사용한 SIM-JM-02는 미적용이며 고객을 확인할 출하 전표가 없습니다.
+
+</details>
+
+<a id="start-local"></a>
+
 ## 처음 실행하기
 
-브랜치 이름은 `feat/django-vue-p0`이며 **P2까지의 구현과 검증 결과**를 포함합니다. Git, Python 3.11, Node.js 24와 npm을 준비하세요. 처음에는 패키지를 내려받을 인터넷 연결이 필요합니다. 기본 로컬 실습에는 Docker, ERPNext 계정, Ollama가 필요하지 않습니다.
+브랜치 이름은 `feat/django-vue-p0`입니다. 저장소 전체를 받으세요. `portal`은 상위 폴더의 공통 모듈도 사용합니다. Git, Python 3.11, Node.js 24와 npm을 준비하세요. 처음에는 패키지를 내려받을 인터넷 연결이 필요합니다. 기본 로컬 실습에는 Docker, ERPNext 계정, Ollama가 필요하지 않습니다.
 
 기존 시연 폴더를 그대로 두려면 상위 폴더에서 아래 두 줄을 실행하세요. 이미 전환본을 받았다면 저장소 루트에서 다음 운영체제별 실행 단계로 넘어갑니다.
 
@@ -45,6 +67,7 @@ py -3.11 portal/start_local.py
 | **전체 흐름**에서 2D와 3D 전환 | Box·Cover·Plate의 초도·입고 검사와 가공 파일 집계 |
 | **제조 실측**에서 `117 Plate Cone` 검색 | NIST 실측 4,229건 중 해당 검사 기록과 공차·원문 판정 |
 | **검토 게시판**에서 실측 기록에 의견 남기기 | 게시글, 댓글, 답글과 해결 상태 |
+| **AI 에이전트 → PDF ↔ 엑셀 변환 → 파일 선택**에서 [시연 PDF](backend/samples/QC-2412-003_재검사_불합격.pdf) 열기 | **1쪽 표 2**에서 백래시 1.4 arcmin 확인 후 엑셀 저장 |
 | **AI 에이전트 → 엑셀 양식 채우기**에서 다른 XLSX나 텍스트 연결 | 셀별 변경 전후와 작성본 다운로드 |
 | **AI 에이전트**에서 ‘Plate 초도 검사’ 입력 | 원본 FAIL 98건과 근거 조회 |
 
@@ -59,7 +82,14 @@ git switch feat/django-vue-p0
 git pull --ff-only origin feat/django-vue-p0
 ```
 
-이후 실행 명령 끝에 `--setup`을 붙여 의존성과 Vue 빌드를 갱신하세요. 예를 들어 Windows는 `py -3.11 portal/start_local.py --setup`입니다. 코드를 수정할 때는 [전환 브랜치에서 개인 작업 브랜치 만들기](CONTRIBUTING.md#portal)부터 진행하세요.
+실행 중인 Django 서버를 종료한 뒤 아래 명령으로 의존성과 화면을 갱신하세요. 전용 ERP를 사용한다면 로컬 서버를 종료한 후 [시연 모드](portal/README.md#showcase)에서 마이그레이션도 실행하세요.
+
+| 환경 | 업데이트 후 로컬 실행 |
+| --- | --- |
+| macOS · Linux | `python3.11 portal/start_local.py --setup` |
+| Windows PowerShell | `py -3.11 portal/start_local.py --setup` |
+
+`--ff-only`가 중단되면 개인 커밋과 원격 이력을 확인하고 작업 브랜치에서 통합하세요. 코드를 수정할 때는 [전환 브랜치에서 개인 작업 브랜치 만들기](CONTRIBUTING.md#portal)부터 진행하세요.
 
 ## 기존 시연본 자료
 
