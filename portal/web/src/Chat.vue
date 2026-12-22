@@ -12,7 +12,7 @@ const {initial}=defineProps({initial:String})
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 // Store only identifiers in this chat. Every follow-up is re-read under the ERP session.
 const focus=ref(null),choices=ref([])
 const followUps=['ECN 번호','ECR 번호','BOM','LOT','생산 이력','출하 고객']
@@ -109,7 +109,13 @@ onMounted(()=>{if(initial)send(initial)})
         <div class="answer">
           <div class="eyebrow">{{m.source}}</div>
           <p v-if="m.text" class="preserve">{{m.text}}</p>
-          <RouterLink v-if="m.product_item" :to="{path:'/flow',query:{productSearch:m.product_item,productId:m.product_item,dataset:'erp'}}">{{m.product_item}} 제품 이력과 연결 문서 →</RouterLink>
+          <div class="line" v-if="m.ecr_path">
+            <RouterLink v-for="view in ['2d','3d']" :key="view"
+              :to="{path:'/flow',query:{productSearch:m.ecr_path.ecr.number,productId:m.product_item,dataset:'erp',release:'1',view}}">
+              {{view.toUpperCase()}} ECR → 출하 고객
+            </RouterLink>
+          </div>
+          <RouterLink v-else-if="m.product_item" :to="{path:'/flow',query:{productSearch:m.product_item,productId:m.product_item,dataset:'erp'}}">{{m.product_item}} 제품 이력과 연결 문서 →</RouterLink>
           <RouterLink v-if="m.related" :to="m.related">{{m.related.path==='/flow'?'전체 흐름':m.related.path==='/processes'?'가공 기록':'관련 실측'}} 보기 →</RouterLink>
           <a v-for="r in m.guide?.references" :key="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{r.name}} ↗ </a>
           <RouterLink class="task" v-for="row in m.inbox_refs" :key="row.team+row.number" :to="link(row)">{{row.team}} · {{row.number}} 흐름도 →</RouterLink>

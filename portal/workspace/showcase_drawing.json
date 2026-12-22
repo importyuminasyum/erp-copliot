@@ -4,6 +4,15 @@
   "drawing": "DWG-JM3",
   "file": "DWG-JM3-RevB_관절모듈_도면.pdf",
   "file_ecn": "ECN-2611-004",
+  "ecr": {
+    "number": "ECR-SIM-JM3-001",
+    "item": "JM-3",
+    "ecn": "ECN-2611-004",
+    "requested_at": "2026-11-04 10:00",
+    "from_team": "영업",
+    "to_team": "설계",
+    "reason": "관절 모듈의 감속기 체결 볼트를 M5에서 M6로 변경 요청"
+  },
   "changes": [
     {"revision":"Rev A","ecn":"ECN-SIM-A","approved_at":"2026-10-01 09:00","sent_at":"2026-10-01 10:00","mail":"SIM-MAIL-01"},
     {"revision":"Rev B","ecn":"ECN-2611-004","approved_at":"2026-11-10 09:00","sent_at":"2026-11-10 14:00","mail":"SIM-MAIL-02"},

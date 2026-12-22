@@ -24,6 +24,14 @@ class ReleaseDemoTests(SimpleTestCase):
             with self.settings(MODE=mode,NIST_ONLY=nist):
                 self.assertIsNone(demo.for_file("JM-3", self.file, "ECN-2611-004"))
 
+    def test_ecr_requires_same_item_change_and_request_before_approval(self):
+        scenario = deepcopy(demo.SCENARIO)
+        self.assertEqual(demo.evaluate(scenario)["ecr"]["number"], "ECR-SIM-JM3-001")
+        for change in [{"item":"JM-30"}, {"ecn":"ECN-2612-007"}, {"requested_at":"2026-11-11 00:00"}]:
+            bad = deepcopy(scenario)
+            bad["ecr"].update(change)
+            self.assertIsNone(demo.evaluate(bad)["ecr"])
+
     def test_effective_only_from_mail_time(self):
         scenario = deepcopy(demo.SCENARIO)
         scenario["runs"][0].update(started_at="2026-11-10 13:59", applied="ECN-SIM-A")

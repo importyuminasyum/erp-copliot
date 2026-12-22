@@ -110,6 +110,49 @@ class ProductTests(TestCase):
         self.erp.denied.add(("File","DWG"))
         self.assertEqual(self.client.get(path, args).status_code, 404)
 
+    @patch("workspace.design_chat.reference", return_value=("ECN-2611-004", ""))
+    def test_simulated_ecr_rechecks_file_ecn_and_only_displays_authorized_shipments(self, ref):
+        self.manufacture()
+        self.erp.add("Item", "JM-3", item_code="JM-3")
+        self.erp.add("File", "DWG", file_name="DWG-JM3-RevB_관절모듈_도면.pdf",
+                     attached_to_doctype="Item", attached_to_name="JM-3")
+        self.erp.docs["Stock Entry Detail","s"]["item_code"] = "JM-3"
+        self.erp.docs["Stock Entry","STE"]["items"][0].update(
+            item_code="JM-3", serial_no="JM3-2428-2,JM3-2428-3,JM3-2428-4")
+        ecr = "ECR-SIM-JM3-001"
+
+        def ask(text):
+            return self.client.post("/api/agent/chat/", {"question":text, "previous_item":"JM-3"}, format="json").json()
+
+        self.assertEqual(self.find(ecr), ["JM-3"])
+        data = self.client.get("/api/products/history/", {"id":"JM-3"}).json()
+        self.assertIn(ecr, data["aliases"]["ecr"])
+        form = next(d for d in data["documents"] if d["number"] == ecr)
+        self.assertEqual(form["origin"], "simulated")
+        self.assertNotIn("preview", form)
+        self.assertIn("ECN-2611-004", form["source"])
+        for q in ["ECR 번호", "JM-3 ECR부터 출하 고객까지", ecr]:
+            result = ask(q)
+            self.assertEqual(result["ecr_path"], data["drawing_demo"])
+            self.assertIn("customer-A", result["text"])
+            self.assertIn("가상 ECR", result["text"])
+        self.erp.denied.add(("Delivery Note","DN-2"))
+        limited = ask("ECR 번호")
+        self.assertNotIn("customer-A", str(limited))
+        self.assertIn("출하 고객 미확인", limited["text"])
+        self.erp.denied.add(("Stock Entry","STE"))
+        self.assertNotIn("S1", str(ask("ECR 번호")["ecr_path"]))
+        with self.settings(MODE="erp"):
+            self.assertNotIn(ecr, str(ask("ECR 번호")))
+            self.assertFalse(self.find(ecr))
+        ref.return_value = ("ECN-OTHER","")
+        self.assertFalse(self.find(ecr))
+        self.assertNotIn(ecr, str(ask("JM-3 ECR 번호")))
+        ref.return_value = ("ECN-2611-004","")
+        self.erp.denied.add(("File","DWG"))
+        self.assertFalse(self.find(ecr))
+        self.assertNotIn("ecr_path", ask("ECR 번호"))
+
     def test_component_agent_and_history_agree(self):
         self.manufacture()
         paths = self.trace()

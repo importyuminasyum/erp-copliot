@@ -186,7 +186,7 @@ def answer(request, text, scope, previous, drawing_name="", previous_drawing="")
         log = read_log(request.erp, sorted({r["item"] for r, _ in files}), {})
         for row, file in files:
             row["release"] = release_status(request.erp, file, row["item"], log)
-            demo = release_demo.for_file(row["item"], file, row["release"]["ecn"])
+            demo = release_demo.for_file(row["item"], file, row["release"]["ecn"], access=access)
             if demo:
                 row["drawing_demo"] = demo
                 row["focus_run"] = focus

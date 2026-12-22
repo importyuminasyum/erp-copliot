@@ -189,7 +189,7 @@ def chat(request):
         return Response(guide(text))
     if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포|출도)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
         return message("업무 안내", "채팅으로 변경을 실행하지 않습니다. 성적서 파일을 첨부해 검사한 뒤 변경 요청에서 승인 절차를 진행하세요.")
-    if design_scope and not delivery.TERM.search(compact) and (not whole or design_scope == "release"):
+    if design_scope and field != "ecr" and not delivery.TERM.search(compact) and (not whole or design_scope == "release"):
         if not hasattr(request, "erp"):
             return message("ERP 연결 필요", "설계 자료와 도면 출도 확인은 ERP 로그인 후 이용하세요.")
         return employee_answer(request, text, design_scope, body.get("previous_item", ""),

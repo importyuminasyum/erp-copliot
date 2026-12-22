@@ -6,33 +6,36 @@ import {useRoute} from 'vue-router'
 import DrawingImpact from './DrawingImpact.vue'
 
 const props=defineProps({demo:Object,dim:String,focusRun:String})
-defineEmits(['drawing','shipment'])
+const emit=defineEmits(['drawing','shipment','request'])
 const initial=props.demo.runs.findIndex(r=>r.id===props.focusRun)
 const index=ref(initial>=0?initial:Math.max(0,props.demo.runs.findIndex(r=>r.status==='미적용')))
-const active=ref('delivery'),panel=ref()
+const active=ref('product'),panel=ref()
 const run=computed(()=>props.demo.runs[index.value])
 const showImpact=ref(useRoute().query.impact==='1')
 function selectRun(i){
   index.value=i
-  active.value='delivery'
+  active.value='product'
   showImpact.value=run.value.status==='미적용'
 }
 function selectNode(id){
   active.value=id
-  if(['product','delivery'].includes(id)&&run.value.status==='미적용')showImpact.value=true
+  if(id==='supply'&&props.demo.ecr)emit('request',props.demo.ecr.number)
+  showImpact.value=id==='product'&&run.value.status==='미적용'
 }
 const date=value=>value?.slice(5)||'기록 없음'
 const nodes=computed(()=>{
-  const r=run.value
+  const r=run.value,req=props.demo.ecr,note=r.delivery
+  const linked=req&&req.ecn===r.expected
   return [
-    ['supply','설계 승인',date(r.approved_at),r.expected||'승인 기록 미확인'],
-    ['material','배포 메일',date(r.sent_at),r.sent_at?'생산팀 발송':'발송 미확인'],
-    ['assembly','기준 도면',r.expected_revision,props.demo.drawing],
-    ['product','생산 착수',r.id,date(r.started_at)],
-    ['delivery','생산 적용',r.applied_revision+' · '+r.status,r.applied||'적용 기록 미확인']
+    ['supply','ECR 요청',linked?req.number:'연결 미확인',linked?req.from_team+' → '+req.to_team:'요청서 확인 필요'],
+    ['material','ECN 승인',r.expected||'승인 미확인',date(r.approved_at)],
+    ['assembly','도면 출도',r.expected_revision,r.sent_at?'메일 '+date(r.sent_at):'발송 미확인'],
+    ['product','생산 적용',r.applied_revision+' · '+r.status,r.id],
+    ['delivery','출하 고객',note?note.customer||'고객 미기재':'출하 미확인',r.output||'완제품 미확인']
   ].map(([id,dept,title,detail],i)=>({
-    id,dept,title,detail,area:id,kind:i<3?'doc':'unit',search:[dept,title,detail].join(' '),
-    status:i===4&&r.status!=='적용'?'issue':'record'
+    id,dept,title,detail,area:id,kind:i<3?'doc':'unit',
+    search:[dept,title,detail,[req?.reason,r.expected,props.demo.drawing,r.applied,note?.number][i]].join(' '),
+    status:i===3&&r.status!=='적용'?'issue':i===4&&!note?'attention':'record'
   }))
 })
 const current=computed(()=>nodes.value.find(n=>n.id===active.value))
@@ -53,11 +56,15 @@ watchPostEffect(()=>{
 </script>
 
 <template>
-  <section ref="panel" class="release-path" aria-label="도면 출도와 생산 적용">
+  <section ref="panel" class="release-path" aria-label="ECR 요청부터 도면 출도와 생산 적용, 출하 고객까지">
     <div class="line">
       <strong>{{demo.drawing}} {{demo.target.revision}} · {{demo.released?'출도 완료':'출도 미확인'}}</strong>
       <small>가상 시연 · {{demo.as_of}} 기준 · 한국 시간</small>
     </div>
+    <p v-if="demo.ecr" class="request">
+      <strong>가상 ECR · {{demo.ecr.number}}</strong> · {{demo.ecr.from_team}} → {{demo.ecr.to_team}} · {{demo.ecr.requested_at}}
+      <br>{{demo.ecr.reason}}
+    </p>
     <p class="summary">{{demo.target.ecn}} · 승인 {{demo.target.approved_at}} → 배포 메일 {{demo.target.sent_at||'미발송'}} · {{demo.target.mail}}</p>
     <div class="standard">
       <b>최신 출도본 {{demo.latest}}</b>
@@ -68,6 +75,7 @@ watchPostEffect(()=>{
               @click="selectRun(i)">
         <strong>{{r.id}} · {{r.status}}</strong>
         <span>기준 {{r.expected_revision}} → 사용 {{r.applied_revision}}</span>
+        <span>{{r.output||'완제품 미확인'}} → {{r.delivery?r.delivery.customer||'고객 미기재':'출하 미확인'}}</span>
       </button>
     </div>
     <div v-if="dim==='2D'" class="path">
@@ -78,7 +86,14 @@ watchPostEffect(()=>{
         <small>{{n.detail}}</small>
       </button>
     </div>
-    <Space v-else linear-path :model="model" :active="active" search-hint="도면·ECN·생산 번호 검색" @pick="selectNode($event.id)"/>
+    <Space v-else linear-path :model="model" :active="active" search-hint="ECR·ECN·도면·생산·고객 검색" @pick="selectNode($event.id)"/>
+    <div class="proof">
+      <strong>{{run.id}} · {{run.started_at}} 착수</strong>
+      <span v-if="run.output">{{run.entry}} → {{run.product}} · {{run.output}}</span>
+      <span v-else>현재 열람 범위에서 일치하는 제조 전표 미확인</span>
+      <span v-if="run.delivery">→ {{run.delivery.number}} · {{run.delivery.date}} · {{run.delivery.customer||'고객 미기재'}}</span>
+      <span v-else>→ 출하 고객 미확인</span>
+    </div>
     <DrawingImpact v-if="showImpact&&run.status==='미적용'" :key="run.id" :run-id="run.id" @close="showImpact=false"/>
     <div v-else class="review" :class="{miss:run.status!=='적용'}">
       <b>{{current.dept}} · {{current.title}} · {{current.detail}}</b>
@@ -91,7 +106,7 @@ watchPostEffect(()=>{
       <button @click="$emit('drawing')">도면 원본 보기</button>
       <button v-if="run.output" @click="$emit('shipment',run.output)">{{run.output}} 출하 경로 →</button>
     </div>
-    <small>도면은 시연 ERP 첨부입니다. 승인·메일·생산 적용은 가상 기록이며 실제 발송과 ERP 변경은 없습니다.</small>
+    <small>ECR·승인·메일·생산 적용은 가상 기록입니다. 도면과 제조·출하 전표는 시연 ERP의 열람 범위에서 확인합니다.</small>
   </section>
 </template>
 
@@ -99,6 +114,10 @@ watchPostEffect(()=>{
 .release-path{container-type:inline-size;font-size:14px;overflow-wrap:anywhere}
 .release-path .line{margin:10px 0}
 .release-path .line strong{font-size:17px}
+.request,.proof{background:#f2f6fa;border-radius:9px;padding:9px 12px;line-height:1.55}
+.request{margin:8px 0}
+.proof{display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.proof strong,.request strong{color:#075f66}
 .summary{margin:6px 0 12px;line-height:1.5}
 .standard,.review{border-radius:9px;background:#edf7f5;padding:10px 12px;color:#095c52}
 .standard{display:flex;gap:5px 14px;flex-wrap:wrap;align-items:center}
@@ -108,12 +127,15 @@ watchPostEffect(()=>{
 .runs span{font-size:13px}
 .runs button[aria-pressed=true],.path button[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor;background:#ebf8f6;color:#06675f}
 .path{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
-.path button{position:relative;padding:13px 9px;align-content:start}
+.path button{position:relative;min-width:0;grid-template-columns:minmax(0,1fr);padding:13px 9px;align-content:start}
 .path button+button:before{content:'→';position:absolute;left:-17px;top:40%;color:#137671}
 .release-path .miss,.release-path button.miss[aria-pressed=true]{background:#fff1eb;color:#992e20;border-color:#d06b56}
 .review{margin:10px 0;line-height:1.5}
 .analyze{font-size:13px;min-height:30px;margin:4px 5px;padding:5px 9px;color:#902e1c;border-color:#e3ae97}
 .review p{margin:4px 0 0}
+@container(max-width:790px){
+  .path button{font-size:13px;padding:9px 5px}
+}
 @container(max-width:630px){
   .runs,.path{grid-template-columns:1fr}
   .runs button,.path button{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:8px}

@@ -91,6 +91,10 @@ function openEvidence(doc,number){
   selected.value=evidenceRow(doc,number)
   preview.value=selected.value.batchUrl
 }
+function showRequest(number){
+  const row=docs.value.find(d=>d.origin==='simulated'&&d.number===number)
+  if(row)open(row)
+}
 function showDrawing(){
   const d=docs.value.find(row=>row.label==='첨부'&&row.title===history.value.drawing_demo?.file&&row.preview)
   if(d){
@@ -163,7 +167,8 @@ async function choose(item){
       shipmentFocus.value=String(route.query.shipmentSerial||'')
       if(data.drawing_demo&&!shipmentFocus.value&&!route.query.documentId){
         const direct=route.query.release==='1'&&route.query.productSearch===q.value
-        const byChange=item.matches.some(m=>m.kind==='ecn'&&m.value===data.drawing_demo.target.ecn)
+        const byChange=item.matches.some(m=>(m.kind==='ecn'&&m.value===data.drawing_demo.target.ecn)||
+          (m.kind==='ecr'&&m.value===data.drawing_demo.ecr?.number))
         if(direct||byChange||!data.assembly?.length)switchPath(false,true)
       }
       if(item.dataset==='erp'&&route.query.productId===item.id&&route.query.documentId){
@@ -331,7 +336,7 @@ async function open(d){
         <div v-if="isERP()&&keys.length" class="product-keys" aria-label="연결 번호로 다시 추적">
           <button v-for="k in keys.slice(0,aliasesExpanded?undefined:7)" :key="k.field+k.value"
             :aria-pressed="choice.matches.some(m=>m.kind===k.field&&m.value===k.value)"
-            @click="followKey(k)">{{fieldLabels[k.field]}} {{k.value}}</button>
+            @click="followKey(k)">{{k.value===history.drawing_demo?.ecr?.number?'가상 ':''}}{{fieldLabels[k.field]}} {{k.value}}</button>
           <button v-if="keys.length>7" @click="aliasesExpanded=!aliasesExpanded">{{aliasesExpanded?'접기':'+ '+(keys.length-7)+'개'}}</button>
         </div>
         <CaseJourney v-if="journey" :product="history" :stage="stage" :dim="dim" @pick="pick"/>
@@ -344,7 +349,7 @@ async function open(d){
           <button v-if="batch||paths.length" :class="{primary:showPath}" :aria-pressed="showPath" @click="switchPath(true)">{{batch?'LOT':'부품 투입'}} → 완제품 → 고객</button>
           <button :class="{primary:!showPath&&!releaseView}" :aria-pressed="!showPath&&!releaseView" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
         </div>
-        <DrawingRelease v-if="history.drawing_demo&&releaseView" :demo="history.drawing_demo" :dim="dim" :focus-run="String(route.query.run||'')" @drawing="showDrawing" @shipment="shipmentFor"/>
+        <DrawingRelease v-if="history.drawing_demo&&releaseView" :demo="history.drawing_demo" :dim="dim" :focus-run="String(route.query.run||'')" @request="showRequest" @drawing="showDrawing" @shipment="shipmentFor"/>
         <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
         <AssemblyPath v-if="!batch&&paths.length&&showPath" :code="history.code" :paths="paths" :dim="dim" :focus-serial="shipmentFocus" @entry="showEntry"/>
         <template v-if="!journey&&!releaseView&&(!(batch||paths.length)||!showPath)">
@@ -404,6 +409,7 @@ async function open(d){
               <button @click="toggleOriginal">{{preview?'원본 닫기':'ERP 원본 보기'}}</button>
               <Paper v-if="preview" :url="preview"/>
             </template>
+            <small v-else-if="!journey&&selected.origin==='simulated'">시연용 가상 요청서 · ERP 미등록</small>
             <small v-else-if="isERP()&&!journey">원본 열람 제한 · ERP 권한 또는 제출 상태를 확인하세요.</small>
             <details v-if="connections.length" class="connections" open>
               <summary>연결 자료 {{connections.length}}건</summary>
@@ -439,6 +445,7 @@ async function open(d){
                 <small v-if="d.group_id">시리얼 {{d.serial.join(', ')||'미기재'}} · 측정 {{d.count}}건 <b v-if="d.failed" class="warn">· FAIL {{d.failed}}건</b></small>
                 <small v-else-if="d.process">{{format(d.events)}} 이벤트</small>
                 <small v-else-if="journey">{{d.part}} {{d.status}}</small>
+                <small v-else-if="d.origin==='simulated'">{{d.status}} · 시연용 가상 요청서</small>
                 <small v-else>{{d.status}} {{d.parent}} {{d.published?'· 공통 목록':''}} {{d.preview||d.batchUrl?'':'· 원본 제한'}}</small>
               </button>
               <p v-if="!shown.length">이 조건에 맞는 문서가 없습니다.</p>

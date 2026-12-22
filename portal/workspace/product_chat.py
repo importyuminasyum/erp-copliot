@@ -2,7 +2,7 @@
 import re
 
 from app.flow.workcase_model import valid_number
-from . import delivery, shipments
+from . import delivery, release_demo, shipments
 from .events import record
 from .product_erp import Access, STATUS
 
@@ -20,6 +20,13 @@ CODE = re.compile(r"^(?:품번\s*)?([A-Z0-9]+(?:[-_./][A-Z0-9]+)+|[A-Z]*\d[A-Z0-
 
 
 def intent(text):
+    scenario = release_demo.SCENARIO
+    if release_demo.enabled(scenario["item"]):
+        compact = re.sub(r"\s+", "", text.upper())
+        if re.fullmatch(re.escape(scenario["ecr"]["number"]) + r"(?:조회|경로|이력|흐름|알려줘|보여줘)?[?.!]*", compact):
+            return "ecr", scenario["item"]
+        if re.fullmatch(r"(?:그럼)?(?:JM-3(?:의)?)?ECR(?:요청)?(?:부터|에서|→)(?:ECN|승인|도면|출도|생산|적용|출하|고객|까지|,|→|전체|경로|이력|흐름|알려줘|보여줘|조회|확인|해줘|[?.!])+", compact):
+            return "ecr", scenario["item"] if scenario["item"] in compact else ""
     start = re.sub(r"^(?:그럼|그러면|그리고)\s*", "", text)
     code = CODE.match(start)
     query = start[code.end():] if code else start
@@ -30,8 +37,7 @@ def intent(text):
     return match.lastgroup, code[1].upper() if code else ""
 
 
-def references(access, key, field):
-    history = access.history(key, focus=field)
+def references(history, field):
     result = {}
     for doc in history["documents"]:
         for kind, value in doc["refs"]:
@@ -43,7 +49,7 @@ def references(access, key, field):
 
 
 def lot_rows(access, key):
-    rows = [f"자체 LOT · {row}" for row in references(access, key, "lot")]
+    rows = [f"자체 LOT · {row}" for row in references(access.history(key, focus="lot"), "lot")]
     # A component batch belongs to the material, not to the serialised assembly.
     inputs = {}
     for doc in shipments.parents(access, "Stock Entry Detail", "Stock Entry", key):
@@ -128,9 +134,12 @@ def answer(request, field, key):
         return customers(request, key)
     access = Access(request)
     rows = []
+    demo = None
     if access.item(key):
         if field == "ecr":
-            rows = references(access, key, field)
+            history = access.history(key, focus=field)
+            rows = references(history, field)
+            demo = release_demo.from_history(access, key, history, trace=True)
         elif field == "lot":
             rows = lot_rows(access, key)
         elif field == "bom":
@@ -139,7 +148,9 @@ def answer(request, field, key):
             rows = production_rows(access, key)
     lines = [f"{key} · {label} {len(rows)}건", *rows[:10]] if rows else [
         f"{key} · 현재 열람 범위에서 {label} 자료를 확인하지 못했습니다."]
-    if not rows and field == "ecr":
+    if demo and demo.get("ecr"):
+        lines = (lines if rows else []) + [f"{key} · " + release_demo.describe(demo)]
+    elif not rows and field == "ecr":
         lines.append("설계 변경 요청 대장과 품번에 연결된 첨부 파일명을 확인하세요.")
     if len(rows) > 10:
         lines.append("10건까지 표시했습니다. 제품 이력에서 관련 문서를 확인하세요.")
@@ -147,5 +158,9 @@ def answer(request, field, key):
         lines.append("실제 투입 여부는 생산 이력에서 확인하세요.")
     if access.notice():
         lines.append(access.notice())
-    record(request, "제품 후속 조회", f"{label} {len(rows)}건")
-    return {"source":"ERPNext · " + label, "text":"\n".join(lines), "product_item":key}
+    result = {"source":"ERPNext · " + label, "text":"\n".join(lines), "product_item":key}
+    if demo and demo.get("ecr"):
+        result["ecr_path"] = demo
+        result["source"] += " · 가상 시연 포함"
+    record(request, "제품 후속 조회", f"{label} {len(rows)}건" + (" · 가상 ECR 연결" if "ecr_path" in result else ""))
+    return result
