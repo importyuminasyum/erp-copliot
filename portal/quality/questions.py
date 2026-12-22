@@ -6,7 +6,13 @@ from django.conf import settings
 LABELS = {'status':'판정', 'source':'출처', 'group':'그룹', 'next':'다음', 'other':'기타'}
 
 
-def intent(question):
+def intent(question, *, failure=False):
+    labels = LABELS
+    prompt = ("질문 유형에 맞는 영문 소문자 한 단어만 반환하세요. status (판정, 공차, 기준, 측정값), "
+              "source (원본 파일, 출처, 시리얼), group (검사 그룹 전체), next (추천, 다음 조치), other (무관한 요청).")
+    if failure:
+        labels = {**labels, "impact":"영향", "cause":"원인"}
+        prompt += " impact (가상 LOT, 제품, 고객, 출하, 영향 범위), cause (제조 원인, 공정 문제, 근본 원인)."
     if settings.NIST_AI:
         try:
             with httpx.Client(trust_env=False, timeout=25) as client:
@@ -14,14 +20,21 @@ def intent(question):
                     "model": "qwen3.5:4b", "stream": False, "think": False,
                     "options": {"temperature": 0, "num_predict": 15},
                     "messages": [
-                        {"role":"system", "content":"질문 유형에 맞는 영문 소문자 한 단어만 반환하세요. status (판정, 공차, 기준, 측정값), source (원본 파일, 출처, 시리얼), group (검사 그룹 전체), next (추천, 다음 조치), other (무관한 요청)."},
+                        {"role":"system", "content":prompt},
                         {"role":"user", "content":question},
                     ]})
                 value = str(response.raise_for_status().json()["message"]["content"]).strip().lower()
-                if value in LABELS:
-                    return LABELS[value], "로컬 모델 분류"
+                if value in labels:
+                    return labels[value], "로컬 모델 분류"
         except (httpx.HTTPError, KeyError, ValueError, TypeError):
             pass
+    if failure:
+        if re.search("원인|원인분석|공정 문제", question):
+            return "원인", "규칙 분류"
+        if re.search("다음|조치|어떻게", question):
+            return "다음", "규칙 분류"
+        if re.search("고객|출하|제품|납품|영향|LOT|로트", question, re.I):
+            return "영향", "규칙 분류"
     for pattern, label in [
         ("다음|추천|조치|어떻게", "다음"), ("출처|시리얼|원본|파일|어디서", "출처"),
         ("그룹|묶음", "그룹"), ("공차|합격|기준|측정|판정|왜|초과|허용|하한|상한|실측|결과", "판정"),

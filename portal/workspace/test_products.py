@@ -236,6 +236,7 @@ class ProductTests(TestCase):
         call_command("load_nist", verbosity=0)
         failures = InspectionMeasurement.objects.select_related("group").filter(characteristic_status="FAIL")
         self.assertEqual(failures.count(),154)
+        comparisons = []
         for m in failures:
             response = self.client.get(f"/api/measurements/{m.pk}/impact/")
             self.assertEqual(response.status_code,200)
@@ -249,8 +250,29 @@ class ProductTests(TestCase):
             self.assertEqual([d["part"] for d in lot["docs"]],[m.part,m.part])
             self.assertEqual(unit["title"],"SN-SIM-001")
             self.assertEqual(customer["title"],"다온자동화(가상)")
+            agent = path["agent"]
+            comparisons.append(agent["finding"]["comparison"])
+            self.assertEqual(agent["finding"]["measurement"],m.pk)
+            self.assertEqual(agent["finding"]["origin"],"nist")
+            self.assertIn(m.measured_value,agent["finding"]["reason"])
+            self.assertNotIn("가상", agent["finding"]["reason"])
+            self.assertEqual(agent["impact"]["origin"],"simulated")
+            for node in [lot, unit, customer]:
+                self.assertIn(node["title"],agent["impact"]["text"])
+            self.assertEqual(agent["impact"]["delivery"],customer["detail"])
+            self.assertIn("확인되지",agent["impact"]["limit"])
+            self.assertEqual(len(agent["actions"]),3)
+            if m.pk == 5:
+                self.assertIn("하한 89보다 0.047",agent["finding"]["reason"])
+            if m.pk == 3629:
+                self.assertIn("상한 2.754보다 0.4495",agent["finding"]["reason"])
+            if not m.minimum:
+                self.assertIn("계산할 수 없습니다",agent["finding"]["reason"])
+                self.assertIn("공차",agent["actions"][0])
             self.assertEqual([n["origin"] for n in path["nodes"]],["nist"]*2+["simulated"]*3)
             self.assertEqual([e["basis"] for e in path["edges"]],["nist","reference","simulated","simulated"])
+        self.assertEqual(comparisons.count("missing"),5)
+        self.assertEqual(comparisons.count("above")+comparisons.count("below"),149)
         url=f"/api/measurements/{failures.first().pk}/impact/"
         self.assertEqual(APIClient().get(url).status_code,401)
         for mode,only in [("erp",False),("showcase",True)]:
@@ -272,3 +294,34 @@ class ProductTests(TestCase):
                 r=self.client.get(f"/api/measurements/{failed.pk}/impact/")
                 self.assertEqual(r.status_code,404)
                 self.assertNotIn("다온",str(r.json()))
+
+    @override_settings(NIST_AI=True)
+    def test_failure_agent_never_uses_model_values_or_bypasses_scope(self):
+        import httpx
+        call_command("load_nist", verbosity=0)
+
+        def ask(pk, text):
+            return self.client.post(f"/api/measurements/{pk}/ask/",
+                                    {"question":text,"scope":"failure"}, format="json")
+        with patch("quality.questions.httpx.Client.post") as post:
+            post.return_value.raise_for_status.return_value.json.return_value = {"message":{"content":"impact"}}
+            reply=ask(5,"영향받은 고객은 어디인가요?").json()
+            self.assertEqual(reply["method"],"로컬 모델 분류")
+            self.assertEqual(reply["source"],"가상 시나리오")
+            self.assertIn("SN-SIM-001",reply["text"])
+            self.assertIn("확인되지",reply["text"])
+            post.return_value.raise_for_status.return_value.json.return_value = {"message":{"content":"고객 9999곳"}}
+            self.assertNotIn("9999",ask(5,"출하 고객은?").json()["text"])
+            post.reset_mock()
+            passed=InspectionMeasurement.objects.filter(characteristic_status="PASS").first()
+            self.assertEqual(ask(passed.pk,"영향").status_code,404)
+            with self.settings(NIST_ONLY=True):
+                self.assertEqual(ask(5,"영향").status_code,404)
+            with self.settings(MODE="erp"):
+                self.assertEqual(ask(5,"영향").status_code,404)
+            post.assert_not_called()
+        with patch("quality.questions.httpx.Client.post", side_effect=httpx.ConnectError("offline")):
+            self.assertIn("0.047",ask(5,"불합격 사유").json()["text"])
+            self.assertIn("근본 원인",ask(5,"공정 원인은?").json()["text"])
+            self.assertIn("기준서",ask(1294,"다음 조치").json()["text"])
+            self.assertIn("LOT-SIM-BOX-01",ask(1766,"가상 출하 고객").json()["text"])

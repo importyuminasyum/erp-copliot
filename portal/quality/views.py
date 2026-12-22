@@ -1,4 +1,3 @@
-from decimal import Decimal
 from django.db.models import Case, When, Value, Count, Q, Exists, OuterRef
 from workspace.events import record
 from rest_framework import serializers, viewsets
@@ -7,21 +6,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .models import InspectionMeasurement as Measurement, InspectionGroup, Reviewed, Discussion, Comment
-
-
-def evidence(row):
-    if row.needs_check:
-        return "원문 판정과 단순 공차 계산이 다릅니다. 원문을 다시 검토하세요."
-    if not all([row.minimum, row.maximum, row.measured_value]) or row.defined_as_limit not in ("true", "false"):
-        return "비교 가능한 상·하한이 없습니다. 원본 판정을 확인하세요."
-    offset = Decimal(row.target_value) if row.defined_as_limit == "false" else Decimal(0)
-    low, high = Decimal(row.minimum) + offset, Decimal(row.maximum) + offset
-    value = Decimal(row.measured_value)
-    if value < low:
-        return f"하한 {low}보다 {low - value} 낮습니다."
-    if value > high:
-        return f"상한 {high}보다 {value - high} 높습니다."
-    return f"허용 범위 {low} ~ {high} 안에 있습니다."
+from .judgment import evidence
+from . import failure_agent
 
 
 class Row(serializers.ModelSerializer):
@@ -104,7 +90,8 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
         row = self.get_object()
         path = failure_path(row)
         record(request, "NIST 불합격 영향 경로", "가상 연결 조회", measurement=row.pk, part=row.part)
-        response = Response({**path, "measurement": Row(row).data})
+        response = Response({**path, "measurement": Row(row).data,
+                             "agent": failure_agent.briefing(row, path)})
         response["Cache-Control"] = "private, no-store"
         return response
 
@@ -115,6 +102,12 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
         text = request.data.get("question") if isinstance(request.data, dict) else None
         if not isinstance(text, str) or not 1 <= len(text.strip()) <= 240:
             raise ValidationError("선택한 실측 기록에 대해 240자 이내로 질문하세요.")
+        if request.data.get("scope") == "failure":
+            from workspace.nist_case import failure_path
+            path = failure_path(row)
+            reply = failure_agent.answer(row, path, text.strip())
+            record(request, "불합격 후속 질문", reply["topic"], measurement=row.pk)
+            return Response(reply, headers={"Cache-Control": "private, no-store"})
         return Response(explain(row, text.strip(), evidence(row)))
 
     def retrieve(self, request, *args, **kwargs):

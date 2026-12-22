@@ -1,16 +1,30 @@
 <script setup>
-import {computed,ref,watch} from 'vue'
+import {computed,nextTick,ref,watch} from 'vue'
 import {api,useLoad} from './api'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
+import FailureAgent from './FailureAgent.vue'
 import SplitPanel from './SplitPanel.vue'
 
 const props=defineProps({measurement:{type:[Number,String],required:true},dim:String,inline:Boolean})
 defineEmits(['close'])
 const {data,error,pending,run}=useLoad()
-const active=ref('fail')
+const active=ref('fail'),panel=ref('agent')
+const details=ref(null)
+async function focusNode(id,tab='proof'){
+  active.value=id
+  panel.value=tab
+  await nextTick()
+  if(window.matchMedia('(max-width:790px)').matches){
+    details.value?.scrollIntoView({block:'start'})
+  }
+}
+function pickNode(id){
+  focusNode(id,id==='fail'?'agent':'proof')
+}
 function load(){
   active.value='fail'
+  panel.value='agent'
   data.value=null
   run(()=>api('measurements/'+encodeURIComponent(props.measurement)+'/impact/'))
 }
@@ -55,7 +69,7 @@ const model=computed(()=>{
           <template v-for="(n,i) in data.nodes" :key="n.id">
             <i v-if="i" :class="data.edges[i-1].basis" aria-hidden="true"></i>
             <button :data-node="n.id" :class="[n.id,n.origin]" :aria-pressed="active===n.id"
-              @click="active=n.id">
+              @click="pickNode(n.id)">
               <small>{{i+1}} · {{n.label}}</small>
               <strong>{{n.title}}</strong>
               <span>{{n.detail}}</span>
@@ -63,16 +77,22 @@ const model=computed(()=>{
           </template>
         </div>
         <Space v-else linear-path :model="model" :active="active" :legend="['실측 부품','가상 업무','','원본 FAIL']"
-          search-hint="부품·LOT·완제품·고객 검색" @pick="active=$event.id"/>
+          search-hint="부품·LOT·완제품·고객 검색" @pick="pickNode($event.id)"/>
         <div class="result">
           <small>가상 출하 경로 · {{data.product}}</small>
           <strong>{{product.detail}} · {{product.title}} → {{customer.title}}</strong>
           <span>{{customer.detail}} · 가상 출하 전표</span>
         </div>
-        <small>단계를 선택하면 해당 측정값이나 시연 문서를 확인할 수 있습니다.</small>
+        <small>불합격 항목을 누르면 AI 설명이, 다른 단계에서는 해당 근거가 열립니다.</small>
       </section>
       <template #panel>
-        <section class="card proof">
+        <div ref="details" class="card side">
+        <div class="panel-tabs" aria-label="불합격 정보">
+          <button :aria-pressed="panel==='agent'" @click="panel='agent'">AI 에이전트</button>
+          <button :aria-pressed="panel==='proof'" @click="panel='proof'">선택 근거</button>
+        </div>
+        <FailureAgent v-show="panel==='agent'" :key="row.id" :report="data.agent" :row="row" @focus="focusNode"/>
+        <section v-if="panel==='proof'" class="proof">
           <span class="tag" :class="selected.origin">{{selected.origin==='nist'?'NIST 원본':'가상 업무'}}</span>
           <h2>{{selected.label}}</h2>
           <template v-if="selected.origin==='nist'">
@@ -99,12 +119,23 @@ const model=computed(()=>{
             <RouterLink v-else :to="{path:'/flow',query:{productSearch:data.product,view:dim.toLowerCase()}}">가상 제품 전체 이력 →</RouterLink>
           </template>
         </section>
+        </div>
       </template>
     </SplitPanel>
   </section>
 </template>
 <style scoped>
 .impact{margin-top:14px}
+.panel-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ecf2f6;border-radius:10px;padding:4px}
+.panel-tabs button{border:0;background:none;min-height:35px;padding:6px 8px}
+.panel-tabs button[aria-pressed=true]{background:#fff;color:#00665e;box-shadow:0 1px 4px #102b4220}
+.proof{padding:16px 4px 0}
+@media(max-width:790px){
+  .impact :deep(.primary-pane){position:static}
+  .impact :deep(.resizable){display:flex;flex-direction:column}
+  .impact :deep(.resizable>*){width:100%}
+  .impact :deep(.side-pane){order:-1}
+}
 .map-card{container-type:inline-size}
 .origin,.key,.result{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .origin{justify-content:space-between;color:#972c25;font-size:17px}
