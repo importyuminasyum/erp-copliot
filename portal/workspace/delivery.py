@@ -15,10 +15,21 @@ RECENT = re.compile(r"최근|최신|마지막|최종|방금")
 ASSEMBLY = re.compile(r"(?:들어간|투입된|사용된|포함된|장착된|적용된)(?:완제품|제품)|완제품.*(?:고객|추적|생산이력)")
 
 
+PENDING = re.compile(r"미출하|미납품|미확인|출하안|출고안|납품안|안(?:나간|된|됐|했|나갔)|못(?:나간|한|했)|지연|막혔|어디까지|왜|사유|이유|어느단계|진행상황|진행단계|보류원인|다음조치|미제출|보류사유")
+CONTEXT = re.compile(r"^(?:그럼|그건|그제품|그거|아직|그래서)?(?:왜|이유|사유|어디까지|어느단계|안나간|미확인|막힌|지연된|다음조치)")
+
+
+def asks_progress(compact, previous):
+    return bool(PENDING.search(compact) and (TERM.search(compact) or drawings.CODE.search(compact)
+                or (previous and CONTEXT.search(compact))))
+
+
 def match(compact, previous):
-    if re.search("출하보류|배정업무|납품서대조|사용법|조회방법|검사절차|미처리문서", compact):
+    if re.search("출하보류요청|배정업무|납품서대조|사용법|조회방법|검사절차|미처리문서", compact):
         return False
-    return bool(TERM.search(compact) or ASSEMBLY.search(compact) or (previous and FOLLOW.fullmatch(compact))
+    if "출하보류" in compact and not asks_progress(compact, previous):
+        return False
+    return bool(asks_progress(compact, previous) or TERM.search(compact) or ASSEMBLY.search(compact) or (previous and FOLLOW.fullmatch(compact))
                 or re.fullmatch(r"조회해줘[?.!~]*", compact))
 
 
@@ -50,11 +61,55 @@ def latest(request):
     return data
 
 
+def progress_answer(request, code):
+    access = Access(request)
+    scope = "최근 수정된 제출 제조 전표 최대 20건 · 후속 투입 확인분 제외"
+    paths = []
+    if not code:
+        paths = shipments.recent_pending(access)
+    elif valid_number(code):
+        scope = code
+        if access.get("Item", code):
+            paths = shipments.component(access, code) or shipments.component(access, code, finished=True)
+        else:
+            serial = access.get("Serial No", code)
+            if serial and serial.get("name") == code and serial.get("item_code"):
+                product = serial["item_code"]
+                paths = [p for p in shipments.component(access, product) if code in p["parts"]]
+                if not paths:
+                    paths = [p for p in shipments.component(access, product, finished=True) if p["serial"] == code]
+    pending = [p for p in paths if not p["delivery"]]
+    if pending:
+        paths = pending
+    data = {"source":"ERPNext · 출하 진행 확인", "delivery_item":code, "assembly":paths, "deliveries":[]}
+    if pending:
+        lead = pending[0]
+        status = lead["progress"]
+        summary = (f"출하 미확인 {len(pending)}건 · {lead['serial'] or lead['product']} · "
+                   f"{status['stage']} 단계까지 확인됩니다.")
+    elif not code:
+        summary = "이 범위에서 출하 미확인 제품을 찾지 못했습니다. 다른 제품은 품번이나 시리얼로 조회하세요."
+    elif paths:
+        summary = f"조회된 제조 이력 {len(paths)}건 모두 제출 출하 전표가 확인됩니다. 고객 인수는 별도 확인이 필요합니다."
+    else:
+        summary = "현재 열람 범위에서 추적할 생산 이력을 찾지 못했습니다. 품번·시리얼과 제조 전표 권한을 확인하세요."
+    data["text"] = f"{scope}\n{summary}"
+    if access.limited:
+        data["text"] += " 일부 문서는 권한 또는 조회 범위 제한으로 제외됐습니다."
+    if not code and len(paths) == 1:
+        data["delivery_item"] = paths[0]["serial"] or paths[0]["product"]
+    record(request, "출하 진행 확인", f"출하 미확인 {len(pending)}건")
+    return data
+
+
 def answer(request, text, previous=""):
     drawing = drawings.lookup(text)
     data = drawings.recent(request, text) if drawing else {}
     items = data.get("drawings", [])
     codes = list(dict.fromkeys(match.upper() for match in drawings.CODE.findall(text)))
+    compact = re.sub(r"\s+", "", text)
+    if not drawing and len(codes) <= 1 and asks_progress(compact, previous):
+        return progress_answer(request, codes[0] if codes else previous)
     if drawing:
         # A fresh drawing lookup supersedes the previous product, including an empty result.
         codes = list(dict.fromkeys(r["item"] for r in items))
@@ -71,6 +126,8 @@ def answer(request, text, previous=""):
     else:
         code = codes[0]
         access = Access(request)
+        if valid_number(code) and not access.get("Item", code) and access.get("Serial No", code):
+            return progress_answer(request, code)
         if not valid_number(code) or not access.get("Item", code):
             result, message = [], UNAVAILABLE
             paths = []

@@ -4,13 +4,14 @@ import {api,isERP,link,session} from './api'
 import DocumentResult from './DocumentResult.vue'
 import RequestAnswer from './RequestAnswer.vue'
 import Overview from './Overview.vue'
+import ShipmentProgress from './ShipmentProgress.vue'
 import SheetEditor from './SheetEditor.vue'
 
 const {initial}=defineProps({initial:String})
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','최근 납품한 제품 품번',...(session.mode==='showcase'?['JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 function attach(value){
   file.value=value
   mode.value='auto';kind.value=number.value=error.value=''
@@ -96,10 +97,14 @@ onMounted(()=>{if(initial)send(initial)})
               <strong>{{r.product}} · {{r.serial||'시리얼 미기재'}}</strong>
               <RouterLink v-if="r.delivery" :to="link(r.delivery)"> → {{r.delivery.customer||'고객 미기재'}} · {{r.delivery.date}} · {{r.delivery.number}} ↗</RouterLink>
               <b v-else> · 출하 미확인</b>
+              <ShipmentProgress v-if="r.progress" :info="r.progress"/>
+              <div class="line" v-if="r.progress">
+                <RouterLink v-for="view in ['2d','3d']" :key="view" :to="{path:'/flow',query:{productSearch:r.tracking,productId:r.tracking,dataset:'erp',shipmentSerial:r.serial,view}}">{{view.toUpperCase()}} 진행 단계 보기 →</RouterLink>
+              </div>
               <small>{{r.bom||'BOM 미확인'}}{{r.reference?' (구성 참고)':''}} · {{r.entry}} · {{r.date}}</small>
             </div>
-            <div class="line">
-              <RouterLink v-for="view in ['2d','3d']" :key="view" :to="{path:'/flow',query:{productSearch:m.delivery_item,productId:m.delivery_item,dataset:'erp',view}}">{{view.toUpperCase()}} 출하 경로 보기 →</RouterLink>
+            <div class="line" v-if="m.assembly.some(r=>r.delivery)">
+              <RouterLink v-for="view in ['2d','3d']" :key="view" :to="{path:'/flow',query:{productSearch:m.assembly[0].tracking,productId:m.assembly[0].tracking,dataset:'erp',view}}">{{view.toUpperCase()}} 출하 경로 보기 →</RouterLink>
             </div>
           </div>
           <div v-if="m.deliveries?.length" class="evidence-notes">

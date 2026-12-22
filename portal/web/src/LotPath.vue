@@ -3,6 +3,7 @@ import {computed,ref} from 'vue'
 import {traceLayout,traceOutputIds} from '../../../frontend/src/traceLayout.ts'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
+import ShipmentProgress from './ShipmentProgress.vue'
 
 const {flow,dim}=defineProps({flow:Object,dim:String})
 const emit=defineEmits(['evidence'])
@@ -16,9 +17,10 @@ const cells=graph.nodes.map(n=>{
   const area=n.kind==='lot'?'material':n.kind==='customer'?'delivery':outputs.has(n.id)?'product':'assembly'
   const detail=[n.item_name||n.item_code,n.made_by,n.shipped?.delivery_note].filter(Boolean).join(' · ')
   return {...n,area,dept:names[area],title:n.label,detail,search:[n.label,detail,n.item_code].join(' '),
-    status:n.shipping_status==='restricted'?'attention':'record',output:outputs.has(n.id)}
+    status:n.shipment_progress||n.shipping_status==='restricted'?'attention':'record',output:outputs.has(n.id)}
 })
 const units=cells.filter(n=>n.kind==='unit')
+const waiting=units.filter(n=>n.shipment_progress)
 const shipped=units.filter(n=>n.shipped)
 const customers=cells.filter(n=>n.kind==='customer')
 const used=new Set(graph.edges.filter(e=>e.target.startsWith('unit:')).map(e=>e.source))
@@ -60,6 +62,10 @@ function canShow(kind,number){
       <button v-if="canShow('delivery',u.shipped.delivery_note)" class="proof"
         @click="evidence('delivery',u.shipped.delivery_note)">출하 전표 {{u.shipped.delivery_note}}</button>
     </div>
+    <div v-for="u in waiting" :key="u.id" class="lot-pending" v-show="layout.pathNode(u.id)">
+      <button :aria-pressed="pin===u.id" @click="toggle(u.id)">{{u.label}} · 출하 미확인 · {{u.shipment_progress.stage}}</button>
+      <ShipmentProgress v-if="pin===u.id" :info="u.shipment_progress"/>
+    </div>
     <p v-if="!units.length" class="tip">이 LOT의 생산 투입 기록을 현재 조회 범위에서 확인할 수 없습니다.</p>
     <p v-else-if="!shipped.length&&!hidden" class="tip">현재 확인된 출하 전표가 없습니다.</p>
     <p v-if="hidden" class="tip">일부 출하 내역은 권한 또는 전표 확인이 필요합니다. 확인된 고객만 표시합니다.</p>
@@ -94,7 +100,7 @@ function canShow(kind,number){
           <td>{{u.dept}}</td><td><button @click="toggle(u.id)">{{u.item_code}} · {{u.label}}</button></td>
           <td><button class="proof" v-if="canShow('production',u.made_by)" @click="evidence('production',u.made_by)">{{u.made_by}}</button>
             <span v-else>{{u.made_by||'미확인'}}</span></td>
-          <td>{{u.shipped?.customer||(u.shipping_status==='restricted'?'확인 제한':used.has(u.id)?'조립 투입':'출하 미확인')}}</td>
+          <td>{{u.shipped?.customer||(u.shipping_status==='restricted'?'확인 제한':used.has(u.id)?'조립 투입':u.shipment_progress?.stage||'출하 미확인')}}</td>
         </tr></tbody>
       </table></div>
     </details>

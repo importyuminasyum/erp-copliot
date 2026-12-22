@@ -3,10 +3,12 @@ import {computed,ref,watchPostEffect} from 'vue'
 import {link,session} from './api'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
+import ShipmentProgress from './ShipmentProgress.vue'
 
-const props=defineProps({paths:Array,code:String,dim:String})
+const props=defineProps({paths:Array,code:String,dim:String,focusSerial:String})
 defineEmits(['entry'])
-const index=ref(0),active=ref('product')
+const index=ref(Math.max(0,props.paths.findIndex(p=>p.serial===props.focusSerial)))
+const active=ref(props.paths[index.value].progress?'delivery':'product')
 const panel=ref()
 watchPostEffect(()=>{
   if(props.dim==='3D'&&panel.value){
@@ -21,11 +23,11 @@ const count=computed(()=>props.paths.filter(r=>r.delivery).length)
 const nodes=computed(()=>{
   const r=row.value
   return [
-    ['supply','부품',props.code,r.parts.join(' · ')||'투입 시리얼 미기재'],
+    ['supply','투입 부품',r.components.join(' · ')||props.code,r.parts.join(' · ')||'투입 시리얼 미기재'],
     ['material',r.reference?'BOM 참고':'BOM',r.bom||'버전 미확인',r.reference?'구성만 일치':r.bom?'제조 기록 연결':'제조 전표 기준',r.reference||!r.bom],
     ['assembly','제조 전표',r.entry,r.date+(r.order?' · '+r.order:'')],
     ['product','완제품',r.product,r.serial||'시리얼 미기재'],
-    ['delivery','출하 고객',r.delivery?.customer||(r.delivery?'고객 미기재':'출하 미확인'),r.delivery?[r.delivery.date,r.delivery.number].join(' · '):'전표 대조 필요',!r.delivery]
+    ['delivery',r.delivery?'출하 고객':'출하 미확인',r.delivery?.customer||r.progress?.stage||'고객 미기재',r.delivery?[r.delivery.date,r.delivery.number].join(' · '):r.progress.reason,!r.delivery]
   ].map(([id,label,title,detail,weak])=>({
     id,area:id,dept:label,label,title,detail,weak,kind:['material','assembly'].includes(id)?'doc':'unit',
     status:weak?'attention':'record',search:[label,title,detail].join(' ')
@@ -54,11 +56,12 @@ const model=computed(()=>{
       <small>{{session.mode==='showcase'?'시연 ERP · 가상 데이터':'ERPNext'}} · 완제품 품번과 시리얼 대조</small>
     </div>
     <div class="routes" aria-label="완제품 시리얼별 경로">
-      <button v-for="(p,i) in paths" :key="p.entry+':'+p.serial" :aria-pressed="index===i" @click="index=i;active='product'">
+      <button v-for="(p,i) in paths" :key="p.entry+':'+p.serial" :aria-pressed="index===i" @click="index=i;active=p.delivery?'product':'delivery'">
         <strong>{{p.product}} · {{p.serial||p.entry}}</strong>
-        <span :class="{unknown:!p.delivery}">{{p.delivery?[p.delivery.date,p.delivery.customer||'고객 미기재'].join(' · '):'출하 미확인'}}</span>
+        <span :class="{unknown:!p.delivery}">{{p.delivery?[p.delivery.date,p.delivery.customer||'고객 미기재'].join(' · '):'출하 미확인 · '+p.progress.stage}}</span>
       </button>
     </div>
+    <ShipmentProgress v-if="row.progress" :info="row.progress"/>
     <div v-if="dim==='2D'" class="path2d">
       <button v-for="(n,i) in nodes" :key="n.id" :data-node="n.id" :class="{weak:n.weak}" :aria-pressed="active===n.id" @click="active=n.id">
         <small>{{i+1}} · {{n.label}}</small><strong>{{n.title}}</strong><small>{{n.detail}}</small>
@@ -73,7 +76,7 @@ const model=computed(()=>{
       </div>
     </div>
     <small v-if="row.reference">BOM 참고는 부품 구성만 일치합니다. 실제 적용 버전은 제조 기록에서 확인되지 않습니다.</small>
-    <small v-if="!row.delivery">열람 가능한 제출 전표에서 출하를 확정할 수 없습니다. 미출하를 뜻하지 않습니다.</small>
+    <small v-if="!row.delivery">출하 미확인은 미출하를 뜻하지 않습니다.</small>
   </section>
 </template>
 

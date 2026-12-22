@@ -52,7 +52,7 @@ def history(request):
             raise ValidationError("현재 모드에서 사용할 수 없는 데이터입니다.")
         data = provider.history(key)
         if dataset == "erp":
-            data["assembly"] = component(provider, key)
+            data["assembly"] = component(provider, key) or component(provider, key, finished=True)
             data["warning"] = provider.notice()
         data.update(id=key, dataset=dataset, origin=origin)
         for row in data["documents"]:

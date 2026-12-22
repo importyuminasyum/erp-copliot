@@ -121,6 +121,66 @@ class ProductTests(TestCase):
         self.erp.docs["Stock Entry", "STE"]["docstatus"] = 0
         self.assertEqual(self.trace(), [])
 
+    def waiting(self):
+        self.manufacture()
+        self.erp.add("Stock Entry Detail", "output", item_code="AX-50", parent="STE")
+        self.erp.add("Serial No", "S1", item_code="AX-50", status="Active", warehouse="FG Stores")
+        doc = self.erp.docs["Delivery Note", "DN-2"]
+        doc["docstatus"] = 0
+        return doc
+
+    def ask_progress(self, question, previous=""):
+        response = self.client.post("/api/agent/chat/", {"question":question,"previous_item":previous}, format="json")
+        self.assertEqual(response.status_code, 200)
+        return response.json()["assembly"]
+
+    def test_pending_by_serial_and_previous_item_do_not_claim_an_unidentified_draft(self):
+        doc = self.waiting()
+        doc["items"][0].pop("serial_no")
+        path = self.trace()[0]
+        self.assertEqual(path["progress"]["stage"], "창고 보관")
+        self.assertIn("FG Stores", str(path))
+        self.assertIn("시리얼이 비어", path["progress"]["gap"])
+        self.assertNotIn("DN-2", str(path))
+        self.assertIn("사유 미확인", path["progress"]["reason"])
+        for question, previous in [("왜 출하 안됐어?", "S1"), ("왜 안 나갔어?", "AX-5"),
+                                   ("AX-50 출하 미확인 제품 진행 상황", "")]:
+            answer = self.ask_progress(question, previous)
+            self.assertEqual(answer[0]["progress"], path["progress"])
+            self.assertNotIn("customer-A", str(answer))
+
+    def test_only_exact_draft_and_sales_row_can_explain_a_hold(self):
+        doc = self.waiting()
+        doc["items"][0].update(against_sales_order="SO-1", so_detail="row")
+        self.erp.add("Sales Order", "SO-1", docstatus=1, status="On Hold", hold_reason="주소 재확인",
+                     items=[dict(name="row", item_code="AX-50")])
+        state = self.trace()[0]["progress"]
+        self.assertIn("주소 재확인", state["reason"])
+        self.assertIn("DN-2", str(state))
+        doc["items"][0]["so_detail"] = "different"
+        self.assertNotIn("주소 재확인", str(self.trace()))
+        doc["items"][0]["so_detail"] = "row"
+        self.erp.denied.add(("Sales Order", "SO-1"))
+        self.assertEqual(self.trace()[0]["progress"]["stage"], "출하 전표 작성 중")
+        self.assertNotIn("주소 재확인", str(self.trace()))
+        self.erp.denied.update({("Serial No","S1"),("Delivery Note","DN-2")})
+        state = self.trace()[0]["progress"]
+        self.assertEqual(state["stage"], "제조 완료")
+        self.assertNotIn("FG Stores", str(state))
+        self.assertNotIn("DN-2", str(state))
+
+    def test_outgoing_quality_evidence_is_not_a_hold(self):
+        self.waiting()
+        self.erp.add("Quality Inspection", "QI-1", docstatus=1, inspection_type="Outgoing", item_code="AX-50",
+                     item_serial_no="S10", status="Rejected", report_date="2026-12-11")
+        self.assertNotIn("QI-1", str(self.trace()))
+        self.erp.docs["Quality Inspection","QI-1"]["item_serial_no"] = "S1"
+        state = self.trace()[0]["progress"]
+        self.assertIn("QI-1", str(state))
+        self.assertIn("사유 미확인", state["reason"])
+        self.erp.docs["Delivery Note","DN-2"]["docstatus"] = 1
+        self.assertNotIn("progress", self.trace()[0])
+
     def test_six_terms_one_product_and_same_history(self):
         expected = self.history()
         self.assertEqual({d["number"] for d in expected},

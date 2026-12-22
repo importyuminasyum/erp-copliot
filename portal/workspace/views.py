@@ -87,7 +87,23 @@ def original(request):
 @api_view(["GET"])
 @employee_view
 def batch(request):
+    from .product_erp import Access
+    from .shipments import component
     data = batch_data(request)
+    outputs = {row["id"] for row in data.get("outputs", []) if row.get("shipping_status") == "none"}
+    if outputs:
+        access = Access(request)
+        products = {}
+        for node in data.get("trace", {}).get("nodes", []):
+            if node["id"] not in outputs or node.get("shipped") or node.get("shipping_status") != "none":
+                continue
+            code = node.get("item_code")
+            if code not in products:
+                products[code] = component(access, code, finished=True)
+            for path in products[code]:
+                if (path["serial"] == node.get("label") and path["entry"] == node.get("made_by")
+                        and path.get("progress")):
+                    node["shipment_progress"] = path["progress"]
     record(request, "LOT 추적", "확인")
     return Response(data)
 

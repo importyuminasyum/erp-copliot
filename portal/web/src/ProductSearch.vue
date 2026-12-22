@@ -176,7 +176,7 @@ const entries=computed(()=>{
 const paths=computed(()=>{
   const all=history.value?.assembly||[]
   const serials=choice.value?.matches.filter(m=>m.kind==='serial').map(m=>m.value)||[]
-  return serials.length?all.filter(p=>p.parts.some(sn=>serials.includes(sn))):all
+  return serials.length?all.filter(p=>serials.includes(p.serial)||p.parts.some(sn=>serials.includes(sn))):all
 })
 function showEntry(number){
   const doc=docs.value.find(d=>d.id==='Stock Entry:'+number)
@@ -314,7 +314,7 @@ async function open(d){
           <button :class="{primary:!showPath}" :aria-pressed="!showPath" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
         </div>
         <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
-        <AssemblyPath v-if="!batch&&paths.length&&showPath" :code="history.code" :paths="paths" :dim="dim" @entry="showEntry"/>
+        <AssemblyPath v-if="!batch&&paths.length&&showPath" :code="history.code" :paths="paths" :dim="dim" :focus-serial="String(route.query.shipmentSerial||'')" @entry="showEntry"/>
         <template v-if="!journey&&(!(batch||paths.length)||!showPath)">
         <p class="muted">{{summary}}</p>
         <div v-if="dim==='2D'" class="tree">
