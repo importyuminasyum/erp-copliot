@@ -1,30 +1,134 @@
 <script setup>
-import {ref} from 'vue'
-import {api} from './api'
-const {guide}=defineProps({guide:Boolean})
-const records=ref([]),question=ref(''),busy=ref(false),error=ref('')
-async function submit(){
-  if(!question.value||busy.value)return
-  const q=question.value
-  busy.value=true;error.value=''
-  try{
-    const history=guide?[]:records.value.slice(-3).flatMap(m=>[{role:'user',content:m.q},{role:'assistant',content:m.text.slice(0,2400)}])
-    const result=await api('agent/chat/','POST',{question:q,history,mode:guide?'guide':'general'})
-    records.value.push({...result,q})
-    question.value=''
-  }catch(e){error.value=e.message}finally{busy.value=false}
+import {nextTick,onMounted,ref} from 'vue'
+import {api,isERP,link} from './api'
+import DocumentResult from './DocumentResult.vue'
+import Overview from './Overview.vue'
+import SheetEditor from './SheetEditor.vue'
+
+const {initial}=defineProps({initial:String})
+const emit=defineEmits(['preview','updated','busy'])
+const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
+const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
+const suggestions=isERP()?['전체 업무 흐름','최근 작업 도면','오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+function attach(value){
+  file.value=value
+  mode.value='auto';kind.value=number.value=error.value=''
+  picker.value.value=''
 }
+async function append(record){
+  records.value.push(record)
+  question.value=''
+  attach(null)
+  emit('updated')
+  await nextTick()
+  const box=log.value
+  if(box) box.scrollTop=box.lastElementChild.offsetTop
+}
+function sheet(){
+  if(busy.value)return
+  return append({q:'엑셀 양식 채우기',sheet:true,source:'엑셀 전처리',file:file.value})
+}
+async function send(example){
+  const q=example||question.value.trim()
+  if(busy.value||(!q&&!file.value))return
+  if(file.value && (mode.value==='sheet'||(mode.value==='auto'&&/\.xlsx$/i.test(file.value.name)&&/양식|채워|전처리|변환/.test(q))))return sheet()
+  busy.value=true;error.value='';emit('busy',true)
+  try{
+    if(file.value){
+      const body=new FormData()
+      body.set('file',file.value)
+      body.set('mode',mode.value==='auto'&&/스캔|ocr/i.test(q)?'scan':mode.value)
+      if(mode.value==='compare'){body.set('kind',kind.value);body.set('number',number.value)}
+      const result=await api('agent/file/','POST',body)
+      await append({q:[file.value.name,q].filter(Boolean).join(' · '),result,file:result.judgment?file.value:null,
+        source:result.pages?'스캔 인식 · 원본 대조 필요':result.judgment?'품질 성적서 · 규칙 검사':'구매 문서 · ERP 대조'})
+    }else{
+      // Keep business records and uploaded content out of the general conversation.
+      const history=records.value.filter(m=>m.conversational).slice(-3).flatMap(m=>[
+        {role:'user',content:m.q},{role:'assistant',content:m.text.slice(0,2400)}])
+      const result=await api('agent/chat/','POST',{question:q,history,mode:'auto'})
+      await append({...result,q})
+    }
+  }catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}
+}
+function enter(e){
+  if(e.isComposing||e.keyCode===229)return
+  e.preventDefault()
+  send()
+}
+onMounted(()=>{if(initial)send(initial)})
 </script>
+
 <template>
-  <p class="muted">{{guide?'ERP 업무 안내서에서 사용 방법을 찾습니다.':'일반 대화는 이 컴퓨터의 모델을 사용합니다. ERP 자료는 내 업무 질문에서 조회하세요.'}}</p>
-  <div v-for="(m,i) in records" :key="i" class="task exchange">
-    <p class="tip">{{m.q}}</p><small>{{m.source}}</small><p class="preserve">{{m.text}}</p>
-    <a v-for="r in m.guide?.references" :key="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{r.name}} ↗ </a>
-  </div>
-  <div v-if="guide" class="tabs"><button v-for="q in ['발주서 대조 방법','LOT 역추적','승인 절차']" :key="q" @click="question=q">{{q}}</button></div>
-  <p v-if="error" role="alert">{{error}}</p>
-  <form class="stack" @submit.prevent="submit">
-    <textarea v-model.trim="question" :aria-label="guide?'안내서 질문':'일반 질문'" maxlength="600" :disabled="busy" required placeholder="궁금한 내용을 입력하세요" @keydown.enter.exact.prevent="submit"></textarea>
-    <div class="tabs"><button :disabled="busy||!question" class="primary">{{busy?'답변 중…':'보내기'}}</button><button type="button" :disabled="busy" @click="records=[];question='';error=''">대화 지우기</button></div>
-  </form>
+  <section class="card conversation">
+    <div class="transcript" ref="log" role="log" aria-label="대화 내용">
+      <div v-if="!records.length" class="intro">
+        <div class="eyebrow">ERP COPILOT</div><h2>어떤 업무를 도와드릴까요?</h2>
+        <p class="muted">{{isERP()?'부서별 진행 상황과 도면을 조회하거나 ':''}}문서를 첨부해 검사하고 엑셀 양식도 채울 수 있어요.</p>
+        <div class="prompts"><button v-for="q in suggestions" :key="q" :disabled="busy||!!file" @click="send(q)">{{q}}</button></div>
+      </div>
+      <article v-for="(m,i) in records" :key="i" class="exchange">
+        <p class="bubble">{{m.q}}</p>
+        <div class="answer">
+          <div class="eyebrow">{{m.source}}</div>
+          <p v-if="m.text" class="preserve">{{m.text}}</p>
+          <a v-for="r in m.guide?.references" :key="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{r.name}} ↗ </a>
+          <RouterLink class="task" v-for="row in m.inbox_refs" :key="row.team+row.number" :to="link(row)">{{row.team}} · {{row.number}} 흐름도 →</RouterLink>
+          <div v-for="row in m.drawings" :key="row.title+row.parent+row.modified" class="drawing">
+            <b>{{row.title}}</b><small>{{row.parent}} · {{row.description}} · {{row.modified.slice(0,16)}}</small>
+            <div class="line"><button v-if="row.preview" @click="emit('preview',row)">원본 보기</button>
+              <span v-else>미리보기 미지원</span><RouterLink :to="link(row)">업무 흐름 →</RouterLink></div>
+          </div>
+          <Overview v-if="m.overview" :data="m.overview" compact/>
+          <SheetEditor v-if="m.sheet" :initial="m.file" @updated="emit('updated')"/>
+          <DocumentResult v-if="m.result" :result="m.result" :file="m.file" @updated="emit('updated')"/>
+        </div>
+      </article>
+    </div>
+    <form class="composer" @submit.prevent="send()">
+      <p v-if="error" role="alert">{{error}}</p>
+      <p v-if="busy" role="status">확인하고 있습니다…</p>
+      <div v-if="file" class="line">
+        <strong>{{file.name}}</strong>
+        <select aria-label="처리 방식" v-model="mode" :disabled="busy">
+          <option value="auto">자동 분류</option><option value="inspection">성적서 검사</option>
+          <option value="scan">스캔 인식</option><option v-if="isERP()" value="compare">구매 문서 대조</option>
+          <option v-if="/\.xlsx$/i.test(file.name)" value="sheet">엑셀 양식 채우기</option>
+        </select><button type="button" :disabled="busy" @click="attach(null)">첨부 해제</button>
+        <template v-if="mode==='compare'">
+          <select aria-label="문서 종류" v-model="kind"><option value="">자동 분류</option><option value="order">발주서</option><option value="receipt">거래명세서</option></select>
+          <input aria-label="대조 번호" v-model.trim="number" maxlength="140" placeholder="ERP 문서 번호 (선택)">
+        </template>
+      </div>
+      <textarea v-model="question" aria-label="에이전트 질문" :disabled="busy" maxlength="600" rows="2" @keydown.enter.exact="enter"
+        :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':'업무나 사용법을 물어보세요. 일반 대화도 가능합니다.'"></textarea>
+      <div class="line">
+        <input hidden ref="picker" aria-label="파일 첨부" type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.tsv,.xlsx" @change="attach($event.target.files[0])">
+        <button type="button" :disabled="busy" @click="picker.click()">＋ 파일 첨부</button>
+        <button type="button" v-if="!file" :disabled="busy" @click="sheet">엑셀 양식 채우기</button>
+        <button class="primary" :disabled="busy||(!question.trim()&&!file)">보내기</button>
+      </div>
+    </form>
+    <small>첨부당 8MB · ERP 변경은 별도 승인 필요 · 새 대화 시 이전 내용이 사라집니다.</small>
+  </section>
 </template>
+<style scoped>
+.conversation{display:flex;flex-direction:column;gap:12px}
+.transcript{overflow:auto;position:relative;max-height:max(44vh,calc(100dvh - 415px));scrollbar-gutter:stable}
+.intro{padding:clamp(23px,5vh,62px) 4%;text-align:center}
+.intro h2{font-size:clamp(22px,3vw,30px);margin-top:6px}
+.prompts{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:25px auto 0;max-width:650px}
+.prompts button{background:#f2f8f9;border-color:#d5e7e8;color:#155958;border-radius:20px}
+.prompts button:hover{background:#def5ef}
+.exchange{padding:8px clamp(4px,2vw,26px) 16px}
+.bubble{border-radius:16px 16px 2px;background:var(--navy);color:white;padding:10px 16px;margin-left:auto;max-width:84%;width:fit-content;white-space:pre-wrap}
+.drawing{border:1px solid var(--line);border-radius:11px;padding:13px;margin:12px 0;background:#f7fafc}
+.drawing .line{margin-top:8px;justify-content:start}
+.composer{padding:12px;border:1px solid #b7cbd8;border-radius:14px;background:#fff;box-shadow:0 4px 12px #1838570a}
+.composer:focus-within{border-color:var(--teal)}
+.composer textarea{min-height:54px;border:0;padding:6px;max-height:140px;outline:none}
+.composer .line{justify-content:start;gap:6px}
+.composer button{padding:7px 11px;min-height:36px}
+.composer .primary{margin-left:auto;padding-inline:20px}
+@media(max-width:600px){.composer button{font-size:12px;padding-inline:6px}.intro{padding:15px 0}.composer{padding:8px}.conversation small{font-size:12px}}
+</style>

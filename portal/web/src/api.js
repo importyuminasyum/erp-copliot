@@ -16,7 +16,7 @@ export async function api(path, method='GET', data) {
   }
   const version = session.csrf
   const response = await fetch('/api/'+path, {method,headers,body:data,cache:'no-store',signal:AbortSignal.timeout(60000)})
-  if(response.ok && /^(application\/pdf|image\/(png|jpeg))/.test(response.headers.get('content-type')||'')) return response.blob()
+  if(response.ok && /^(application\/(pdf|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet)|image\/(png|jpeg))/.test(response.headers.get('content-type')||'')) return response.blob()
   const result = response.status === 204 ? null : await response.json().catch(()=>null)
   if (!response.ok) {
     if (response.status===401 && version===session.csrf && session.user) {

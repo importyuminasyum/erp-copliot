@@ -2,20 +2,12 @@
 import {ref} from 'vue'
 import {api,isERP} from './api'
 const emit=defineEmits(['updated'])
-const result=ref(null),busy=ref(false),error=ref(''),file=ref(null),reviewed=ref(null)
-const sources=ref([]),pages=ref([]),kind=ref(''),confirmed=ref(false),number=ref('')
+const {read:result}=defineProps({read:Object})
+const busy=ref(false),error=ref(''),reviewed=ref(null),confirmed=ref(false),number=ref('')
+const pages=ref(result.pages.map(p=>p.embedded||p.lines.map(l=>l.text).join('\n')))
+const sources=ref(result.pages.map(p=>p.embedded?'PDF 내장 문자':'OCR'))
+const kind=ref(result.kind||'')
 function reset(){confirmed.value=false;reviewed.value=null;error.value=''}
-async function send(){
-  reset();busy.value=true;result.value=null
-  try{
-    const data=new FormData();data.set('file',file.value)
-    const read=await api('agent/scan/','POST',data)
-    pages.value=read.pages.map(p=>p.embedded||p.lines.map(l=>l.text).join('\n'))
-    sources.value=read.pages.map(p=>p.embedded?'PDF 내장 문자':'OCR')
-    kind.value=read.kind||'';number.value='';result.value=read
-    emit('updated')
-  }catch(e){error.value=e.message}finally{busy.value=false}
-}
 async function inspect(){
   error.value='';busy.value=true
   try{
@@ -25,11 +17,6 @@ async function inspect(){
 }
 </script>
 <template>
-  <p class="muted">Apple Vision · PNG, JPG, PDF 5쪽 이내 · 최대 8MB</p>
-  <form class="stack" @submit.prevent="send">
-    <input aria-label="스캔 파일" type="file" accept=".jpg,.jpeg,.png,.pdf" required :disabled="busy" @change="file=$event.target.files[0];result=null;reset()">
-    <button class="primary" :disabled="busy||!file">문자 인식</button>
-  </form>
   <p v-if="busy" role="status">문서를 처리하고 있습니다…</p>
   <form v-if="result" class="stack" @submit.prevent="inspect">
     <label>문서 유형<select v-model="kind" @change="reset" required :disabled="busy">

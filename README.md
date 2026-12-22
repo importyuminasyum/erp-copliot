@@ -4,6 +4,8 @@
 
 **[전환본 설치·실습](portal/README.md)** · [P2 전용 ERP 검증 결과](portal/P2-verification.md) · [팀 개발 방법](CONTRIBUTING.md) · [기존 시연본 `dev`](https://github.com/importyuminasyum/erp-copliot/tree/dev)
 
+ERPNext 연결 시 **AI 에이전트**에 ‘최근 작업 도면’ 또는 ‘전체 업무 흐름’을 입력하세요. **내 업무 → 전체 업무 흐름**에서도 부서별 진행 상황을 볼 수 있습니다. [통합 대화와 엑셀 사용법](portal/README.md#한-대화창에서-업무-확인하기)을 참고하세요.
+
 ## 처음 실행하기
 
 브랜치 이름은 `feat/django-vue-p0`이며 **P2까지의 구현과 검증 결과**를 포함합니다. Git, Python 3.11, Node.js 24와 npm을 준비하세요. 처음에는 패키지를 내려받을 인터넷 연결이 필요합니다. 기본 로컬 실습에는 Docker, ERPNext 계정, Ollama가 필요하지 않습니다.
@@ -34,7 +36,8 @@ py -3.11 portal/start_local.py
 | **업무 흐름**에서 ‘미적용만 보기’를 누르고 2D와 3D 전환 | 가상 반도체 6개 LOT 중 미적용 2건과 출하 고객 |
 | **제조 실측**에서 `117 Plate Cone` 검색 | NIST 실측 4,229건 중 해당 검사 기록과 공차·원문 판정 |
 | **검토 게시판**에서 실측 기록에 의견 남기기 | 게시글, 댓글, 답글과 해결 상태 |
-| **AI 에이전트 → 성적서 검사**에 [재검사 PDF](backend/samples/QC-2412-003_재검사_불합격.pdf) 업로드 | 백래시 1.4 arcmin, 상한 1.0 초과 및 불합격 근거 |
+| **AI 에이전트 → 엑셀 양식 채우기**에서 다른 XLSX나 텍스트 연결 | 셀별 변경 전후와 작성본 다운로드 |
+| **AI 에이전트 → 파일 첨부**에 [재검사 PDF](backend/samples/QC-2412-003_재검사_불합격.pdf) 업로드 | 백래시 1.4 arcmin, 상한 1.0 초과 및 불합격 근거 |
 
 로컬 실습과 ERPNext 시연은 별도 계정과 DB를 사용합니다. 반도체 사례는 가상 데이터이며 NIST 기록은 실제 제조 실험 자료입니다. 부서별 직원 로그인, 실제 ERP 문서 원본, LOT 추적, 권한별 감사 화면은 [전용 ERP 연결 안내](portal/README.md#showcase)를 따르세요. 부서 선택 시연은 ERP 읽기 전용입니다.
 

@@ -9,6 +9,10 @@ from .release_log import read_log
 from .workcase_model import read, related, step
 
 
+def is_drawing(filename):
+    return not identity(filename) and bool(re.search(r"^DWG-|도면|\.(dwg|dxf)$", filename, re.I))
+
+
 def _attachments(erp, code):
     parents = [("Item", code)]
     boms, limited = related(erp, "BOM", [["item", "=", code], ["is_default", "=", 1],
@@ -28,7 +32,7 @@ def _attachments(erp, code):
             ref = identity(filename)
             if ref:
                 group = "engineering_request" if ref.startswith("ECR-") else "design_change"
-            elif re.search(r"^DWG-|도면|\.(dwg|dxf)$", filename, re.I):
+            elif is_drawing(filename):
                 group = "drawing"
             else:
                 continue

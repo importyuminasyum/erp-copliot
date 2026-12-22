@@ -25,6 +25,7 @@ from app.flow.case_print import OriginalRef, read_print
 from app.flow.workcase_model import valid_number
 from app.flow_progress import with_progress
 from app.trace import summarize
+from . import drawings
 from .events import record
 from .models import Activity, ChangeRequest
 
@@ -154,10 +155,12 @@ def ask(request):
     if "team" in data or "number" in data:
         ref = workcases.CaseRef(team=data.get("team"), number=data.get("number"))
         result = workcase_chat.answer(request.erp, ref, question)
+    elif drawings.lookup(question):
+        return Response(drawings.recent(request, question))
     else:
         scope = inbox_chat.intent(question)
         if not scope:
-            raise ValidationError("내 할 일, 인계받은 업무, 미처리 문서 또는 기한이 지난 업무를 질문하세요.")
+            raise ValidationError("최근 작업 도면, 내 할 일, 인계받은 업무, 미처리 문서 또는 기한이 지난 업무를 질문하세요.")
         result = inbox_chat.answer(request.erp, scope)
     if "error" in result:
         raise PermissionDenied(result["error"])
@@ -174,9 +177,12 @@ def upload(request):
 
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
-@employee_view
 def compare(request):
-    file = upload(request)
+    return compare_upload(request, upload(request))
+
+
+@employee_view
+def compare_upload(request, file):
     try:
         result = compare_document(request.erp, file.name, file.read(MAX_BYTES + 1),
                                   request.data.get("kind", ""), request.data.get("number", ""))
@@ -190,7 +196,7 @@ class Unreadable(APIException):
     status_code = 422
 
 
-def parse_pdf(file):
+def pdf_pages(file):
     try:
         doc = PdfReader(BytesIO(file.read(MAX_BYTES + 1)))
         if doc.is_encrypted or not 1 <= len(doc.pages) <= 5:
@@ -198,6 +204,14 @@ def parse_pdf(file):
         pages = page_text(doc)
     except (PyPdfError, ValueError, OSError, IndexError, KeyError):
         raise Unreadable("PDF를 읽을 수 없습니다.")
+    return pages
+
+
+def parse_pdf(file):
+    return inspect_pages(pdf_pages(file))
+
+
+def inspect_pages(pages):
     if not all(p.strip() for p in pages):
         raise Unreadable("텍스트가 없는 페이지가 있어 원본 검토가 필요합니다.")
     parsed = extract(pages)
@@ -208,6 +222,10 @@ def parse_pdf(file):
 @parser_classes([MultiPartParser])
 def inspect_pdf(request):
     parsed, judged = parse_pdf(upload(request))
+    return inspection_result(request, parsed, judged)
+
+
+def inspection_result(request, parsed, judged):
     record(request, "성적서 규칙 검사", judged["verdict"])
     return Response({"fields": parsed["fields"], "judgment": judged})
 
@@ -215,7 +233,7 @@ def inspect_pdf(request):
 @api_view(["GET"])
 def history(request):
     return Response(list(Activity.objects.filter(actor=request.user, action__in=[
-        "ERP 인쇄본 열람", "LOT 원본 열람", "구매 문서 대조", "성적서 규칙 검사", "스캔 인식", "스캔 문서 검토",
+        "ERP 인쇄본 열람", "LOT 원본 열람", "전체 흐름 조회", "엑셀 양식 채우기", "도면 조회", "도면 원본 열람", "구매 문서 대조", "성적서 규칙 검사", "스캔 인식", "스캔 문서 검토",
         "변경 요청 미리보기", "변경 요청 생성"
     ]).order_by("-pk").values(
         "action", "outcome", "at")[:30]))

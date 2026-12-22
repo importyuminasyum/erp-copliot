@@ -1,4 +1,4 @@
-"""General conversation has no ERP client. Scans require explicit human review."""
+"""Route questions and uploads before considering a general model response."""
 import re
 from io import BytesIO
 from pypdf import PdfReader
@@ -11,11 +11,13 @@ from rest_framework.decorators import api_view, parser_classes
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
-from app.agent import guidance, scans
+from app.agent import guidance, inbox_chat, scans
 from app.agent.business_document import DocumentError
 from app.agent.compare import compare_document
 from .events import record
-from .views import upload
+from . import drawings
+from .overview import overview
+from .views import compare_upload, employee_view, inspect_pages, inspection_result, pdf_pages, upload
 
 HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
 
@@ -23,11 +25,11 @@ HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
 # The migration has different page names and retention rules from the demo.
 GUIDE = {
     "home": "업무 흐름에서 담당 부서의 문서 번호를 선택하세요. LOT를 알고 있다면 LOT 추적으로 공급사, 제품, 출하 고객을 확인할 수 있습니다. 확인 범위는 ERP 권한에 따라 다릅니다.",
-    "compare": "AI 에이전트 → 구매 문서 대조에서 PDF, XLSX, CSV 또는 TSV를 선택하세요. 발주서는 ERP 발주서와, 거래명세서는 입고 전표와 대조합니다. 자동 인식이 어려우면 문서 종류와 전표 번호를 입력하세요.",
+    "compare": "구매 문서 대조는 파일 첨부에서 PDF, XLSX, CSV 또는 TSV를 선택하고 보내기를 누르세요. 발주서는 ERP 발주서와, 거래명세서는 입고 전표와 대조합니다. 자동 인식이 어려우면 문서 종류와 전표 번호를 입력하세요.",
     "chat": "업무 흐름에서 구매 부서 발주서를 선택하세요. 입고 전표와 발주 정보를 확인하고 연결된 업무에 질문할 수 있습니다.",
-    "agent": "성적서 검사에서 글자가 포함된 PDF를 검사하세요. 불합격 근거와 LOT가 확인되면 권한 설정에 따라 변경 요청을 따로 만들 수 있습니다. 스캔 인식은 검토 전용입니다.",
+    "agent": "파일 첨부에서 글자가 포함된 성적서 PDF를 선택하고 보내기를 누르세요. 불합격 근거와 LOT가 확인되면 권한 설정에 따라 변경 요청을 따로 만들 수 있습니다. 스캔 인식은 검토 전용입니다.",
     "requests": "변경 요청에서 품목, LOT와 영향 범위를 확인하세요. 작성자와 다른 승인자가 검토해야 합니다. 반영 확인이 필요한 경우 사유와 함께 ERP를 다시 확인하면 누락된 이력만 보완합니다.",
-    "scan": "스캔 인식에 PDF나 사진을 올린 뒤 원본과 인식한 문서 번호, 수치, 단위를 모두 대조하세요. 내용을 수정하면 다시 확인해야 합니다.",
+    "scan": "파일 첨부에서 사진을 선택하거나 PDF 처리 방식을 스캔 인식으로 지정한 뒤 원본과 인식한 문서 번호, 수치, 단위를 모두 대조하세요. 내용을 수정하면 다시 확인해야 합니다.",
     "bom": "부품 소요량과 BOM 버전은 현재 ERPNext의 BOM 원본에서 확인하세요. 업무 흐름에서 LOT별 실제 연결을 추적할 수 있습니다.",
     "quality": "업무 흐름에서 품질 문서 또는 LOT를 선택해 검사 기록을 확인하세요.",
 }
@@ -50,7 +52,7 @@ class Message(serializers.Serializer):
 class Question(serializers.Serializer):
     question = serializers.CharField(max_length=600)
     history = Message(many=True, required=False, max_length=6)
-    mode = serializers.ChoiceField(choices=["general", "guide"])
+    mode = serializers.ChoiceField(choices=["auto", "general", "guide"], default="auto")
 
 
 def general(text, history):
@@ -75,31 +77,100 @@ def general(text, history):
     return None
 
 
+@employee_view
+def employee_answer(request, text, scope):
+    if scope == "overview":
+        data = overview(request)
+        return message("ERPNext · 전체 업무 흐름",
+                       "내 배정과 관계없이 열람 가능한 부서별 최근 문서를 확인했습니다. 문서를 누르면 연결된 단계를 볼 수 있습니다.",
+                       overview=data)
+    if scope:
+        result = inbox_chat.answer(request.erp, scope)
+        if "error" in result:
+            raise PermissionDenied(result["error"])
+        record(request, "업무 질문", "답변")
+        return Response(result)
+    return Response(drawings.recent(request, text))
+
+
+def message(source, text, **kwargs):
+    return Response({"source": source, "text": text, **kwargs})
+
+
 @api_view(["POST"])
 def chat(request):
     data = Question(data=request.data)
     data.is_valid(raise_exception=True)
     body = data.validated_data
     text = body["question"]
-    if body["mode"] == "guide":
+    compact = re.sub(r"\s+", "", text)
+    topic = guidance.topic(text)
+    explaining = re.search(r"절차|사용법|방법|어떻게|기능|메뉴|가이드|뜻|차이|뭐야|설명|이란", compact)
+    if drawings.TERM.search(text) and re.search(r"찾는법|조회방법|여는법|보는법|사용법", compact):
+        return message("업무 안내", "‘최근 작업 도면’ 또는 ‘JM-3 도면’처럼 입력하세요. 결과에서 원본 보기와 업무 흐름을 열 수 있습니다.")
+    whole = re.search(r"(?:전체|전사|모든부서|타부서|다른부서|부서별|부서간|각부서).*(?:흐름|진행|현황|업무|상황|문서|지연|인계)|(?:업무흐름|진행상황|업무현황|인계지연|전체흐름)", compact)
+    if re.search(r"엑셀|xlsx", compact, re.I) and re.search(r"입력|양식|옮기|전처리|채우|채워|복사|변환|매핑|붙여", compact):
+        return message("엑셀 전처리", "채울 양식을 먼저 선택하고 원본 표나 텍스트를 연결하세요.", sheet=True)
+    if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole):
         record(request, "업무 안내", "답변")
         return Response(guide(text))
-    if re.search(r"(발주|입고|고객|LOT|재고|생산|출하|매출|승인|결재|인계|ERP|문서|미처리|할\s*일)", text, re.I):
-        if re.search(r"절차|뜻|설명|기능|방법|사용법", text):
-            return Response(guide(text))
-        return Response({"source":"업무 안내","text":"실시간 정보는 내 업무 질문이나 업무 흐름에서 문서를 선택해 확인하세요. 일반 대화에서는 ERP를 변경하지 않습니다."})
+    if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
+        return message("업무 안내", "채팅으로 변경을 실행하지 않습니다. 성적서 파일을 첨부해 검사한 뒤 변경 요청에서 승인 절차를 진행하세요.")
+    scope = "overview" if whole else inbox_chat.intent(text)
+    if scope or drawings.lookup(text):
+        if not hasattr(request, "erp"):
+            return message("ERP 연결 필요", "로컬 실습에서는 사내 자료를 조회할 수 없습니다. 부서별 시연 또는 사내 ERP 계정으로 로그인한 뒤 다시 질문하세요.")
+        return employee_answer(request, text, scope)
+    if topic and (guidance.QUESTION.search(text) or re.search(r"역추적|사용안내|검사절차", compact)):
+        record(request, "업무 안내", "답변")
+        return Response(guide(text))
+    if re.search(r"성적서|스캔|문서대조|발주서대조|거래명세|OCR|PDF|엑셀", compact, re.I):
+        return message("파일 첨부", "아래 파일 첨부에서 문서를 선택하세요. 성적서는 규칙으로 검사하고 구매 문서는 ERP 전표와 대조합니다.")
+    if re.search(r"발주|입고|고객|LOT|재고|생산|출하|매출|승인|결재|인계|ERP|문서|미처리|할일|도면|품번|설계|ECN|ECR|BOM|작업지시|원본", compact, re.I):
+        return message("업무 안내", "‘전체 업무 흐름’을 조회하거나 내 업무 질문은 ‘오늘 할 일’, ‘미처리 문서’, ‘최근 작업 도면’처럼 입력하세요. 특정 문서나 LOT는 업무 흐름에서 선택해 질문할 수 있습니다.")
     reply = general(text, body.get("history", []))
     record(request, "일반 대화", "답변" if reply else "응답 없음")
     if not reply:
         return Response({"detail":"로컬 모델에서 한국어 답변을 받지 못했습니다. 업무 안내와 ERP 조회는 계속 사용할 수 있습니다."}, status=503)
-    return Response({"source":"로컬 Qwen3.5 4B · 일반 대화", "text":reply})
+    return message("로컬 Qwen3.5 4B", reply, conversational=True)
+
+
+@api_view(["POST"])
+@parser_classes([MultiPartParser])
+def attachment(request):
+    file = upload(request)
+    mode = request.data.get("mode", "auto")
+    if mode not in ("auto", "inspection", "compare", "scan"):
+        return Response({"detail": "첨부 처리 방식을 확인하세요."}, status=400)
+    suffix = file.name.lower().rsplit(".", 1)[-1]
+    if mode == "scan" or (mode == "auto" and suffix in ("jpg", "jpeg", "png")):
+        return read_scan(request, file.read())
+    if mode == "compare" or (mode == "auto" and suffix in ("xlsx", "csv", "tsv")):
+        return compare_upload(request, file)
+    if suffix != "pdf":
+        return Response({"detail": "지원하는 문서 형식인지 확인하세요."}, status=422)
+    pages = pdf_pages(file)
+    if mode == "auto":
+        file.seek(0)
+        if not all(page.strip() for page in pages):
+            return read_scan(request, file.read())
+        header = re.sub(r"\s+", "", pages[0][:1600])
+        if not re.search(r"성적서|검사표|검사결과|inspectionreport", header, re.I):
+            if re.search(r"발주서|발주번호|거래명세|입고전표|납품명세|구매오더|PUR-(?:ORD|PRE)|purchaseorder", header, re.I):
+                return compare_upload(request, file)
+            if not re.search(r"백래시|backlash|판정|검사항목", header, re.I):
+                return Response({"detail": "문서 종류를 확인하기 어렵습니다. 첨부의 처리 방식을 선택해 주세요."}, status=422)
+    return inspection_result(request, *inspect_pages(pages))
 
 
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def scan(request):
+    return read_scan(request, upload(request).read())
+
+
+def read_scan(request, raw):
     try:
-        raw = upload(request).read()
         result = scans.recognize(raw, engine=settings.BASE_DIR / ".state" / "copilot-ocr")
     except DocumentError as exc:
         return Response({"detail":str(exc)}, status=422)

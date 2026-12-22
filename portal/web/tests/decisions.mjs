@@ -22,9 +22,8 @@ async function logout(){
 try {
   await page.goto(base+'/agent')
   await login('author')
-  await button('성적서 검사').click()
   await page.locator('input[type=file]').setInputFiles('../../backend/samples/QC-2412-003_재검사_불합격.pdf')
-  await button('검사 시작').click()
+  await button('보내기').click()
   await button('변경 요청 미리보기').click()
   await button('다른 승인자에게 변경 요청하기').click()
   await page.getByText(/승인 대기 →/).click()
