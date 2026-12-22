@@ -1,0 +1,106 @@
+from unittest.mock import Mock, patch
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from quality.models import InspectionMeasurement
+from .models import Activity, ChangeRequest, FailureRequest
+from .session import username
+
+
+@override_settings(MODE="showcase", NIST_ONLY=False, ERP_WRITE=False)
+class HandoffTests(TestCase):
+    url = "/api/handoffs/"
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("load_nist", verbosity=0)
+
+    def setUp(self):
+        self.erp = Mock()
+        self.resolve = patch("app.auth.resolve").start()
+        self.addCleanup(patch.stopall)
+        self.login("등록자", "품질")
+
+    def login(self, name, department, approve=False):
+        employee = {"usr": name, "name": name, "teams": ["시연 "+department],
+                    "can_approve": approve, "erp_read_only": True}
+        self.client = APIClient()
+        self.client.force_login(get_user_model().objects.get_or_create(username=username(name))[0])
+        session = self.client.session
+        session["erp"] = "demo"
+        session.save()
+        self.resolve.return_value = self.erp, employee
+
+    def propose(self, kind="hold", **fields):
+        body = dict(measurement=5, kind=kind, note="근거 검토 요청")
+        return self.client.post(self.url, {**body, **fields}, format="json")
+
+    def act(self, row, action, **fields):
+        return self.client.post(self.url+row["id"]+"/", {"version": row["version"], "action": action,
+                                                       **fields}, format="json")
+
+    def tearDown(self):
+        self.assertEqual(self.erp.mock_calls, [])
+        self.assertFalse(ChangeRequest.objects.exists())
+
+    def test_handoff_department_approval_and_audit(self):
+        hold = self.propose().json()
+        check = self.propose("reinspect").json()
+        self.assertEqual((check["department"], hold["department"]), ("품질", "영업"))
+        self.assertEqual(hold["status"], "pending")
+        self.assertIn("0.047", hold["evidence"]["reason"])
+        self.assertEqual(hold["evidence"]["impact_origin"], "simulated")
+        self.assertEqual(self.propose().status_code, 409)
+        self.login("설계", "설계")
+        self.assertEqual(self.client.get(self.url).json()["items"], [])
+        self.assertEqual(self.act(hold, "receive").status_code, 404)
+        self.assertEqual(self.client.get("/api/measurements/5/impact/").json()["handoffs"], [])
+        self.login("영업", "영업")
+        self.assertEqual([x["id"] for x in self.client.get(self.url).json()["items"]], [hold["id"]])
+        self.assertEqual(self.act(hold, "approve", reason="대조 완료").status_code, 403)
+        self.assertEqual(self.act(hold, "receive").status_code, 403)
+        self.login("승인자", "품질", True)
+        self.assertEqual(self.act(hold, "approve").status_code, 400)
+        result = self.act(hold, "approve", reason="추가 출하 확인").json()
+        self.assertEqual(result["status"], "approved")
+        self.assertEqual(self.act(hold, "approve", reason="중복").status_code, 409)
+        self.assertEqual(self.act(result, "receive").status_code, 403)
+        self.login("담당", "영업")
+        self.assertEqual(self.act(result, "receive").json()["recipient"], "담당")
+        self.assertEqual(self.client.get(self.url+"?open=1").json()["items"], [])
+        self.assertEqual(self.propose().status_code, 409)
+        events = Activity.objects.filter(detail__run_id=hold["id"]).order_by("pk")
+        self.assertEqual(list(events.filter(detail__simulated=True).values_list("outcome", flat=True)),
+                         ["pending", "approved", "received"])
+
+    def test_owner_separation_and_reissue(self):
+        self.login("매니저", "품질", True)
+        row = self.propose("reinspect", measurement=1294).json()
+        self.assertEqual(self.act(row, "approve", reason="본인").status_code, 403)
+        self.assertEqual(self.act(row, "cancel").json()["status"], "cancelled")
+        row = self.propose("reinspect", measurement=1294).json()
+        self.login("다른 승인자", "생산", True)
+        self.assertEqual(self.act(row, "reject", reason="재확인").json()["status"], "rejected")
+        self.assertEqual(self.propose("reinspect", measurement=1294).status_code, 201)
+
+    def test_revalidate_source_and_mode(self):
+        self.assertEqual(APIClient().get(self.url).status_code, 401)
+        self.assertEqual(self.propose(department="품질", status="approved").status_code, 400)
+        self.assertEqual(self.propose(note=" ").status_code, 400)
+        self.assertEqual(self.propose("apply").status_code, 400)
+        passed = InspectionMeasurement.objects.filter(characteristic_status="PASS").first()
+        self.assertEqual(self.propose(measurement=passed.pk).status_code, 404)
+        row = self.propose().json()
+        self.login("승인자", "품질", True)
+        with self.settings(MODE="erp", ERP_WRITE=True):
+            self.assertEqual(self.client.get(self.url).status_code, 404)
+            self.assertEqual(self.propose().status_code, 404)
+            self.assertEqual(self.act(row, "approve", reason="확인").status_code, 404)
+        with self.settings(NIST_ONLY=True):
+            self.assertIn(self.propose().status_code, (403, 404))
+        InspectionMeasurement.objects.filter(pk=5).update(measured_value="87.2")
+        self.assertEqual(self.act(row, "approve", reason="확인").status_code, 409)
+        self.assertEqual(FailureRequest.objects.get().status, "pending")

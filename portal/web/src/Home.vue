@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { session, api, useLoad, isERP, format, link } from './api'
+import HandoffQueue from './HandoffQueue.vue'
 import { timing } from '../../../frontend/src/progressModel.ts'
 const {data:inbox,run,error,pending}=useLoad()
 const stats=ref(null), notice=ref(''), loading=ref('')
@@ -28,6 +29,7 @@ onMounted(load)
       <RouterLink class="button" to="/flow?all=1">전체 업무 흐름</RouterLink>
       <RouterLink class="button" to="/flow?view=3d">3D 흐름</RouterLink>
       <RouterLink class="button primary" to="/agent?today=1">오늘 할 일 묻기 →</RouterLink></div></div>
+  <HandoffQueue v-if="session.mode==='showcase'&&isERP()" compact/>
   <div v-if="isERP()" class="cols">
     <div v-if="pending" class="card">ERP에서 내 업무를 확인하고 있습니다…</div>
     <p v-else-if="error" role="alert">{{error}} <button @click="load">다시 조회</button></p>

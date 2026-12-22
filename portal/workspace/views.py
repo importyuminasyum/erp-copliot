@@ -223,6 +223,6 @@ def inspection_result(request, parsed, judged):
 def history(request):
     return Response(list(Activity.objects.filter(actor=request.user, action__in=[
         "ERP 인쇄본 열람", "LOT 원본 열람", "전체 흐름 조회", "엑셀 양식 채우기", "도면 조회", "도면 원본 열람", "구매 문서 대조", "성적서 규칙 검사", "스캔 인식", "스캔 문서 검토",
-        "변경 요청 미리보기", "변경 요청 생성"
+        "변경 요청 미리보기", "변경 요청 생성", "재검사 요청 인계", "출하 보류 요청 인계"
     ]).order_by("-pk").values(
         "action", "outcome", "at")[:30]))

@@ -67,6 +67,9 @@ onMounted(()=>{if(initial)send(initial)})
         <p v-if="session.nist_only" class="muted">NIST 검사 결과와 가공 기록을 물어보세요. 첨부한 문서는 별도로 처리합니다.</p>
         <p v-else class="muted">{{isERP()?'부서별 진행 상황과 도면을 조회하거나 ':''}}문서를 첨부해 검사하고 엑셀 양식도 채울 수 있어요.</p>
         <div class="prompts"><button v-for="q in suggestions" :key="q" :disabled="busy||!!file" @click="send(q)">{{q}}</button></div>
+        <p v-if="session.mode==='showcase'&&isERP()">
+          <RouterLink to="/measurements?characteristic_status=FAIL">불합격 항목 선택 후 재검사·출하 보류 요청 →</RouterLink>
+        </p>
       </div>
       <article v-for="(m,i) in records" :key="i" class="exchange">
         <p class="bubble">{{m.q}}</p>

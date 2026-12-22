@@ -91,7 +91,7 @@ const model=computed(()=>{
           <button :aria-pressed="panel==='agent'" @click="panel='agent'">AI 에이전트</button>
           <button :aria-pressed="panel==='proof'" @click="panel='proof'">선택 근거</button>
         </div>
-        <FailureAgent v-show="panel==='agent'" :key="row.id" :report="data.agent" :row="row" @focus="focusNode"/>
+        <FailureAgent v-show="panel==='agent'" :key="row.id" :report="data.agent" :handoffs="data.handoffs" :row="row" @focus="focusNode"/>
         <section v-if="panel==='proof'" class="proof">
           <span class="tag" :class="selected.origin">{{selected.origin==='nist'?'NIST 원본':'가상 업무'}}</span>
           <h2>{{selected.label}}</h2>

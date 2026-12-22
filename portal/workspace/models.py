@@ -45,3 +45,29 @@ class ChangeRequest(models.Model):
         return "Batch/" + self.lot
 
     kind = "lot_block"
+
+
+class FailureRequest(models.Model):
+    """Local handoff only. No ERP action payload or ERP change request identifier."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    measurement = models.ForeignKey("quality.InspectionMeasurement", on_delete=models.PROTECT)
+    run_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    kind = models.CharField(max_length=16, choices=[("reinspect", "재검사"), ("hold", "출하 보류")])
+    department = models.CharField(max_length=40)
+    requester = models.CharField(max_length=180)
+    note = models.CharField(max_length=300)
+    evidence = models.JSONField()
+    status = models.CharField(max_length=16, default="pending")
+    version = models.PositiveIntegerField(default=1)
+    decision = models.CharField(max_length=300, blank=True)
+    reviewer = models.CharField(max_length=180, blank=True)
+    recipient = models.CharField(max_length=180, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["measurement", "kind"],
+                condition=models.Q(status__in=["pending", "approved", "received"]),
+                name="one_active_failure_request")
+        ]

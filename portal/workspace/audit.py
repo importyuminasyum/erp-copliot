@@ -11,7 +11,7 @@ from .events import record
 from .models import Activity, ChangeRequest
 from .views import employee_view
 
-STATES = {"pending":"승인 대기", "applied":"반영 완료", "applying":"반영 중", "recovering":"재확인 중",
+STATES = {"approved":"시연 승인", "received":"인계 확인", "cancelled":"요청 취소", "pending":"승인 대기", "applied":"반영 완료", "applying":"반영 중", "recovering":"재확인 중",
           "uncertain":"반영 확인 필요", "rejected":"거절", "failed":"미반영", "stale":"재검사 필요"}
 
 

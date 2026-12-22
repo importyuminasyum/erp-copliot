@@ -15,11 +15,13 @@ urlpatterns = [
 ]
 
 if not settings.NIST_ONLY:
-    from . import engineering, approvals, audit, focus, drawings, overview
+    from . import engineering, approvals, audit, focus, drawings, overview, handoffs
 
     urlpatterns += [
         path("products/original/", products.original),
         path("audit/", audit.audit),
+        path("handoffs/", handoffs.queue),
+        path("handoffs/<uuid:run_id>/", handoffs.transition),
         path("changes/", approvals.queue),
         path("changes/propose/", approvals.propose),
         path("changes/<int:pk>/", approvals.decide),

@@ -1,8 +1,9 @@
 <script setup>
 import {ref} from 'vue'
+import HandoffForm from './HandoffForm.vue'
 import {api} from './api'
 
-const props=defineProps({report:Object,row:Object})
+const props=defineProps({report:Object,row:Object,handoffs:Array})
 defineEmits(['focus'])
 const question=ref(''),answer=ref(null),pending=ref(false),error=ref('')
 async function ask(){
@@ -42,7 +43,7 @@ async function ask(){
     <div class="advice">
       <strong>다음에 할 일</strong>
       <ol><li v-for="step in report.actions" :key="step">{{step}}</li></ol>
-      <small>검토를 위한 제안입니다. ERP 변경이나 고객 통지는 실행하지 않았습니다.</small>
+      <HandoffForm :row="row" :initial="handoffs" :steps="report.actions"/>
     </div>
     <div class="follow-up">
       <div v-if="answer" class="reply" role="status">
