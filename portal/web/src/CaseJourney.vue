@@ -1,5 +1,6 @@
 <script setup>
 import {computed} from 'vue'
+import HandoffTrail from './HandoffTrail.vue'
 import Space from './Space.vue'
 import {makeSpace} from './caseSpace'
 import {format} from './api'
@@ -42,6 +43,7 @@ function pick(id){emit('pick',id===stage?'':id)}
   <section class="journey" aria-label="실측과 가상 업무 연결">
     <div class="intro-line"><strong>가상 제품 · 1대 출하</strong><span>{{chain.serial}} → {{chain.customer}}</span></div>
     <p>Box 본체 · Plate 장착판 · Cover 덮개 각 1개로 구성한 시연용 제품입니다.</p>
+    <HandoffTrail/>
     <div class="keys"><span>가상 업무</span><span>NIST 실측</span><small>점선은 부품 종류별 참고 관계입니다.</small></div>
     <div v-if="dim==='2D'" class="route2d">
       <button v-for="(n,i) in nodes.slice(0,6)" :key="n.id" :data-step="n.id" :aria-pressed="stage===n.id" @click="pick(n.id)">

@@ -86,6 +86,40 @@ class HandoffTests(TestCase):
         self.assertEqual(self.act(row, "reject", reason="재확인").json()["status"], "rejected")
         self.assertEqual(self.propose("reinspect", measurement=1294).status_code, 201)
 
+    def test_flow_tracks_latest_visible_state_for_each_failure_and_kind(self):
+        def summary():
+            return self.client.get(self.url+"?flow=1").json()["items"]
+
+        hold = self.propose().json()
+        check = self.propose("reinspect").json()
+        self.propose("reinspect", measurement=1294)
+        self.login("승인자", "품질", True)
+        self.act(hold, "reject", reason="남은 출하량 확인 필요")
+        approved = self.act(check, "approve", reason="확인").json()
+        current = {row["id"]: row for row in summary()}
+        self.assertEqual(len(current), 3)
+        self.assertEqual(current[hold["id"]]["decision"], "남은 출하량 확인 필요")
+        self.assertNotIn("note", current[check["id"]])
+        self.assertNotIn("evidence", current[hold["id"]])
+        self.assertEqual(current[check["id"]]["status"], "approved")
+        self.login("담당", "품질")
+        self.act(approved, "receive")
+        self.assertEqual({item["department"] for item in summary()}, {"품질"})
+        self.login("영업", "영업")
+        self.assertEqual([item["status"] for item in summary()], ["rejected"])
+        self.login("등록자", "품질")
+        path = "/api/measurements/5/impact/"
+        self.assertEqual({r["status"] for r in self.client.get(path).json()["handoffs"]},
+                         {"received", "rejected"})
+        replacement = self.propose().json()
+        self.assertEqual([item["id"] for item in summary() if item["kind"] == "hold"], [replacement["id"]])
+        self.act(replacement, "cancel")
+        self.assertEqual({r["status"] for r in self.client.get(path).json()["handoffs"]},
+                         {"received", "cancelled"})
+        self.assertEqual(len(self.client.get(self.url).json()["items"]), 4)
+        self.login("다른 직원", "구매")
+        self.assertEqual(summary(), [])
+
     def test_revalidate_source_and_mode(self):
         self.assertEqual(APIClient().get(self.url).status_code, 401)
         self.assertEqual(self.propose(department="품질", status="approved").status_code, 400)

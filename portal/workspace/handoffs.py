@@ -1,6 +1,6 @@
 """Internal NIST follow-ups. Synthetic identities never enter the ERP write pipeline."""
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import F, Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -74,9 +74,26 @@ def entry(request, row):
                 actions=actions(request, row))
 
 
+def latest(rows):
+    # One state per failure and request type, even after rejection and resubmission.
+    ids = rows.order_by().values("measurement_id", "kind").annotate(last=Max("pk")).values("last")
+    return rows.filter(pk__in=ids)
+
+
 def related(request, measurement):
-    return [entry(request, row) for row in visible(request).filter(
-        measurement=measurement, status__in=["pending", "approved", "received"])]
+    return [entry(request, row) for row in latest(visible(request).filter(measurement=measurement))]
+
+
+def flow_entry(row):
+    # Keep notes and ERP-related evidence out of the overview.
+    return dict(id=row.run_id, number=row.pk, measurement=row.measurement_id,
+                kind=row.kind, title=row.get_kind_display()+" 요청", department=row.department,
+                status=row.status, label=STATES[row.status], version=row.version,
+                requester=row.requester, reviewer=row.reviewer, recipient=row.recipient,
+                decision=row.decision if row.status == "rejected" else "",
+                part=row.measurement.part, group=row.measurement.group.inspection_group_id,
+                characteristic=row.measurement.characteristic_name or row.measurement.characteristic_type,
+                updated=row.updated)
 
 
 def evidence(measurement):
@@ -106,6 +123,9 @@ def reply(payload, status=200):
 def queue(request):
     rows = visible(request)
     if request.method == "GET":
+        if request.query_params.get("flow") == "1":
+            current = latest(rows).select_related("measurement__group")
+            return reply({"items": [flow_entry(row) for row in current]})
         if request.query_params.get("open") == "1":
             rows = rows.filter(status__in=["pending", "approved"])
         return reply({"items": [entry(request, row) for row in rows]})

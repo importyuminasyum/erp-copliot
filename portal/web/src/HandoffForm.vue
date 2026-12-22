@@ -1,15 +1,16 @@
 <script setup>
 import {nextTick,ref} from 'vue'
 import {api} from './api'
+import {useFlowHandoffs} from './flowHandoffs'
 
 const props=defineProps({row:Object,initial:Array,steps:Array})
-const items=ref([...(props.initial||[])])
+const flow=useFlowHandoffs()
 const options=[
   {kind:'reinspect',title:'재검사 요청',team:'품질',note:props.steps[0]},
   {kind:'hold',title:'출하 보류 요청',team:'영업',note:'가상 전표는 출하 완료 상태입니다. 동일 LOT의 추가 출하 예정분을 확인하고 보류 여부를 검토해 주세요.'}
 ]
 const draft=ref(null),note=ref(''),busy=ref(false),error=ref(''),field=ref(null),sent=ref('')
-const existing=kind=>items.value.find(x=>x.kind===kind)
+const existing=kind=>props.initial?.find(x=>x.kind===kind&&!['cancelled','rejected'].includes(x.status))
 async function start(option){
   draft.value=option
   note.value=option.note
@@ -20,15 +21,15 @@ async function start(option){
   field.value?.form?.scrollIntoView({block:'nearest'})
 }
 async function submit(){
-  if(!draft.value||!note.value.trim()||busy.value)return
+  if(!draft.value||existing(draft.value.kind)||!note.value.trim()||busy.value)return
   busy.value=true
   error.value=''
   try{
     const item=await api('handoffs/','POST',{measurement:props.row.id,kind:draft.value.kind,note:note.value.trim()})
-    items.value.push(item)
-    sent.value='#'+item.number+' '+item.title+'을 '+item.department+' 부서에 인계했습니다. 다른 승인자의 검토를 기다립니다.'
+    flow.submitted(item,props.row)
+    sent.value='#'+item.number+' '+item.title+'을 '+item.department+' 부서에 인계했습니다.'
     draft.value=null
-  }catch(e){error.value=e.message}
+  }catch(e){error.value=e.message;flow.reload()}
   finally{busy.value=false}
 }
 </script>
@@ -44,7 +45,7 @@ async function submit(){
         </button>
       </template>
     </div>
-    <form v-if="draft" @submit.prevent="submit">
+    <form v-if="draft&&!existing(draft.kind)" @submit.prevent="submit">
       <strong>{{draft.title}} · {{draft.team}} 부서</strong>
       <p>NIST 실측 · {{row.part}} / {{row.characteristic_name||row.characteristic_type}} · 그룹 {{row.group_number}}</p>
       <p v-if="draft.kind==='hold'">가상 전표는 출하 완료 상태입니다. 추가 출하분을 대상으로 검토합니다.</p>

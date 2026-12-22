@@ -2,6 +2,8 @@
 import {computed,nextTick,ref,watch} from 'vue'
 import {api,useLoad} from './api'
 import {makeSpace} from './caseSpace'
+import HandoffTrail from './HandoffTrail.vue'
+import {stages,useFlowHandoffs} from './flowHandoffs'
 import Space from './Space.vue'
 import FailureAgent from './FailureAgent.vue'
 import SplitPanel from './SplitPanel.vue'
@@ -30,6 +32,12 @@ function load(){
 }
 watch(()=>props.measurement,load,{immediate:true})
 const row=computed(()=>data.value.measurement)
+const flow=useFlowHandoffs()
+const requests=computed(()=>flow?.items.value?.filter(r=>r.measurement===row.value.id)??data.value.handoffs)
+const badges=computed(()=>Object.fromEntries(requests.value.map(r=>[
+  r.kind==='reinspect'?'part':'unit',
+  {text:r.department+' · '+stages[r.status].label,color:stages[r.status].color}
+])))
 const product=computed(()=>data.value.nodes.find(n=>n.id==='unit'))
 const customer=computed(()=>data.value.nodes.find(n=>n.id==='customer'))
 const selected=computed(()=>data.value.nodes.find(n=>n.id===active.value))
@@ -44,6 +52,7 @@ const model=computed(()=>{
     const index=cells.findIndex(n=>n.area===zone.key)
     zone.title=String(index+1)
     zone.detail=cells[index].label
+    zone.handoff=badges.value[cells[index].id]
   }
   return graph
 })
@@ -64,6 +73,7 @@ const model=computed(()=>{
           <strong>{{row.measured_value||'미기재'}}</strong>
         </div>
         <div class="limit"><strong>가상 영향 시나리오</strong> {{data.basis}}</div>
+        <HandoffTrail :requests="requests"/>
         <div class="key"><span>원본에서 확인</span><span>가상 연결</span></div>
         <div class="steps2d" v-if="dim==='2D'">
           <template v-for="(n,i) in data.nodes" :key="n.id">
@@ -73,6 +83,7 @@ const model=computed(()=>{
               <small>{{i+1}} · {{n.label}}</small>
               <strong>{{n.title}}</strong>
               <span>{{n.detail}}</span>
+              <b v-if="badges[n.id]" class="stage-mark" :style="{background:badges[n.id].color}">{{badges[n.id].text}}</b>
             </button>
           </template>
         </div>
@@ -91,7 +102,7 @@ const model=computed(()=>{
           <button :aria-pressed="panel==='agent'" @click="panel='agent'">AI 에이전트</button>
           <button :aria-pressed="panel==='proof'" @click="panel='proof'">선택 근거</button>
         </div>
-        <FailureAgent v-show="panel==='agent'" :key="row.id" :report="data.agent" :handoffs="data.handoffs" :row="row" @focus="focusNode"/>
+        <FailureAgent v-show="panel==='agent'" :key="row.id" :report="data.agent" :handoffs="requests" :row="row" @focus="focusNode"/>
         <section v-if="panel==='proof'" class="proof">
           <span class="tag" :class="selected.origin">{{selected.origin==='nist'?'NIST 원본':'가상 업무'}}</span>
           <h2>{{selected.label}}</h2>
@@ -135,6 +146,7 @@ const model=computed(()=>{
   .impact :deep(.resizable){display:flex;flex-direction:column}
   .impact :deep(.resizable>*){width:100%}
   .impact :deep(.side-pane){order:-1}
+  .impact:has(.track) :deep(.side-pane){order:0}
 }
 .map-card{container-type:inline-size}
 .origin,.key,.result{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -154,6 +166,7 @@ const model=computed(()=>{
 .steps2d .fail{color:#962b27;background:#fff1ef;border-color:#e99288}
 .steps2d .simulated{border:1.5px dashed #bd8320;background:#fffaf0;color:#6e4708}
 .steps2d small,.steps2d span{font-size:12px;font-weight:550;color:inherit}
+.stage-mark{padding:3px 6px;border-radius:6px;color:#182f43;font-size:12px;line-height:1.45}
 .steps2d strong{font-size:clamp(13px,1.65cqw,17px)}
 .steps2d button:is(:hover,[aria-pressed=true]){box-shadow:0 0 0 2px currentColor}
 .steps2d i{position:relative;align-self:center;border-top:2px solid #048579;color:#048579}

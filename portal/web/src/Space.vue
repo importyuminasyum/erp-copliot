@@ -49,7 +49,13 @@ const scene=computed(()=>{
     const cell=h.z.blocks.find(b=>rising.has(b.id))
     return cell?{...h,y:byId.get(cell.id).p.y+38}:h
   }):heads
-  return {floors,heads:headers,nodes,lines,byId}
+  // Leave room for the second line above or below the cube.
+  const spaced=headers.map(h=>{
+    if(!h.z.handoff)return h
+    const centerY=byId.get(h.z.blocks[0].id).p.y
+    return {...h,y:Math.min(H-24,Math.max(24,h.y+(h.y<centerY?-12:12)))}
+  })
+  return {floors,heads:spaced,nodes,lines,byId}
 })
 function visible(b){
   if(!b||filter.value&&filter.value!==b.area)return false
@@ -97,8 +103,9 @@ function move(e){
       <path v-if="e.arrow" d="M-5 -4L2 0 -5 4" :transform="e.transform" stroke-width="2" fill="none"/>
     </g>
     <g v-for="{z,x,y} in scene.heads" :key="z.key" :transform="'translate('+x+' '+y+')'">
-      <rect x="-74" y="-14" width="148" height="27" rx="7" fill="#0d2137" :stroke="z.color"/>
-      <text text-anchor="middle" y="5" font-size="14" font-weight="700" :fill="z.color">{{z.title}} · {{z.detail}}</text>
+      <rect x="-74" :y="z.handoff?-22:-14" width="148" :height="z.handoff?44:27" rx="7" fill="#0d2137" :stroke="z.handoff?.color||z.color"/>
+      <text v-if="z.handoff" text-anchor="middle" y="15" font-size="14" font-weight="700" :fill="z.handoff.color">{{z.handoff.text}}</text>
+      <text text-anchor="middle" :y="z.handoff?-3:5" font-size="14" font-weight="700" :fill="z.color">{{z.title}} · {{z.detail}}</text>
     </g>
     <g v-for="n in scene.nodes" :key="n.id" :data-node="n.id" :opacity="visible(n)?1:.19" :aria-label="n.title+' '+n.detail"
       :role="n.locked?'img':'button'" :tabindex="n.locked?null:0" :aria-disabled="!!n.locked"

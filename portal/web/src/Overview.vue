@@ -2,6 +2,7 @@
 import {ref,computed} from 'vue'
 import {link} from './api'
 import {useRouter} from 'vue-router'
+import HandoffTrail from './HandoffTrail.vue'
 import Space from './Space.vue'
 import {makeSpace} from './caseSpace'
 import ProgressEntry from './ProgressEntry.vue'
@@ -49,6 +50,7 @@ function page(offset){
     <small v-if="data.published">공통 목록 기준일 {{data.published}} · 문서 열기는 현재 ERP 권한을 따릅니다.</small>
     <p v-if="data.warning" class="hint">{{data.warning}}</p>
     <p v-if="data.tasks_limited" class="hint">일부 배정·인계 정보를 확인할 수 없어 확인된 기한만 집계했습니다.</p>
+    <HandoffTrail v-if="!compact" :department="single?data.groups[0].team:''"/>
     <template v-if="dim==='3D'">
       <p v-if="!model.zones.length" class="muted">표시할 문서가 없습니다.</p>
       <Space v-else :model="model" @pick="open"/>

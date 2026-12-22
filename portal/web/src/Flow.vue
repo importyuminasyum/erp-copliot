@@ -8,6 +8,7 @@ import Space from './Space.vue'
 import {caseSpace} from './caseSpace'
 import Engineering from './Engineering.vue'
 import Overview from './Overview.vue'
+import {provideFlowHandoffs} from './flowHandoffs'
 import ProductSearch from './ProductSearch.vue'
 const productActive=ref(false)
 import Trace from './Trace.vue'
@@ -18,6 +19,7 @@ const team=ref(all?'':route.query.team||initial||'구매'), number=route.query.n
 const lot=ref(route.query.lot||''), q=ref(route.query.q||''),offset=ref(Number(route.query.offset||0))
 const {data,error,pending,run}=useLoad()
 const dim=ref(route.query.view==='3d'?'3D':'2D')
+if(!number&&!route.query.lot&&!route.query.ecn)provideFlowHandoffs(dim)
 const model=computed(()=>caseSpace(data.value))
 const selected=ref(0),step=computed(()=>data.value?.steps?.[selected.value])
 const answer=ref(null),question=ref('다음에 해야 할 일과 확인할 문서를 알려줘'),asking=ref(false)
