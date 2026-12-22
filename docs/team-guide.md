@@ -1,12 +1,18 @@
 # ERP Copilot 팀 시작 가이드
 
-[코드 받기 · dev](https://github.com/importyuminasyum/erp-copliot/tree/dev) · [팀 채팅용 공지](team-message.md) · [팀원 자료와 NIST 실습](team-data.md) · [발표자료 8장](presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 3쪽](presentation/ERP-Copilot-Pilot-Guide.pdf) · [업무 분담표](tasks.csv) · [피드백 양식](feedback.csv)
+[코드 받기 · dev](https://github.com/importyuminasyum/erp-copliot/tree/dev) · [팀 채팅용 공지](team-message.md) · [팀원 자료와 NIST 실습](team-data.md) · [팀 공유 ZIP](presentation/ERP-Copilot-Team.zip) · [설치와 분담 안내서 2쪽](presentation/ERP-Copilot-Team-Guide.pdf) · [발표자료 10장](presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 3쪽](presentation/ERP-Copilot-Pilot-Guide.pdf) · [업무 분담표](tasks.csv) · [피드백 양식](feedback.csv)
 
 ERP Copilot은 회사에서 쓰는 ERP를 유지하면서 **부서 간 문서 흐름을 보여 주고 AI로 근거와 다음 업무를 확인하는 사내 프로그램**입니다. 현재 ERPNext에 연결하며 열람·변경 권한은 ERP 계정을 기준으로 확인합니다. 업무 흐름도와 AI 에이전트는 각각 사용할 수 있고, 같은 문서를 선택해 질문을 이어갈 수도 있습니다.
 
 **처음이라면** 아래에서 코드를 받은 뒤 ① 저장본으로 고객을 찾아보세요. 부서별 인계와 AI 답변을 검토하려면 ② 시연 ERP로 바로 시작해도 됩니다. 발표만 준비한다면 위의 PowerPoint와 PDF를 내려받아 [5분 발표 진행안](#talk)을 보세요.
 
 ## 이번에 달라진 점
+
+[PR #6](https://github.com/importyuminasyum/erp-copliot/pull/6)에서 2D와 3D에 **문서 진행**을 추가했습니다. 어느 부서에 처리할 일이 남았는지 보고, 기한을 넘긴 배정과 변경 요청을 열어 근거를 확인할 수 있습니다. [저장본에서 지연 두 건 확인하기](#progress)
+
+팀 공유 ZIP에는 발표자 노트가 있는 PPTX, 설치와 분담 안내서, 시범 도입 안내서, 팀 공지, 5분 진행안, 업무 분담표와 피드백 양식이 들어 있습니다. 프로그램은 아래 안내에 따라 Git에서 받습니다.
+
+### 함께 사용할 기존 기능
 
 2026년 12월 22일 [기능 PR #4](https://github.com/importyuminasyum/erp-copliot/pull/4)에서 기존 LOT 추적과 성적서 검사에 직원별 업무 홈, 부서 검색, 근거 문서 확인과 운영 기록을 연결했습니다.
 
@@ -40,7 +46,7 @@ git pull --ff-only origin dev
 
 로컬에 dev가 없으면 `git switch --track origin/dev`로 만드세요. 갱신 중 이력이 갈라졌다면 [기여 방법](../CONTRIBUTING.md)을 확인하세요. 이후 명령은 모두 `erp-copliot` 폴더에서 실행합니다.
 
-## ① 저장본에서 문제 자재와 고객 찾기
+## ① 저장본에서 인계 지연과 출하 고객 확인하기
 
 ```sh
 npm --prefix frontend ci
@@ -48,6 +54,25 @@ npm --prefix frontend run dev:replay
 ```
 
 [시연 재생 모드 열기](http://localhost:5174/) · 종료는 `Ctrl+C`입니다. Windows에서 실행 정책 오류가 나면 `npm` 자리에 `npm.cmd`를 사용하세요. 이 모드는 동봉된 자료를 사용합니다. 로그인과 실시간 AI 질문은 ②에서 확인합니다.
+
+<a id="progress"></a>
+### 발표 3~4장과 같은 화면 확인하기
+
+1. **업무 홈 → 부서별 흐름도**에서 시연 예시 `R-2412-03`을 선택합니다. **문서 진행**에서 빨간 **지연 1건**을 눌러 해당 항목을 선택합니다. 오른쪽에서 작업 지시 번호와 배정 기한을 대조합니다.
+2. **3D 보기**로 바꾸고 같은 기한과 지연 일수가 유지되는지 확인합니다. 이어서 `R-2411-07`을 선택해 고객 클레임을 확인합니다. **진행 근거**를 누르면 지연 외의 업무도 볼 수 있습니다.
+
+| 가상 LOT | 인계한 부서와 받은 부서 | 문서 | 배정 기한 | 2026년 12월 22일 기준 |
+| --- | --- | --- | --- | --- |
+| R-2412-03 | 설계 → 생산 | 작업 지시 MFG-WO-2026-00003 | 12월 21일 | 인계 1일 지연 |
+| R-2411-07 | 영업 → 서비스 | 고객 클레임 SER-WRN-2026-00001 | 12월 20일 | 인계 2일 지연 |
+
+배정 기한 당일은 **오늘까지**로 표시합니다. 처리하지 않은 업무는 다음 날부터 지연으로 셉니다. 이 기한은 담당자에게 배정한 업무의 기한입니다. 전표 마감일과 설계 변경의 생산 적용 여부는 따로 확인합니다. 실시간 사내 화면에서는 ERP 계정이 열람할 수 있는 문서와 본인의 미완료 배정만 대조합니다. 조회가 제한된 업무의 완료 여부는 알 수 없습니다.
+
+### 발표 8장의 승인 예시
+
+Copilot 변경 요청을 등록한 지 6일이 지났다고 가정합니다. 사내 승인 기한을 비워 두면 **승인 대기 6일**, 4일로 정하면 **승인 2일 지연**입니다. 기한 당일인 요청은 **승인 오늘까지**로 표시합니다. 4일은 [판정 테스트](../frontend/tests/document-progress.test.mjs)의 예시입니다. 저장본은 가상 기한 3일을 사용하고 사내 Docker의 `INTERNAL_APPROVAL_DAYS`는 기본값이 비어 있습니다. [설정 방법](../deploy/internal/README.md) · [직원 안내](employee-inbox.md)
+
+### 출하 고객과 원본 추적하기
 
 1. **2D 흐름도 열기 → 전체 문서 보기 → QC-2412-003 → 원본 보기**를 선택합니다. 성적서를 오른쪽에 두고 LOT `R-2411-07`에서 출하 고객까지 따라간 뒤 3D로 바꿔 봅니다.
 2. **로봇 두 대 중 고객이 확인되는 제품은 어느 쪽인가요?** `RA6-26-0278`은 세종오토부품(가상)까지 이어집니다. `RA6-26-0279`는 출하 기록이 없어 현재 위치를 따로 확인해야 합니다.
@@ -105,7 +130,7 @@ py -3.12 -B scripts\showcase_setup.py --install
 | 우선 | C · ERP 계정과 권한 | 동일 전표에 대해 ERP와 홈·흐름도·AI·원본·감사 화면을 대조한 표 |
 | 다음 | A · 현업 규칙과 설계 변경 | 승인·메일 발송·생산 시점과 배포 증빙에 따른 ECN 적용 기준표 |
 | 다음 | D · AI와 성적서 평가 | 처음 보는 가상 양식의 정답지와 규칙·로컬 모델별 오류 및 처리 시간 |
-| 다음 | B · 화면과 사용성 | 신규 사용자의 고객 추적과 발주 잔량 확인 시간, 막힌 지점과 개선안 |
+| 다음 | B · 화면과 사용성 | 신규 사용자의 인계 지연 찾기, 고객 추적과 발주 잔량 확인 시간, 막힌 지점과 개선안 |
 | 마무리 | F · 발표와 시연 | 검증 결과, 남은 과제, 연결이 끊겼을 때의 대체 화면을 포함한 5분 리허설 |
 
 A와 D가 함께 확인할 [NIST 검사 그룹 117 실습](team-data.md)도 준비했습니다. 같은 번호가 Plate와 Cover에서 각각 쓰이므로 원본 파일을 구분합니다. 이 자료는 현재 앱과 별도로 검토합니다.
@@ -129,16 +154,17 @@ A와 D가 함께 확인할 [NIST 검사 그룹 117 실습](team-data.md)도 준�
 <a id="talk"></a>
 ## 5분 발표 진행안
 
-[PowerPoint 8장과 발표자 노트](presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 PDF](presentation/ERP-Copilot-Pilot-Guide.pdf)
+[PowerPoint 10장과 발표자 노트](presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 PDF](presentation/ERP-Copilot-Pilot-Guide.pdf)
 
 | 시간 | 슬라이드 | 발표자가 보여 줄 내용 |
 | --- | --- | --- |
-| 0:00~0:45 | 1~2 | “재검사에서 불합격한 자재는 어느 고객에게 갔을까요?” 두 제품 중 출하 기록이 있는 한 대를 짚습니다. |
-| 0:45~1:30 | 3 | 부서 간 전표를 잇는 실선과 원문 확인이 필요한 점선을 비교합니다. |
-| 1:30~2:20 | 4~5 | 구매의 발주 번호 누락과 설계의 ECN 배포 시점을 예로 들어 확인이 필요한 근거를 설명합니다. |
-| 2:20~3:35 | 6 | 구매 담당자 홈에서 오늘 할 일을 묻고 발주 번호로 입고 수량과 잔량을 대조합니다. 연결이 어렵다면 PDF 2쪽으로 설명합니다. |
-| 3:35~4:20 | 7 | 별도 시험 ERP의 본인 승인 차단, 다른 승인자의 반영과 감사 기록을 설명합니다. |
-| 4:20~5:00 | 8 | E와 C의 담당자부터 정하고 첫 결과물과 검토자를 합의합니다. |
+| 0:00~0:35 | 1~2 | 재검사 불합격 LOT에서 출하 고객을 찾습니다. 두 제품 중 한 대에만 출하 기록이 있습니다. |
+| 0:35~1:25 | 3~4 | 저장본의 설계에서 생산으로 넘어간 작업 지시와 영업이 서비스에 넘긴 고객 클레임을 보여 줍니다. 기한 당일과 1일, 2일 지연을 비교합니다. |
+| 1:25~2:05 | 5~6 | 입고 전표의 발주 번호 누락과 설계 변경 승인 후 배포 메일 발송 여부를 설명합니다. |
+| 2:05~3:15 | 7 | 구매 담당자 홈에서 AI에게 오늘 할 일을 묻고 발주와 입고 수량을 원본과 대조합니다. 연결이 어려우면 시범 도입 안내서 2쪽을 엽니다. |
+| 3:15~3:50 | 8 | 승인 대기 6일인 예시로 기한 미설정과 4일 설정을 비교합니다. 기한이 오늘인 건은 지연에서 제외합니다. |
+| 3:50~4:30 | 9 | 시험 ERP에서 본인 승인 차단, 다른 승인자의 반영과 감사 기록을 확인한 결과를 소개합니다. |
+| 4:30~5:00 | 10 | Windows 설치와 권한 확인을 맡을 E와 C부터 첫 결과물과 검토자를 정합니다. |
 
 발표 중에는 배정 완료, 실제 승인, 메일 발송을 진행하지 않습니다. 저장본과 실시간 시연을 구분해 소개합니다.
 
@@ -152,6 +178,7 @@ A와 D가 함께 확인할 [NIST 검사 그룹 117 실습](team-data.md)도 준�
 | 부서 검색과 원본 | frontend/src/WorkStart.tsx, WorkCaseView.tsx, backend/app/search.py, workcase_original.py | 선택 문서부터 열람 가능한 원본까지 확인합니다. |
 | 시연 로그인과 운영 기록 | scripts/showcase.py, frontend/src/ShowcaseLogin.tsx, PilotReport.tsx, backend/app/pilot_report.py | 시연 전용 계정 선택과 감사 권한별 보고서를 확인합니다. |
 | 시작 화면과 질문 | frontend/src/InternalHome.tsx, ChatView.tsx, FlowQuestion.tsx | 사내 홈, 일반 채팅, 선택 문서 질문을 구분합니다. |
+| 문서 진행과 기한 | backend/app/flow_progress.py, frontend/src/progressModel.ts, frontend/src/DocumentProgress.tsx | 미완료 배정과 전표를 대조하고, 기한 당일과 지연 표시가 2D와 3D에서 일치하는지 확인합니다. |
 | 흐름과 상세 | frontend/src/FlowView.tsx, ProcessOverview.tsx, FlowSpace.tsx, FlowInspector.tsx | LOT와 문서 선택을 유지하고 2D, 3D, 상세 패널을 전환합니다. |
 | 부서별 시각화 | frontend/src/departmentModel.ts, DepartmentMap.tsx, department-map.css | 문서를 부서로 묶고 출발, 도착, 연결 강도가 같은 선을 모읍니다. |
 | 부서 설명 | frontend/src/DepartmentBrief.tsx, api.ts | 선택이 바뀌면 이전 요청을 취소합니다. 저장본은 실시간 질문을 보내지 않습니다. |

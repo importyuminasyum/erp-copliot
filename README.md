@@ -2,7 +2,7 @@
 
 회사의 ERP를 그대로 쓰면서 **업무 흐름도**로 문서·제품·고객의 연결을 추적하고, **AI 에이전트**로 문서를 검사하거나 근거를 확인하는 사내 도구입니다. 현재 ERPNext에 연결합니다. 저장소의 회사, 고객, 문서와 수치는 시연용 가상 데이터입니다.
 
-**팀 공유** · [업데이트와 첫 실습](docs/team-guide.md) · [팀 채팅용 공지](docs/team-message.md) · [업무 분담표](docs/tasks.csv) · [발표자료 8장](docs/presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 PDF](docs/presentation/ERP-Copilot-Pilot-Guide.pdf)
+**팀 공유** · [업데이트와 첫 실습](docs/team-guide.md) · [팀 채팅용 공지](docs/team-message.md) · [업무 분담표](docs/tasks.csv) · [팀 공유 ZIP](docs/presentation/ERP-Copilot-Team.zip) · [설치와 분담 안내서 2쪽](docs/presentation/ERP-Copilot-Team-Guide.pdf) · [발표자료 10장](docs/presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 PDF](docs/presentation/ERP-Copilot-Pilot-Guide.pdf)
 
 [부서 선택 시연](docs/showcase.md) · [사내 시범 배포](deploy/internal/README.md) · [직원 사용법](docs/employee-inbox.md) · [운영 보고서](docs/pilot-report.md)
 
@@ -36,7 +36,13 @@ npm run dev:replay
 
 [http://localhost:5174](http://localhost:5174)를 열어 **시연 재생 모드**가 보이는지 확인하세요. 이 모드는 ERP와 모델 서버에 연결하지 않고 ERP 데이터도 변경하지 않습니다. 종료는 `Ctrl+C`입니다. 다음에는 `frontend`에서 `npm run dev:replay`만 실행하면 됩니다.
 
-### 화면에서 확인할 세 가지
+### 부서별 문서 진행과 기한 확인
+
+저장본에서 **부서별 흐름도**를 열고 시연 예시 `R-2412-03`을 선택하세요. **문서 진행 → 지연 1건 → 작업 지시**를 누르면 오른쪽에 처리 기한이 나옵니다. 가상 기준일인 2026년 12월 22일에 설계에서 생산으로 넘긴 업무는 **1일 지연**, 구매 업무는 **오늘까지**입니다. **3D 보기**로 바꿔도 같은 기준을 사용합니다.
+
+사내 모드의 인계 정보는 본인에게 남은 배정과 열람 가능한 문서를 기준으로 합니다. Copilot 변경 요청은 사내 승인 기한을 정한 경우에만 기한을 넘긴 건을 승인 지연으로 표시합니다. [판정 기준과 추가 실습](docs/team-guide.md#progress) · [5분 발표 진행안](docs/team-guide.md#talk)
+
+### 함께 확인할 세 가지
 
 1. **불합격 원인과 고객 추적** — 홈에서 **2D 흐름도 열기 → 전체 문서 보기 → QC-2412-003 → 원본 보기**를 선택합니다. 오른쪽에서 재검사 성적서를 보고, 흐름도에서 LOT `R-2411-07`부터 제품과 출하 고객까지 따라갑니다.
 2. **누락 문서 확인** — **업무 홈 → 부서별 흐름도 → 구매**를 누르면 발주서 누락 사유가 표시됩니다. 상세 패널의 × 버튼으로 부서 선택을 해제합니다.
