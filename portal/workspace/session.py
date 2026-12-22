@@ -66,7 +66,7 @@ class EmployeeSession(SessionAuthentication):
                 if username(employee["usr"]) != user.username:
                     raise AuthenticationFailed("계정이 바뀌었습니다.")
             except (auth.AuthError, AuthenticationFailed):
-                end_session(request)
+                end_session(request._request)
                 raise AuthenticationFailed("ERP 세션 또는 권한을 다시 확인하세요.")
             request.erp, request.employee = client, employee
         return result

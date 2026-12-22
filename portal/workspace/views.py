@@ -1,0 +1,172 @@
+"""DRF boundary for the existing read-only ERPNext and document services."""
+from functools import wraps
+from io import BytesIO
+
+from django.conf import settings
+from rest_framework.decorators import api_view, parser_classes
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
+
+from app import auth, home
+from app.agent import inbox_chat, workcase_chat
+from app.agent.business_document import MAX_BYTES, DocumentError
+from app.agent.compare import compare_document
+from app.agent.extract import extract
+from app.agent.judge import judge_extraction
+from app.agent.recommend import recommend
+from app.erp import active_client
+from app.flow import erpnext, workcases
+from app.flow.builder import build_flow
+from app.flow.case_print import OriginalRef, read_print
+from app.flow.workcase_model import valid_number
+from app.flow_progress import with_progress
+from app.trace import summarize
+from .models import Activity
+
+
+def progress(erp, case):
+    result = with_progress(erp, case)
+    if settings.MODE == "showcase":
+        for task in result["progress"]["tasks"]:
+            for field in ("from_team", "to_team"):
+                if task.get(field):
+                    task[field] = task[field].removeprefix("시연 ")
+    return result
+
+
+def employee_view(func):
+    @wraps(func)
+    def scoped(request, *args, **kwargs):
+        if settings.MODE == "local" or not hasattr(request, "erp"):
+            raise PermissionDenied("현재는 제조 실측 전용 모드입니다.")
+        who = auth.identity.set(request.employee)
+        client = active_client.set(request.erp)
+        try:
+            return func(request, *args, **kwargs)
+        except KeyError:
+            raise NotFound("현재 계정으로 확인 가능한 ERP 문서가 없습니다.")
+        finally:
+            active_client.reset(client)
+            auth.identity.reset(who)
+    return scoped
+
+
+@api_view(["GET"])
+@employee_view
+def inbox(request):
+    if request.query_params:
+        page = home.InboxPage(**request.query_params.dict())
+        return Response(home.inbox_page(request.erp, page))
+    return Response(home.inbox(request.erp))
+
+
+@api_view(["GET"])
+@employee_view
+def documents(request):
+    query = request.query_params
+    team = query.get("team")
+    offset = query.get("offset", "0")
+    if team not in workcases.ROOTS or not offset.isdecimal() or len(offset) > 8:
+        raise ValidationError("부서와 조회 위치를 확인하세요.")
+    return Response(workcases.documents(request.erp, team, query.get("q", "").strip()[:100], int(offset)))
+
+
+@api_view(["GET"])
+@employee_view
+def flow(request):
+    case = workcases.CaseRef(**request.query_params.dict())
+    return Response(progress(request.erp, workcases.workflow(request.erp, case)))
+
+
+@api_view(["GET"])
+@employee_view
+def original(request):
+    ref = OriginalRef(**request.query_params.dict())
+    printed = read_print(request.erp, ref)
+    Activity.objects.create(actor=request.user, action="ERP 인쇄본 열람", outcome="확인")
+    return Response({"print": printed})
+
+
+@api_view(["GET"])
+@employee_view
+def batch(request):
+    lot = request.query_params.get("lot")
+    if not valid_number(lot):
+        raise ValidationError("LOT 번호를 확인하세요.")
+    facts = erpnext.collect(request.erp, lot)
+    actions = []
+    if any(q.get("result") == "불합격" for q in facts["inspections"]):
+        supplier = next((r["supplier"] for r in facts["receipts"] if r.get("supplier")), "")
+        actions = recommend(lot, facts["lot"]["item_code"], facts["lot"].get("qty"),
+                            supplier, summarize(facts["impact"]), [])
+    # Existing demo approval history is not mounted in this worktree.
+    return Response(progress(request.erp, build_flow(facts, [], actions)))
+
+
+@api_view(["POST"])
+@employee_view
+def ask(request):
+    data = request.data
+    if not isinstance(data, dict) or not isinstance(data.get("question"), str) or not 0 < len(data["question"].strip()) <= 500:
+        raise ValidationError("질문을 500자 이내로 입력하세요.")
+    question = data["question"].strip()
+    if "team" in data or "number" in data:
+        ref = workcases.CaseRef(team=data.get("team"), number=data.get("number"))
+        result = workcase_chat.answer(request.erp, ref, question)
+    else:
+        scope = inbox_chat.intent(question)
+        if not scope:
+            raise ValidationError("내 할 일, 인계받은 업무, 미처리 문서 또는 기한이 지난 업무를 질문하세요.")
+        result = inbox_chat.answer(request.erp, scope)
+    if "error" in result:
+        raise PermissionDenied(result["error"])
+    return Response(result)
+
+
+def upload(request):
+    file = request.FILES.get("file")
+    if not file or file.size > MAX_BYTES:
+        raise ValidationError("8MB 이하 파일을 한 개 선택하세요.")
+    return file
+
+
+@api_view(["POST"])
+@parser_classes([MultiPartParser])
+@employee_view
+def compare(request):
+    file = upload(request)
+    try:
+        result = compare_document(request.erp, file.name, file.read(MAX_BYTES + 1),
+                                  request.data.get("kind", ""), request.data.get("number", ""))
+    except DocumentError as exc:
+        return Response({"detail": str(exc)}, status=422)
+    Activity.objects.create(actor=request.user, action="구매 문서 대조", outcome=result["status"])
+    return Response(result)
+
+
+@api_view(["POST"])
+@parser_classes([MultiPartParser])
+def inspect_pdf(request):
+    file = upload(request)
+    try:
+        doc = PdfReader(BytesIO(file.read(MAX_BYTES + 1)))
+        if doc.is_encrypted or not 1 <= len(doc.pages) <= 5:
+            raise ValidationError("암호가 없는 5쪽 이내의 성적서를 사용하세요.")
+        pages = [(p.extract_text() or "").replace("\\x01", " ") for p in doc.pages]
+    except (PyPdfError, ValueError, OSError, IndexError, KeyError):
+        return Response({"detail": "PDF를 읽을 수 없습니다."}, status=422)
+    if not all(p.strip() for p in pages):
+        return Response({"detail": "텍스트가 없는 페이지가 있어 원본 검토가 필요합니다."}, status=422)
+    parsed = extract(pages)
+    judged = judge_extraction(parsed)
+    Activity.objects.create(actor=request.user, action="성적서 규칙 검사", outcome=judged["verdict"])
+    return Response({"fields": parsed["fields"], "judgment": judged})
+
+
+@api_view(["GET"])
+def history(request):
+    return Response(list(Activity.objects.filter(actor=request.user).order_by("-pk").values(
+        "action", "outcome", "at")[:30]))
