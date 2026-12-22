@@ -45,6 +45,10 @@ try {
   }
   console.log('JM-3 delivery',await last.locator('.answer').innerText())
   await snap('delivery-check')
+  await send('최근 납품한 제품 품번')
+  assert.match(await last.innerText(),/ERPNext · 최근 출하 전표/)
+  assert.doesNotMatch(await last.innerText(),/세종오토부품|한강정밀기계|MAT-DN-|RA6-26-/)
+  assert.equal(await last.locator('.shipment-row').count(),0)
   await send('미처리 문서')
   await send('발주서 대조 방법')
   assert.match(await p.locator('.exchange .preserve').last().innerText(),/구매 문서 대조/)

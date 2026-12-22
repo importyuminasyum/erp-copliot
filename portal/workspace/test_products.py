@@ -75,6 +75,52 @@ class ProductTests(TestCase):
     def preview(self, token):
         return self.client.get("/api/products/original/", {"ref":token})
 
+    def manufacture(self):
+        self.erp.add("BOM Item", "bi", item_code="AX-5", parent="BOM-P")
+        self.erp.add("BOM", "BOM-P", item="AX-50", docstatus=1, items=[dict(item_code="AX-5", qty=1)])
+        self.erp.add("Stock Entry Detail", "s", item_code="AX-5", parent="STE")
+        self.erp.add("Stock Entry", "STE", purpose="Manufacture", posting_date="2026-12-10", docstatus=1,
+                     items=[dict(item_code="AX-5", s_warehouse="raw", serial_no="C1", qty=1),
+                            dict(item_code="AX-50", is_finished_item=1, t_warehouse="out", serial_no="S1", qty=1)])
+        self.erp.add("Delivery Note Item", "d", item_code="AX-50", parent="DN-2")
+        self.erp.add("Delivery Note", "DN-2", customer="customer-A", posting_date="2026-12-12", docstatus=1,
+                     items=[dict(item_code="AX-50", serial_no="S1", qty=1)])
+
+    def trace(self):
+        return self.client.get("/api/products/history/", {"id":"AX-5"}).json()["assembly"]
+
+    def test_component_agent_and_history_agree(self):
+        self.manufacture()
+        paths = self.trace()
+        self.assertEqual(paths[0]["delivery"]["customer"], "customer-A")
+        self.assertTrue(paths[0]["reference"])
+        self.assertEqual(paths[0]["parts"], ["C1"])
+        self.erp.docs["Stock Entry", "STE"]["bom_no"] = "BOM-P"
+        paths = self.trace()
+        self.assertFalse(paths[0]["reference"])
+        response = self.client.post("/api/agent/chat/", {"question":"AX-5가 들어간 완제품이 출하됐는지"}, format="json")
+        self.assertEqual(response.json()["assembly"], paths)
+        self.erp.denied.add(("Delivery Note", "DN-2"))
+        self.assertIsNone(self.trace()[0]["delivery"])
+        self.erp.denied.add(("Stock Entry", "STE"))
+        self.assertEqual(self.trace(), [])
+
+    def test_component_rejects_weak_matches(self):
+        self.manufacture()
+        doc = self.erp.docs["Delivery Note", "DN-2"]
+        for extra in [dict(docstatus=0), dict(docstatus=2), dict(is_return=1), dict(posting_date="2026-12-01"),
+                      dict(items=[dict(item_code="AX-50", qty=1)]),
+                      dict(items=[dict(item_code="AX-50", qty=1, serial_no="S10")]),
+                      dict(items=[dict(item_code="AX-5", qty=1, serial_no="S1")])]:
+            with self.subTest(extra=extra), patch.dict(doc, extra):
+                self.assertIsNone(self.trace()[0]["delivery"])
+        self.erp.add("Delivery Note Item", "dup", item_code="AX-50", parent="DN-3")
+        self.erp.add("Delivery Note", "DN-3", customer="customer-B", posting_date="2026-12-13", docstatus=1,
+                     items=doc["items"])
+        self.assertIsNone(self.trace()[0]["delivery"])
+        self.erp.docs["Stock Entry", "STE"]["docstatus"] = 0
+        self.assertEqual(self.trace(), [])
+
     def test_six_terms_one_product_and_same_history(self):
         expected = self.history()
         self.assertEqual({d["number"] for d in expected},

@@ -6,6 +6,7 @@ import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
 import SplitPanel from './SplitPanel.vue'
 import Paper from './Paper.vue'
+import AssemblyPath from './AssemblyPath.vue'
 import LotPath from './LotPath.vue'
 import CaseJourney from './CaseJourney.vue'
 import FailureImpact from './FailureImpact.vue'
@@ -172,6 +173,15 @@ const entries=computed(()=>{
   const records=b.docs.flatMap(d=>(d.numbers.length?d.numbers:['']).map(n=>evidenceRow(d,n)))
   return [...roots,...records]
 })
+const paths=computed(()=>{
+  const all=history.value?.assembly||[]
+  const serials=choice.value?.matches.filter(m=>m.kind==='serial').map(m=>m.value)||[]
+  return serials.length?all.filter(p=>p.parts.some(sn=>serials.includes(sn))):all
+})
+function showEntry(number){
+  const doc=docs.value.find(d=>d.id==='Stock Entry:'+number)
+  if(doc)open(doc)
+}
 const journey=computed(()=>history.value?.chain)
 const connections=computed(()=>{
   if(!journey.value||!selected.value)return []
@@ -299,12 +309,13 @@ async function open(d){
         <CaseJourney v-if="journey" :product="history" :stage="stage" :dim="dim" @pick="pick"/>
         <small v-if="batch&&showPath" class="source-label">{{session.mode==='showcase'?'전용 ERPNext · 가상 시연 데이터':'ERPNext · 현재 계정의 생산·출하 기록'}}</small>
         <p v-if="batchNote" class="tip" role="status">{{batchNote}}</p>
-        <div class="tabs" v-if="batch">
-          <button :class="{primary:showPath}" :aria-pressed="showPath" @click="switchPath(true)">LOT → 완제품 → 고객</button>
+        <div class="tabs" v-if="batch||paths.length">
+          <button :class="{primary:showPath}" :aria-pressed="showPath" @click="switchPath(true)">{{batch?'LOT':'부품 투입'}} → 완제품 → 고객</button>
           <button :class="{primary:!showPath}" :aria-pressed="!showPath" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
         </div>
         <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
-        <template v-if="!journey&&(!batch||!showPath)">
+        <AssemblyPath v-if="!batch&&paths.length&&showPath" :code="history.code" :paths="paths" :dim="dim" @entry="showEntry"/>
+        <template v-if="!journey&&(!(batch||paths.length)||!showPath)">
         <p class="muted">{{summary}}</p>
         <div v-if="dim==='2D'" class="tree">
           <button class="product-root" :aria-pressed="!stage" @click="pick('')">

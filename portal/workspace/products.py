@@ -9,6 +9,7 @@ from . import nist_case, product_nist
 from .product_keys import Query
 from .product_erp import Access
 from .events import record
+from .shipments import component
 from .views import employee_view
 
 
@@ -50,6 +51,9 @@ def history(request):
         if request.query_params.get("dataset", dataset) != dataset:
             raise ValidationError("현재 모드에서 사용할 수 없는 데이터입니다.")
         data = provider.history(key)
+        if dataset == "erp":
+            data["assembly"] = component(provider, key)
+            data["warning"] = provider.notice()
         data.update(id=key, dataset=dataset, origin=origin)
         for row in data["documents"]:
             row.setdefault("origin", origin)

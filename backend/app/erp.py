@@ -87,12 +87,15 @@ class ERPClient:
         return self._request("GET", f"/api/resource/{doctype}/{name}")["data"]
 
     def get_list(self, doctype: str, filters: list | None = None, fields: list | None = None, limit: int = 500,
-                 parent: str | None = None, *, start: int | None = None, recent: bool = False) -> list[dict]:
+                 parent: str | None = None, *, start: int | None = None, recent: bool = False,
+                 posted: bool = False) -> list[dict]:
         params = {"limit_page_length": limit}
         if start is not None:  # 페이지 경계에서 같은 수정 시각의 문서가 섞이지 않도록 고유 키로 정렬
             params.update(limit_start=start, order_by="name asc")
         if recent:
             params["order_by"] = "modified desc, name asc"
+        if posted and doctype == "Delivery Note":
+            params["order_by"] = "posting_date desc, posting_time desc, name desc"
         if parent:  # 하위 표(예: Quality Inspection Reading)를 읽을 때 상위 문서 종류
             params["parent"] = parent
         if filters:

@@ -166,7 +166,9 @@ def chat(request):
     whole = progress_query or re.search(r"(?:전체|전사|모든부서|타부서|다른부서|부서별|부서간|각부서).*(?:흐름|진행|현황|업무|상황|문서|지연|인계)|(?:업무흐름|진행상황|업무현황|인계지연|전체흐름)", compact)
     if re.search(r"엑셀|xlsx", compact, re.I) and re.search(r"입력|양식|옮기|전처리|채우|채워|복사|변환|매핑|붙여", compact):
         return message("엑셀 전처리", "채울 양식을 먼저 선택하고 원본 표나 텍스트를 연결하세요.", sheet=True)
-    if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole):
+    if body["mode"] == "guide" or (topic and explaining and not drawings.lookup(text) and not whole
+                                 and not (delivery.RECENT.search(text) and delivery.TERM.search(text))
+                                 and not delivery.ASSEMBLY.search(compact)):
         record(request, "업무 안내", "답변")
         return Response(guide(text))
     if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
@@ -179,7 +181,7 @@ def chat(request):
         record(request, "NIST 통합 시연", "제품 이력 확인")
         return message("NIST 실측 · 가상 제품 이력", summary,
                        related={"path": "/flow", "query": {"productSearch": nist_case.CODE}})
-    if not whole and delivery.match(compact, body.get("previous_item")):
+    if (not whole or delivery.ASSEMBLY.search(compact)) and delivery.match(compact, body.get("previous_item")):
         if not hasattr(request, "erp"):
             return message("ERP 연결 필요", "납품 여부는 ERP 로그인 후 출하 전표와 고객 인수증을 확인하세요.")
         return employee_answer(request, text, "delivery", body.get("previous_item", ""))

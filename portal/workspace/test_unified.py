@@ -31,6 +31,27 @@ class UnifiedAgentTests(TestCase):
     def chat(self,text,**params):
         return self.client.post("/api/agent/chat/",{"question":text,**params},format="json")
 
+    def test_recent_shipments_without_item_ignore_stale_context(self):
+        notes = {key: dict(name=key, docstatus=1, posting_date="2026-12-12", customer=key,
+                          items=[dict(item_code="RA-6", qty=1), dict(item_code="RA-6", qty=2)])
+                 for key in ("draft", "return", "cancel", "DN")}
+        notes["draft"]["docstatus"] = 0
+        notes["return"]["is_return"] = 1
+        notes["cancel"]["docstatus"] = 2
+
+        def listing(kind, **options):
+            if kind == "Delivery Note":
+                self.assertTrue(options["posted"])
+                return list(notes.values())
+            return [{"name":"RA-6"}] if kind == "Item" else []
+        self.erp.get_list.side_effect = listing
+        self.erp.get_doc.side_effect = lambda dt, key: notes[key] if dt == "Delivery Note" else {"name":key}
+        for question, previous in [("최근 납품한 제품 품번", "JM-3"), ("조회해줘", ""), ("최신 출하 품번 뭐야?", "")]:
+            data = self.chat(question, **({"previous_item": previous} if previous else {})).json()
+            self.assertEqual(data["delivery_item"], "RA-6")
+            self.assertEqual([r["number"] for r in data["deliveries"]], ["DN"])
+            self.assertIn("RA-6", data["text"])
+
     def test_drawing_and_followup_recheck_shipping_evidence(self):
         docs = {
             "Item": {"JM-3":{"name":"JM-3"}},

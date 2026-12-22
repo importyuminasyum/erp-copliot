@@ -10,7 +10,7 @@ const {initial}=defineProps({initial:String})
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','최근 납품한 제품 품번',...(session.mode==='showcase'?['JM-3가 들어간 완제품 출하 고객']:[]),'오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 function attach(value){
   file.value=value
   mode.value='auto';kind.value=number.value=error.value=''
@@ -90,11 +90,24 @@ onMounted(()=>{if(initial)send(initial)})
             <div class="line"><button v-if="row.preview" @click="emit('preview',row)">원본 보기</button>
               <span v-else>미리보기 미지원</span><RouterLink :to="link(row)">업무 흐름 →</RouterLink></div>
           </div>
+          <div v-if="m.assembly?.length" class="evidence-notes assembly-answer">
+            <small>{{session.mode==='showcase'?'시연 ERP · 가상 데이터':'ERPNext'}} · 제조 전표별 출하 근거</small>
+            <div v-for="r in m.assembly" :key="r.entry+':'+r.serial" class="shipment-row">
+              <strong>{{r.product}} · {{r.serial||'시리얼 미기재'}}</strong>
+              <RouterLink v-if="r.delivery" :to="link(r.delivery)"> → {{r.delivery.customer||'고객 미기재'}} · {{r.delivery.date}} · {{r.delivery.number}} ↗</RouterLink>
+              <b v-else> · 출하 미확인</b>
+              <small>{{r.bom||'BOM 미확인'}}{{r.reference?' (구성 참고)':''}} · {{r.entry}} · {{r.date}}</small>
+            </div>
+            <div class="line">
+              <RouterLink v-for="view in ['2d','3d']" :key="view" :to="{path:'/flow',query:{productSearch:m.delivery_item,productId:m.delivery_item,dataset:'erp',view}}">{{view.toUpperCase()}} 출하 경로 보기 →</RouterLink>
+            </div>
+          </div>
           <div v-if="m.deliveries?.length" class="evidence-notes">
             <small>제출된 출하 전표 · 최근 5건까지</small>
-            <RouterLink v-for="r in m.deliveries" :key="r.number" class="task" :to="link(r)">
-              {{r.number}} · {{r.date||'전표일 미기재'}} · {{r.customer||'고객 미기재'}} → 영업 흐름
-            </RouterLink>
+            <div v-for="r in m.deliveries" :key="r.number+':'+r.code" class="shipment-row">
+              <RouterLink v-if="r.code" :to="{path:'/flow',query:{productSearch:r.code,productId:r.code,dataset:'erp'}}">{{r.code}} 이력 →</RouterLink>
+              <RouterLink class="task" :to="link(r)">{{r.number}} · {{r.date||'전표일 미기재'}} · {{r.customer||'고객 미기재'}} → 영업 흐름</RouterLink>
+            </div>
           </div>
           <RequestAnswer v-if="m.request_mode" :answer="m"/>
           <RouterLink class="task" v-for="r in m.products" :key="r.dataset+r.id"
@@ -156,4 +169,10 @@ onMounted(()=>{if(initial)send(initial)})
 .composer button{padding:7px 11px;min-height:36px}
 .composer .primary{margin-left:auto;padding-inline:20px}
 @media(max-width:600px){.composer button{font-size:12px;padding-inline:6px}.intro{padding:15px 0}.composer{padding:8px}.conversation small{font-size:12px}}
+</style>
+
+<style scoped>
+.shipment-row{padding:8px 0;border-top:1px solid #87a2b13d;overflow-wrap:anywhere}
+.shipment-row small{display:block;margin-top:4px}
+.shipment-row b{color:var(--grey)}
 </style>
