@@ -85,7 +85,14 @@ export const getFlow = async <T,>(batch: string) => {
   if (REPLAY) {
     if (!mock) throw new Error('재생 모드에서는 두 비교용 LOT만 조회할 수 있어요.')
     const impact = R.impact(batch)
-    if (!impact) return { data: mock, source: 'replay' as const }
+    // 저장본에만 고정된 가상 배정 예시를 사용한다. 실제 ERP 및 사내 화면에는 주입하지 않는다.
+    const progress = {scope:'example', today:'2026-12-22', approval_days:3, tasks: impact ? [
+      {kind:'customer_claim', number:'SER-WRN-2026-00001', handoff:true, from_team:'영업', to_team:'서비스', due:'2026-12-20'},
+    ] : [
+      {kind:'work_order', number:'MFG-WO-2026-00003', handoff:true, from_team:'설계', to_team:'생산', due:'2026-12-21'},
+      {kind:'purchase_order', number:'PUR-ORD-2026-00001', handoff:true, from_team:'생산', to_team:'구매', due:'2026-12-22'},
+    ]}
+    if (!impact) return { data: {...mock,progress}, source: 'replay' as const }
     // 재생 중에는 녹화 시점의 대기 요청 대신 이 탭에서 실행한 요청만 표시한다.
     const requests = await R.changeRequests()
     const data = structuredClone(mockFlow)
@@ -102,7 +109,7 @@ export const getFlow = async <T,>(batch: string) => {
     data.summary.docs = data.docs.reduce((sum,d) => sum + d.count, 0)
     data.summary.strong = data.links.filter(l => l.strength === 'strong').length
     if (!requests.some(r => r.status !== '거절')) data.actions = []
-    return { data: data as unknown as T, source: 'replay' as const }
+    return { data: {...data,progress} as T, source: 'replay' as const }
   }
   return load<T>(`/batches/${encodeURIComponent(batch)}/flow`)
 }

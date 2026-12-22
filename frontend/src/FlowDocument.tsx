@@ -3,6 +3,8 @@ import FlowQuestion from './FlowQuestion'
 import { caseFromDoc, caseLink } from './workcase'
 import { DocumentCompare } from './CompareView'
 import OriginalPreview from './OriginalPreview'
+import { ProgressEvidence } from './DocumentProgress'
+import { progressModel } from './progressModel'
 import type { Flow } from './FlowView'
 import type { Source } from './types'
 
@@ -44,6 +46,7 @@ export default function FlowDocument({ flow, source, doc: d, onSelect, onClose, 
         {(d.url || d.kind === 'change_request') && <button className="go" onClick={onPreview ?? (() => setPreview(true))}>원본 보기</button>}
         {onClose && <button onClick={onClose}>닫기</button>}
       </div>
+      <ProgressEvidence items={progressModel(flow).events.filter(item=>item.id===d.id && (!selectedNumber || item.number===selectedNumber || item.itemTask))} />
       {work && <a className="wc-open" href={caseLink(work.team,work.number)}>{work.team} 업무 흐름 확인 →</a>}
       <FlowQuestion flow={flow} source={source} doc={d} number={selectedNumber} onDoc={onSelect} />
       <dl>

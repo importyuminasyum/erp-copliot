@@ -1,4 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Progress } from './progressModel'
+import { eventTitle } from './DocumentProgress'
 import type { Flow } from './FlowView'
 import type { AnswerMarks } from './answerMarks'
 import type { ImpactNode } from './types'
@@ -23,6 +25,7 @@ function stageType(s: Stage, final: boolean) {
 
 type Doc = Flow['docs'][number]
 export type TraceProps = {
+  progress: Progress
   flow: Flow
   stageOf: (kind: string) => string
   marks: AnswerMarks | null
@@ -81,7 +84,7 @@ function useWires(trace: Trace) {
 
 type PortNode = ImpactNode | { kind: 'supplier'; id: string; label: string }
 
-export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStage, selection, selectedStage, onNode, onReset, pinned, onPin }: TraceProps) {
+export default function FlowTrace({ flow, progress, stageOf, failure, marks, onDoc, onStage, selection, selectedStage, onNode, onReset, pinned, onPin }: TraceProps) {
   const { suppliers, trace } = useMemo(() => withSuppliers(flow), [flow])
   const { map, wires } = useWires(trace)
   const ecn = useMemo(() => ecnImpacts(flow), [flow])
@@ -154,6 +157,7 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
   }
 
   const stageCard = (s: Stage, index: number) => {
+    const event = progress.byStage.get(s.id)
     const type = stageType(s, s === last && levels.length > 1)
     const name = type === 'module' && levels.length === 1 ? '생산' : names[type]
     const missing = flow.missing.filter(m => stageOf(m.kind) === s.id)
@@ -208,6 +212,10 @@ export default function FlowTrace({ flow, stageOf, failure, marks, onDoc, onStag
         </span>}
       </div>
       <div className="step-docs">
+        {event && event.type !== '처리' && <button className={'progress-stage' + (event.late?' late':'')}
+          title={eventTitle(event)} onClick={()=>onDoc(event.id,event.itemTask ? undefined : event.number)}>
+          {event.dept} · {event.text}
+        </button>}
         {marks?.documents.filter(d=>d.stage===s.id).slice(0,3).map(d=>
           <button className="answer-doc" key={JSON.stringify([d.id,d.number])} data-answer-doc={d.id}
             onClick={()=>onDoc(d.id,flow.docs.find(x=>x.id===d.id)?.numbers.includes(d.number)?d.number:undefined)}>

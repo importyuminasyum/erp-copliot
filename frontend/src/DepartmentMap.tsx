@@ -1,3 +1,4 @@
+import type { Progress } from './progressModel'
 import type { CSSProperties } from 'react'
 import { material, teams, type Department, type DepartmentModel, type Pair } from './departmentModel'
 import type { Flow } from './FlowView'
@@ -58,8 +59,8 @@ function RouteButton({ pair, model, active, choose }: { model: DepartmentModel; 
   </button>
 }
 
-export function DepartmentMap({ model, focus, onFocus, onDoc, selected, marks }: Props & {
-  selected?: string; marks: AnswerMarks | null
+export function DepartmentMap({ model, progress, focus, onFocus, onDoc, selected, marks }: Props & {
+  progress: Progress; selected?: string; marks: AnswerMarks | null
 }) {
   const { departments, routes, docs } = model
   const drawn = new Set<string>()
@@ -83,7 +84,7 @@ export function DepartmentMap({ model, focus, onFocus, onDoc, selected, marks }:
     if (!d) continue
     const left = index === 6 ? 780 : 15 + index % 3 * 255
     const top = index === 6 ? 148 : index < 3 ? 42 : 258
-    const priority = (group: Doc[]) => group.some(x => x.status === '불합격') ? 3 :
+    const priority = (group: Doc[]) => group.some(x=>progress.byDoc.get(x.id)?.late) ? 4 : group.some(x => x.status === '불합격') ? 3 :
       ['material_request','work_order','sales_order','inspection_standard'].includes(group[0].kind) ? 1 : 0
     const groups = [...d.groups.values()].sort((a,b) => priority(b) - priority(a))
     const take = d.gaps.length ? 2 : 3
@@ -120,11 +121,12 @@ export function DepartmentMap({ model, focus, onFocus, onDoc, selected, marks }:
   const card = (d: Department) => {
     const {left,top,shown} = positions.get(d.name)!
     const style = { ...tint(d.name), left: left / 10 + '%', top: top / 4.6 + '%' }
+    const late = progress.late.filter(e => e.dept===d.name).length
     const picked = d.docs.some(doc => doc.id === selected || marks?.ids.has(doc.id)) || (!selected && team === d)
     return <section key={d.name} data-department={d.name} style={style}
       className={'dm-team' + (picked ? ' picked' : '') + (lit.size && !lit.has(d.name) && !picked ? ' quiet' : '')}>
       <button className="dm-team-name" onClick={() => onFocus({ team: d })} aria-label={d.name + ' 부서 상세'}>
-        <b>{d.name}</b><span>{d.count}건{d.groups.size > shown.length ? ' · 더보기' : ''} ›</span>
+        <b>{d.name}</b>{late > 0 && <strong className="dm-late">지연 {late}</strong>}<span>{d.count}건{d.groups.size > shown.length ? ' · 더보기' : ''} ›</span>
       </button>
       {shown.map(group => {
         const doc = group[0]

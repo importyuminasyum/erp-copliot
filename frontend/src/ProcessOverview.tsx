@@ -1,3 +1,5 @@
+import { ProgressRail } from './DocumentProgress'
+import { progressModel } from './progressModel'
 import { lotStatus } from './lotStatus'
 import type { Flow } from './FlowView'
 import type { Source } from './types'
@@ -38,6 +40,7 @@ export default function ProcessOverview(props: Props) {
   })
   const target = stack[stack.length - 1]
   const [focus, setFocus] = useState<Focus>(null)
+  const progress = useMemo(() => progressModel(flow), [flow])
   const model = useMemo(() => departmentModel(flow), [flow])
   const [marks,setMarks]=useState<AnswerMarks|null>(()=>source==='live'
     ? chatMarks(flow,new URLSearchParams(location.hash.split('?')[1]).get('evidence'),pinnedPath,props.initialDoc) : null)
@@ -119,7 +122,7 @@ export default function ProcessOverview(props: Props) {
     onFocus: (next: Focus) => { clearMarks(); setStack([]); setFocus(next) },
   }
   const traceProps = {
-    flow, failure, marks, onDoc, stageOf, onStage, onNode, selection, selectedStage: stage,
+    flow, progress, failure, marks, onDoc, stageOf, onStage, onNode, selection, selectedStage: stage,
     pinned: pinnedPath, onPin: original ? changePin : undefined,
     onReset: original || pinnedPath ? () => changePin(null) : close,
   }
@@ -139,6 +142,7 @@ export default function ProcessOverview(props: Props) {
           {pendingCount > 0 && <button onClick={() => show({ type: 'list', mode: 'pending', stage: '' })}>승인 대기 <b>{pendingCount}건</b> ›</button>}
         </div>
       </header>
+      <ProgressRail flow={flow} progress={progress} onDoc={onDoc} selected={doc?.id} />
       {notice && !props.departments && <div className={'trace-alert' + (failure ? ' fault' : '')}>
         <button data-answer={marks?.ids.has(notice.id)||undefined} onClick={() => onDoc(notice.id)}>
           <strong>{issue}{shippedEarlier && ' · 출하 후 발견'}</strong>
@@ -158,7 +162,7 @@ export default function ProcessOverview(props: Props) {
         </div>
         <button className="answer-clear" onClick={clearMarks}>강조 해제</button>
       </div>}
-      {props.departments ? <DepartmentMap {...departmentProps} selected={doc?.id} marks={marks} /> :
+      {props.departments ? <DepartmentMap {...departmentProps} progress={progress} selected={doc?.id} marks={marks} /> :
       spatial ? <Suspense fallback={<p role="status">3D 업무 흐름 준비 중…</p>}>
         <FlowSpace {...traceProps} selectedDoc={doc?.id} onChangePin={changePin} />
       </Suspense> : <FlowTrace {...traceProps} />}

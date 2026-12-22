@@ -59,6 +59,16 @@ def ask(client, question, **scope):
     return json.loads(result.text.splitlines()[0])
 
 
+@pytest.mark.parametrize("status,docstatus,pending", [
+    ("Pending Approval", 1, True), ("승인 대기", 0, True), ("승인 대기", 2, False), ("Approved", 1, False),
+])
+def test_approval_is_only_shown_for_explicit_open_workflow(scoped, status, docstatus, pending):
+    client, erp = scoped
+    erp.rows["Delivery Note"][DN].update(workflow_state=status, docstatus=docstatus)
+    data = client.get("/workcases/flow", params=REF).json()
+    assert bool(data["steps"][0].get("approval_pending")) is pending
+
+
 def test_lists_hide_details_that_erp_only_allows_in_search(scoped):
     client, erp = scoped
     erp.rows["Delivery Note"]["HIDDEN"] = {"name": "HIDDEN"}

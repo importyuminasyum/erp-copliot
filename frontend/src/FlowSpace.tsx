@@ -22,7 +22,7 @@ const grid = Array.from({ length: 45 }, (_, i) => (i - 22) * 44)
 const red = '#ff6275', cyan = '#50deff', amber = '#ffc05d', green = '#42df99'
 
 export default function FlowSpace(props: Props) {
-  const model = useMemo(() => buildSpace(props.flow), [props.flow])
+  const model = useMemo(() => buildSpace(props.flow, props.progress), [props.flow, props.progress])
   const [group, setGroup] = useState(() => model.blocks.length > 72 || props.flow.summary.docs > 100)
   return group
     ? <DepartmentSummary {...props} model={model} back={() => setGroup(false)} />
@@ -43,16 +43,16 @@ function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, s
   const [dept, setDept] = useState('')
   const plan = useMemo(() => {
     const base=impactStages(model, failure?.id)
-    if (!base || !marks) return base
+    if (!base || (!marks && !selectedDoc)) return base
     // 영향 경로 레이어에 없는 전표는 별도 열에 표시한다. 새 출하 연결을 만들지 않는다.
-    const extra=blocks.filter(b=>b.kind==='doc' && marks.ids.has(b.id) && !base.ids.has(b.id))
+    const extra=blocks.filter(b=>b.kind==='doc' && (marks ? marks.ids.has(b.id) : selectedDoc===b.id) && !base.ids.has(b.id))
     if (!extra.length) return base
     const rows=new Map(base.rows)
     const tallest=Math.max(base.tallest,extra.length)
     extra.forEach((b,i)=>rows.set(b.id,(i+.5)*tallest/extra.length-.5))
     return {...base,rows,tallest,ids:new Set([...base.ids,...extra.map(b=>b.id)]),
-      stages:[...base.stages,{name:'답변 문서',blocks:extra}]}
-  },[model,failure?.id,marks,blocks])
+      stages:[...base.stages,{name:marks?'답변 문서':'선택 문서',blocks:extra}]}
+  },[model,failure?.id,marks,blocks,selectedDoc])
   const [layer, setLayer] = useState<'all' | 'trace' | 'doc'>(plan?.issue ? 'trace' : 'all')
   const impact = layer === 'trace' && plan ? positionImpact(plan, width, height, cam.view) : null
   const [area, setArea] = useState<Area>()
@@ -322,10 +322,10 @@ function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, s
           const evidence=answered && b.doc ? marks?.documents.filter(d=>d.id===b.id) : undefined
           const bad = b.status === 'issue'
           const atRisk = b.kind !== 'supplier' && affected.has(b.id)
-          const color = bad ? red : answered ? '#52f3ce' : b.status === 'attention' ? amber : slip(b) ? green : atRisk ? '#ff9278' : b.kind === 'doc' ? green : '#59c8ff'
+          const color = bad || b.late ? red : answered ? '#52f3ce' : b.status === 'attention' ? amber : slip(b) ? green : atRisk ? '#ff9278' : b.kind === 'doc' ? green : '#59c8ff'
           const r = Math.max(size * scale, 6)
           const phase = playback.phase(b.id, 'ids')
-          return <g key={b.id} data-block={b.id} data-answer={answered||undefined} data-phase={phase} role="button" tabIndex={0}
+          return <g key={b.id} data-block={b.id} data-late={b.late||undefined} data-answer={answered||undefined} data-phase={phase} role="button" tabIndex={0}
             aria-label={title(b) + ' · ' + detail(b)} aria-pressed={b.id === pinned || b.id === selectedDoc}
             opacity={active || highlight(b) ? 1 : marks ? .32 : names && !filtered ? .45 : .24}
             onPointerEnter={e => { if (e.pointerType !== 'touch' && !e.buttons) setHover(b.id) }}
@@ -344,7 +344,7 @@ function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, s
             {base && <g fill={color} stroke={color} strokeWidth="1" strokeLinejoin="round" fillOpacity=".18" strokeOpacity=".74">
               <polygon points={base.left} /><polygon points={base.right} /><polygon points={base.top} />
             </g>}
-            {(active || bad) && <ellipse cx={p.x} cy={p.y+r*.39} rx={r*1.04} ry={r*.54}
+            {(active || bad || b.late) && <ellipse cx={p.x} cy={p.y+r*.39} rx={r*1.04} ry={r*.54}
               fill="none" stroke={answered ? '#65ffde' : active ? '#fff' : red} strokeWidth={answered ? 3 : 2} />}
             <g className="space-cube" fill={color} stroke={color} strokeWidth=".7" strokeLinejoin="round">
               <polygon points={shape.left} />
@@ -356,20 +356,20 @@ function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, s
             {place && impact && names && <foreignObject x={p.x-place.width/2} y={place.labelY}
               width={place.width} height={place.sub || place.status ? 78 : 36} className="impact-caption">
               <div style={{fontSize:impact.font}}>
-                <strong className={bad ? 'is-bad' : ''}>{b.title}</strong>
+                <strong className={bad || b.late ? 'is-bad' : ''}>{b.title}</strong>
                 {place.sub && <small>{evidence?.length===1 ? evidence[0].number : place.sub}</small>}
                 {place.status && <span className={bad ? 'is-bad' : place.status === '출하 완료' ? 'is-sent' : 'is-wait'}>{place.status}</span>}
               </div>
             </foreignObject>}
             {tag && <foreignObject x={p.x+r*.78} y={p.y-10} width={tag.width} height={20}>
               <span className={'space-caption' + (active ? ' active' : '')}
-                style={{ fontSize:layout?.font, color:bad ? '#ffa5ad' : b.status === 'attention' ? '#ffda92' : '#f4f8ff' }}>{tag.text}</span>
+                style={{ fontSize:layout?.font, color:bad || b.late ? '#ffa5ad' : b.status === 'attention' ? '#ffda92' : '#f4f8ff' }}>{tag.text}</span>
             </foreignObject>}
             {numbered && <text className="space-index" x={p.x} y={p.y} dominantBaseline="central" textAnchor="middle">{numbers.get(b.id)}</text>}
             {!numbered && (bad || b.status === 'attention' || (!tag && (b.doc?.count ?? 0) > 1)) &&
               <text x={shape.lid.x} y={shape.lid.y} fill="#101b31" fontSize={clamp(r*.51,10,16)}
                 textAnchor="middle" dominantBaseline="central" fontWeight="800">
-                {bad ? '!' : b.status === 'attention' ? '…' : b.doc?.count}
+                {bad || b.late ? '!' : b.status === 'attention' ? '…' : b.doc?.count}
               </text>}
           </g>
         })}
@@ -378,11 +378,11 @@ function IndividualSpace({ flow, failure, marks, onDoc, onNode, onPin, pinned, s
       </svg>
       {labels.map(({ z, x, y }) => {
         return <button key={z.key} className={'space-zone' + (mini ? ' mini' : '')}
-          style={{ left:x, top:y, borderColor:z.failures ? red : z.color + '99', opacity:z.blocks.some(highlight) ? 1 : .56 }}
+          style={{ left:x, top:y, borderColor:z.failures || z.overdue ? red : z.color + '99', opacity:z.blocks.some(highlight) ? 1 : .56 }}
           aria-pressed={area === z.key} title={z.title + ' · ' + z.detail + ' · 영역 필터'}
           onClick={() => { setArea(area === z.key ? undefined : z.key); setDept('') }}>
           <i style={{ background:z.color }} />{z.title}
-          {!mini && <span style={{ color:z.failures ? '#ff9fa7' : undefined }}>{z.detail}</span>}
+          {!mini && <span style={{ color:z.failures || z.overdue ? '#ff9fa7' : undefined }}>{z.detail}</span>}
         </button>
       })}
       {!impact && preview && tip && <div className="space-tip" role="tooltip"

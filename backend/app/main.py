@@ -28,6 +28,7 @@ from .bom import build_bom_tree  # noqa: E402
 from .db import log, now, RunAccess, DATA_DIR, AuditLog, ChangeRequest, SessionLocal, init_db  # noqa: E402
 from .erp import ERPError, ERPPermissionError, ERPSessionExpired, get_erp  # noqa: E402
 from .trace import TraceConflict, build_impact  # noqa: E402
+from .flow_progress import request_day, with_progress  # noqa: E402
 from .flow import workcases  # noqa: E402
 
 init_db()
@@ -106,7 +107,10 @@ def workcase_documents(team: workcases.Team, q: Annotated[str, Query(max_length=
 
 @app.get("/workcases/flow")
 def workcase_flow(ref: Annotated[workcases.CaseRef, Query()]):
-    return _erp_call(lambda: workcases.workflow(get_erp(), ref))
+    def run():
+        erp = get_erp()
+        return with_progress(erp, workcases.workflow(erp, ref))
+    return _erp_call(run)
 
 
 @app.get("/quality/inspections")
@@ -154,6 +158,10 @@ def get_batch_impact(batch_no: str) -> dict:
 
 
 @app.get("/batches/{batch_no}/flow")
+def batch_flow_view(batch_no: str):
+    return with_progress(get_erp(), get_batch_flow(batch_no))
+
+
 def get_batch_flow(batch_no: str) -> dict:
     """업무 흐름: LOT 하나를 따라 부서별 서류와 서류 사이 연결(강함·약함), 빠진 서류. ERP는 읽기만."""
     from .agent.recommend import recommend
@@ -166,6 +174,8 @@ def get_batch_flow(batch_no: str) -> dict:
         with SessionLocal() as db:
             crs = [c.to_dict() for c in access.visible(db.query(ChangeRequest).filter_by(
                 target=f"Batch/{batch_no}")).order_by(ChangeRequest.id)]
+        for cr in crs:
+            cr["created_at"] = request_day(cr["created_at"])
         supplier = next((r["supplier"] for r in facts["receipts"] if r.get("supplier")), "")
         # LOT 중지나 본문 언급만으로 불합격을 추정하지 않는다.
         failed = [check for cr in crs for check in verified_failures(cr, facts["lot"])]

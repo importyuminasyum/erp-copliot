@@ -90,11 +90,11 @@ export default function DepartmentSummary({ model, failure, marks, onDoc, onNode
             strokeDasharray={weak?'5 5':undefined} markerEnd={'url(#'+marker+')'} />
         })}
         {[...group].sort((a,b)=>a.point.depth-b.point.depth).map(z=>{
-          const color=answerAreas.has(z.key)?"#52f3ce":z.issues?red:z.pending?amber:z.color
+          const color=answerAreas.has(z.key)?"#52f3ce":z.issues||z.overdue?red:z.pending?amber:z.color
           const w=narrow?44:118, h=narrow?28:48
           const lit=marks ? answerAreas.has(z.key) : !area || z.key===area || touching.some(e=>e.source===z.key||e.target===z.key)
           return <g key={z.key} data-block={z.key} data-answer={marks && lit || undefined} role="button" tabIndex={0} aria-pressed={area===z.key}
-            aria-label={z.title+' · '+z.count} opacity={lit?1:.45}
+            data-late={z.overdue || undefined} aria-label={z.title+' · '+z.count+(z.overdue?' · 지연 '+z.overdue:'')} opacity={lit?1:.45}
             onClick={()=>{ if(!cam.moved.current) pick(z.key) }}
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(z.key)}}}>
             {impact.areas.has(z.key) && <polygon points={z.box.top} fill="none" stroke={red} strokeWidth="2.5"/>}
@@ -105,7 +105,7 @@ export default function DepartmentSummary({ model, failure, marks, onDoc, onNode
             <g transform={'translate('+z.point.x+' '+z.point.y+')'} textAnchor="middle">
               <rect x={-w/2} y={-h/2} width={w} height={h} rx="8" fill="#0b1529" stroke={area===z.key?'white':color}/>
               <text y={narrow?5:-4} fontSize="13" fontWeight="700" fill="#fff">{narrow?z.index:z.title}</text>
-              {!narrow && <text y="14" fill={color} fontSize="12">{z.count}{z.issues?' · 이상 '+z.issues:z.pending?' · 확인 '+z.pending:''}</text>}
+              {!narrow && <text y="14" fill={color} fontSize="12">{z.count}{z.overdue?' · 지연 '+z.overdue:z.issues?' · 이상 '+z.issues:z.pending?' · 확인 '+z.pending:''}</text>}
             </g>
           </g>
         })}
@@ -117,7 +117,7 @@ export default function DepartmentSummary({ model, failure, marks, onDoc, onNode
     <div className="department-chips">
       <button aria-pressed={!area} onClick={()=>pick()}>전 영역</button>
       {group.map(z=><button key={z.key} aria-pressed={area===z.key} onClick={()=>pick(z.key)}>
-        <b style={{color:z.issues?red:z.color}}>{z.index}</b> {z.title} · {z.count}</button>)}
+        <b style={{color:z.issues?red:z.color}}>{z.index}</b> {z.title} · {z.count}{!!z.overdue && ' · 지연 '+z.overdue}</button>)}
     </div>
     {chosen && <div className="department-links">
       <b>{chosen.title}</b>

@@ -98,4 +98,6 @@ def workflow(erp, ref):
         if kind == "Quality Inspection" and (type(root.get("docstatus")) is not int or root["docstatus"] != 1):
             kind = None
         node["original"] = settings.PRODUCTION and kind is not None
+    if steps and root.get("workflow_state") in ("Pending Approval", "Awaiting Approval", "승인 대기") and root.get("docstatus") != 2:
+        steps[0]["approval_pending"] = True
     return {**ref.model_dump(), "steps": steps}

@@ -7,6 +7,7 @@ import { createServer } from 'vite'
 const fixture = name => JSON.parse(readFileSync(new URL('../src/mock/' + name + '.json', import.meta.url), 'utf8'))
 const seed = fixture('demo_replay').runs[1].change_request
 const flow = fixture('flow_R-2411-07')
+flow.progress = {scope:'documents',today:'2026-12-22',approval_days:4,tasks:[]}
 const empty = {items:[], more:false, limited:false, error:false}
 const when = '2026-12-01T02:00:00Z'
 const results = seed.actions.map(({label}, i) => ({ action: label, ok: i === 0, detail: i ? '기록 미확인' : '중지 확인' }))
@@ -131,6 +132,15 @@ try {
   await button('다시 조회').click()
   await p.locator('.process-title').waitFor()
   await p.locator('.badge.live:visible').waitFor()
+  const progress = p.locator('.doc-progress')
+  await progress.locator('.progress-current').filter({hasText:'승인 2일 지연'}).click()
+  const detail = p.locator('#flow-inspector .progress-evidence')
+  assert.match(await detail.innerText(), /승인 기한 2026-12-20/)
+  await button('3D 보기').click()
+  await p.locator('g[data-block="change_request:#1"][data-late=true]').waitFor()
+  assert.match(await detail.innerText(), /승인 2일 지연/)
+  await progress.locator('.progress-late').click()
+  assert.equal(await progress.locator('.progress-events button').count(),1)
   await goto('impact?lot=R-2411-07')
   await p.locator('.lookup-error').filter({hasText:'자료를 찾지 못했습니다'}).waitFor()
   assert.equal(await p.locator('.react-flow__node').count(), 0)

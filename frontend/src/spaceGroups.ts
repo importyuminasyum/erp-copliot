@@ -21,7 +21,7 @@ export function summarizeSpace(model: Model) {
       for (const number of numbers) {
         const title = number || block.title
         const text = [title, block.title, block.dept, block.doc?.item_code, block.doc?.reference, block.doc?.status,
-          block.doc ? block.doc.note : block.search].join(' ').toLowerCase()
+          block.doc ? block.doc.note : block.search, block.detail].join(' ').toLowerCase()
         entries.push({ block, number, title, text })
       }
     }

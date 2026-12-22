@@ -10,7 +10,7 @@
     "test:workflow": "node tests/workflow-completion.mjs",
     "test:inbox": "node tests/inbox-browser.mjs",
     "test:workcases": "node tests/workcases-browser.mjs",
-    "test:unit": "node --test tests/department-model.test.mjs tests/flow-space.test.mjs",
+    "test:unit": "node --test tests/department-model.test.mjs tests/flow-space.test.mjs tests/document-progress.test.mjs",
     "build": "tsc -b && vite build",
     "build:showcase": "tsc -b && vite build --mode showcase --outDir dist-showcase",
     "preview:showcase": "node showcase.mjs",

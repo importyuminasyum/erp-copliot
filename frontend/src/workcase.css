@@ -27,7 +27,23 @@
 .wc-title h3 { font-size:21px; letter-spacing:-.025em }
 .wc-stats span { padding:5px 9px; background:#f1f5fb; border-radius:8px }
 .wc-title span,.wc-mini,.wc-note,.wc-via { font-size:13px; color:#506381 }
-.wc-order { margin-bottom:8px }
+.wc-order { margin-bottom:8px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap }
+.wc-order button {border:1px solid #dce4ef;color:#385175;background:white;padding:6px 10px;font:inherit;border-radius:6px}
+.wc-order [aria-pressed=true] {background:#203e65;color:white}
+.wc-order label {display:flex;align-items:center;gap:7px}
+.wc-due:empty {display:none}
+.wc-due button {border:none;background:#fff3dd;color:#864809;border-radius:6px;display:flex;flex-wrap:wrap;gap:6px 12px;padding:9px 12px;text-align:left;font:inherit}
+.wc-due button:hover {text-decoration:underline}
+.wc-track .case-due {background:#fff3dd;color:#864809;border-radius:4px;padding:3px 6px;font-size:12px}
+.wc-track .case-due.late {background:#ffe2e7;color:#a61934}
+.wc .wc-spatial {background:#0f1c32;border-radius:12px;padding:14px}
+.wc .wc-spatial button {color:#eef4ff;background:#162844;border-color:#385276;align-items:center;text-align:center}
+.wc .wc-spatial button:is(:hover,[aria-pressed=true]) {background:#1b355a;outline:2px solid #77beff}
+.wc .wc-spatial button.evidence {border-color:#ccacff;box-shadow:inset 0 -3px #b993fb}
+.wc .wc-spatial button>span,.wc .wc-spatial button>small {color:#c6dbfb}
+.wc-spatial .case-block {width:100%;height:88px;display:block}
+.wc .wc-spatial li + li::before {color:#b3c6e0}
+
 .wc-track .wc-brief { font-size:13px; line-height:1.45; font-weight:500; color:#203e65; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .wc-track { display:flex; flex-wrap:wrap; list-style:none; margin:0; padding:0; gap:12px 20px }
 .wc-track li { position:relative; flex:1 1 150px; min-width:0 }
