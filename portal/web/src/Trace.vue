@@ -8,8 +8,8 @@ import Space from './Space.vue'
 import {buildSpace} from '../../../frontend/src/spaceModel.ts'
 import {progressModel} from '../../../frontend/src/progressModel.ts'
 
-const {flow}=defineProps({flow:Object})
-const dimension=ref('2D'), original=ref('')
+const {flow,initialDimension}=defineProps({flow:Object,initialDimension:String})
+const dimension=ref(initialDimension||'2D'), original=ref('')
 const model=computed(()=>buildSpace(flow,progressModel(flow)))
 function pickDoc(doc){selected.value=doc;original.value=''}
 function pick(block){if(block.doc)pickDoc(block.doc);else toggle(block.id)}

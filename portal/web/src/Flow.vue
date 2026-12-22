@@ -28,7 +28,7 @@ function choose(i){selected.value=i;original.value='';note.value='';printing.val
 function find(n=0){
   router.push({path:'/flow',query:{...(dim.value==='3D'?{view:'3d'}:{}),...(all&&!team.value?{all:'1'}:{team:team.value}),q:q.value,offset:n}})
 }
-function getLot(){if(lot.value.trim()) router.push({path:'/flow',query:{lot:lot.value.trim()}})}
+function getLot(){if(lot.value.trim()) router.push({path:'/flow',query:{lot:lot.value.trim(),...(dim.value==='3D'?{view:'3d'}:{})}})}
 function load(){
   if (session.mode==='local'||(route.query.ecn&&session.mode==='showcase')) return
   if (all) return run(()=>api('workcases/overview/?'+new URLSearchParams({q:q.value,offset:offset.value})))
@@ -76,7 +76,7 @@ onMounted(load)
   <p v-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>
   <p v-if="pending">ERP 문서와 연결 관계를 확인하고 있습니다…</p>
   <Overview v-if="data?.groups" class="card" :data="data" :dim="dim"/>
-  <Trace v-if="data?.docs" :flow="data"/>
+  <Trace v-if="data?.docs" :flow="data" :initial-dimension="dim"/>
   <template v-if="data?.steps">
     <div class="line"><h2>{{team}} · {{number}}</h2><span>단계를 선택하면 근거가 열립니다.</span></div>
     <div v-for="(task,i) in data.progress.tasks" :key="i" class="tip">

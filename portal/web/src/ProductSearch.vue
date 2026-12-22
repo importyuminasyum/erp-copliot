@@ -1,11 +1,12 @@
 <script setup>
 import {computed, onMounted, onScopeDispose, ref} from 'vue'
 import {useRoute} from 'vue-router'
-import {api, format, isERP} from './api'
+import {api, format, isERP, session} from './api'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
 import SplitPanel from './SplitPanel.vue'
 import Paper from './Paper.vue'
+import LotPath from './LotPath.vue'
 
 defineProps({dim:String})
 const emit=defineEmits(['active'])
@@ -17,7 +18,52 @@ const areas={'초도 검사':'material','입고 검사':'product','가공 파일
 const kind=ref('auto'),q=ref(''),results=ref(null),choice=ref(null),history=ref(null)
 const error=ref(''),busy=ref(''),stage=ref(''),selected=ref(null),measurements=ref(null)
 const preview=ref(''),problem=ref(''),loading=ref(false),within=ref(''),onlyHits=ref(false)
+const batch=ref(null),batchNote=ref(''),showPath=ref(true)
 let run=0,openRun=0
+function clearLot(){
+  batch.value=null
+  batchNote.value=''
+  showPath.value=true
+}
+async function loadLot(item,id){
+  if(!isERP())return
+  const matches=[...new Set(item.matches.filter(m=>m.kind==='lot').map(m=>m.value))]
+  if(!matches.length)return
+  if(matches.length>1){
+    batchNote.value='LOT가 여러 개입니다. 이력에서 정확한 LOT를 선택하세요.'
+    return
+  }
+  const number=matches[0]
+  batchNote.value='LOT 투입과 출하 전표를 확인하고 있습니다…'
+  try{
+    const data=await api('batch/?'+new URLSearchParams({lot:number}))
+    if(run!==id)return
+    if(data.lot!==number||![item.id,item.code].includes(data.item_code)||
+        !data.trace?.nodes.some(n=>n.kind==='lot'&&n.label===number&&n.item_code===data.item_code)){
+      batchNote.value='ERP에서 이 품번과 LOT의 연결을 확인하지 못했습니다.'
+      return
+    }
+    batch.value=data
+    batchNote.value=''
+  }catch(e){
+    if(run===id)batchNote.value='LOT 경로 조회 제한 · '+e.message
+  }
+}
+function evidenceRow(doc,number){
+  const original=number&&['erp','erp_file'].includes(doc.where)
+  return {number,title:number||doc.number||doc.label,stage:doc.dept,label:doc.label,date:doc.date,
+    status:doc.status,refs:[],batchUrl:original?'batch/original/?'+new URLSearchParams({lot:batch.value.lot,id:doc.id,number}):''}
+}
+function openEvidence(doc,number){
+  close()
+  selected.value=evidenceRow(doc,number)
+  preview.value=selected.value.batchUrl
+}
+function switchPath(show){
+  stage.value=within.value=''
+  onlyHits.value=false
+  showPath.value=show
+}
 onScopeDispose(()=>{run++;openRun++})
 function close(){
   openRun++
@@ -33,6 +79,7 @@ function pick(value){
 }
 function reset(clear=true){
   run++
+  clearLot()
   pick('')
   results.value=history.value=choice.value=null
   busy.value=error.value=''
@@ -54,12 +101,14 @@ async function search(){
 }
 async function choose(item){
   const id=++run
+  clearLot()
   pick('')
   history.value=null
   choice.value=item
   busy.value='관련 문서와 열람 권한을 확인하고 있습니다…'
   error.value=''
   emit('active',true)
+  loadLot(item,id)
   try{
     const data=await api('products/history/?'+new URLSearchParams({id:item.id}))
     if(run===id)history.value=data
@@ -79,7 +128,16 @@ function matched(d){
   return d.refs.some(([k,v])=>choice.value.matches.some(m=>m.kind===k&&m.value===v))
 }
 const docs=computed(()=>history.value?.documents||[])
-const hits=computed(()=>docs.value.filter(matched))
+const lotView=computed(()=>!!batch.value&&showPath.value)
+const entries=computed(()=>{
+  if(!lotView.value)return docs.value
+  const b=batch.value
+  const roots=docs.value.filter(d=>d.label==='LOT'&&d.number===b.lot)
+    .map(d=>({...d,status:b.lot_blocked?'사용 중지':'LOT 등록',date:''}))
+  const records=b.docs.flatMap(d=>(d.numbers.length?d.numbers:['']).map(n=>evidenceRow(d,n)))
+  return [...roots,...records]
+})
+const hits=computed(()=>entries.value.filter(matched))
 const summary=computed(()=>{
   const rows=docs.value.filter(d=>d.group_id)
   if(isERP())return docs.value.length+'건 · 현재 계정에서 확인 가능한 기록'
@@ -110,12 +168,12 @@ const model=computed(()=>{
 })
 const shown=computed(()=>{
   const term=within.value.trim().toLowerCase()
-  return docs.value.filter(d=>(!stage.value||d.stage===stage.value)&&(!onlyHits.value||matched(d))&&
+  return entries.value.filter(d=>(!stage.value||d.stage===stage.value)&&(!onlyHits.value||matched(d))&&
     [d.stage,d.label,d.title,d.number,d.source,d.parent,d.status,...d.refs.flat()].join(' ').toLowerCase().includes(term))
     .sort((a,b)=>Number(matched(b))-Number(matched(a)))
 })
 function toggleOriginal(){
-  preview.value=preview.value?'':'products/original/?'+new URLSearchParams({ref:selected.value.preview})
+  preview.value=preview.value?'':selected.value.batchUrl||'products/original/?'+new URLSearchParams({ref:selected.value.preview})
 }
 async function open(d){
   close()
@@ -158,8 +216,16 @@ async function open(d){
     </div>
     <SplitPanel v-if="history">
       <section class="card product-map">
-        <div class="line"><h2>{{history.name}} <span v-if="history.code&&history.code!==history.name">· {{history.code}}</span></h2>
+        <div class="line"><h2>{{history.name}} <span v-if="history.code&&!history.name.includes(history.code)">· {{history.code}}</span></h2>
           <span class="badge">{{reason(choice)}}</span></div>
+        <small v-if="batch&&showPath" class="source-label">{{session.mode==='showcase'?'전용 ERPNext · 가상 시연 데이터':'ERPNext · 현재 계정의 생산·출하 기록'}}</small>
+        <p v-if="batchNote" class="tip" role="status">{{batchNote}}</p>
+        <div class="tabs" v-if="batch">
+          <button :class="{primary:showPath}" :aria-pressed="showPath" @click="switchPath(true)">LOT → 완제품 → 고객</button>
+          <button :class="{primary:!showPath}" :aria-pressed="!showPath" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
+        </div>
+        <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
+        <template v-if="!batch||!showPath">
         <p class="muted">{{summary}}</p>
         <div v-if="dim==='2D'" class="tree">
           <button class="product-root" :aria-pressed="!stage" @click="pick('')">
@@ -176,6 +242,7 @@ async function open(d){
           :legend="['문서 묶음','제품','검토','FAIL 포함']" @pick="pick($event.id)"/>
         <small>{{isERP()?'연결선은 품번으로 확인된 관계입니다. ECN 첨부만으로 승인·배포·생산 적용을 판단하지 않습니다.':
           '같은 부품의 자료를 묶었습니다. 가공 파일과 개별 검사 시리얼의 대응은 확인되지 않았습니다.'}}</small>
+        </template>
         <details><summary>제품 식별 정보</summary>
           <p v-for="(label,key) in fieldLabels" :key="key" v-show="history.aliases[key]?.length">
             <b>{{label}}</b> {{history.aliases[key]?.join(', ')}}
@@ -184,7 +251,7 @@ async function open(d){
       </section>
       <template #panel>
         <section class="card history-panel">
-          <div class="line"><h2>{{stage||(within||onlyHits?'검색 결과':'전체 이력')}} · {{shown.length}}건</h2>
+          <div class="line"><h2>{{selected?.batchUrl?'LOT 연결 문서':(stage||(within||onlyHits?'검색 결과':lotView?'LOT 관련 자료':'전체 이력'))+' · '+shown.length+'건'}}</h2>
             <button v-if="stage||onlyHits||within" @click="pick('')">전체 이력 보기</button></div>
           <template v-if="selected">
             <button @click="close">← 이력 목록</button>
@@ -204,12 +271,12 @@ async function open(d){
                   <td>{{m.measured_value||'미기재'}}</td><td :class="{warn:m.characteristic_status==='FAIL'}">{{m.characteristic_status}}</td></tr></tbody>
               </table></div>
             </template>
-            <template v-if="selected.preview">
+            <template v-if="selected.preview||selected.batchUrl">
               <button @click="toggleOriginal">{{preview?'원본 닫기':'ERP 원본 보기'}}</button>
               <Paper v-if="preview" :url="preview"/>
             </template>
             <small v-else-if="isERP()">원본 열람 제한 · ERP 권한 또는 제출 상태를 확인하세요.</small>
-            <p v-if="selected.label==='LOT'"><RouterLink :to="{path:'/flow',query:{lot:selected.number}}">LOT 영향 경로 보기 →</RouterLink></p>
+            <p v-if="selected.label==='LOT'"><RouterLink :to="{path:'/flow',query:{lot:selected.number,view:dim.toLowerCase()}}">LOT 영향 경로 보기 →</RouterLink></p>
           </template>
           <template v-else>
             <div class="filters">
@@ -223,7 +290,7 @@ async function open(d){
                 <strong>{{d.title}}</strong>
                 <small v-if="d.group_id">시리얼 {{d.serial.join(', ')||'미기재'}} · 측정 {{d.count}}건 <b v-if="d.failed" class="warn">· FAIL {{d.failed}}건</b></small>
                 <small v-else-if="d.process">{{format(d.events)}} 이벤트</small>
-                <small v-else>{{d.status}} {{d.parent}} {{d.published?'· 공통 목록':''}} {{d.preview?'':'· 원본 제한'}}</small>
+                <small v-else>{{d.status}} {{d.parent}} {{d.published?'· 공통 목록':''}} {{d.preview||d.batchUrl?'':'· 원본 제한'}}</small>
               </button>
               <p v-if="!shown.length">이 조건에 맞는 문서가 없습니다.</p>
             </div>
@@ -243,6 +310,8 @@ async function open(d){
 .matches{margin-top:10px;background:#f3fbfa;border-color:#b8dddb}
 .matches button,.history-list button,.streams button,.product-root{display:block;text-align:left}
 .product-map>.line>.badge{margin-top:0}
+.source-label{font-size:13px}
+.product-map .tabs{margin:12px 0}
 .product-map h2 span{font-weight:500;color:var(--grey)}
 .tree{display:grid;grid-template-columns:minmax(90px,32%) 1fr;align-items:center;margin:22px 0;gap:34px;position:relative}
 .product-root{position:relative;background:var(--navy);color:white;border-color:var(--navy);text-align:center;font-size:18px;padding:18px 8px}
