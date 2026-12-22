@@ -81,6 +81,8 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
             for field in ["part", "characteristic_status", "group__inspection_group_id"]:
                 if query.get(field):
                     qs = qs.filter(**{field: query[field][:100]})
+            if query.get("source"):
+                qs = qs.filter(group__source_file=query["source"])
             if query.get("flagged") == "1":
                 qs = qs.filter(needs_check=True)
             if query.get("unread") == "1":

@@ -26,22 +26,25 @@ Python 3.11과 Node.js 24, npm을 준비합니다. **이 문서의 이후 명령
 
 첫 실행은 인터넷을 통해 Python과 npm 의존성을 설치하고 Vue를 빌드합니다. DB를 만들고 실측 데이터를 적재한 뒤 터미널에서 개인용 로컬 계정을 생성합니다. 이메일은 생략할 수 있습니다. 입력한 암호는 화면에 표시되지 않습니다. [로컬 업무 공간](http://127.0.0.1:18350/)에 로그인합니다.
 
-설치가 끝나면 **업무 흐름**에서 반도체 가상 사례, **제조 실측**에서 NIST 4,229건, **검토 게시판**에서 예시 글, **AI 에이전트**에서 텍스트 PDF 검사와 업무 안내를 확인하세요. ERPNext와 Ollama는 선택 사항입니다. 종료는 `Ctrl+C`입니다.
+기본 실행은 **NIST 실측 전용**입니다. **전체 흐름**에서 2D와 3D를 전환하고 상단의 **3D 흐름**으로 바로 이동할 수 있습니다. 부품별 초도·입고 검사 원본과 가공 파일 집계를 구분합니다. 가공 이벤트와 검사 시리얼 사이의 연결은 추정하지 않습니다. 검토 게시판은 빈 상태로 시작하며 AI 에이전트에 ‘Plate 초도 검사’나 ‘가공 파일 집계’를 입력해 결과를 확인할 수 있습니다. 종료는 `Ctrl+C`입니다.
 
-- `start_local.py`는 항상 로컬 계정과 로컬 DB를 사용합니다. 기존 P0·P1 설치를 갱신할 때는 서버를 종료한 뒤 `--setup`을 사용하세요. 이미 만든 DB에는 예시 글을 다시 적재하지 않습니다.
+- `start_local.py`는 NIST 전용 DB를 사용합니다. 이전 설치를 갱신할 때는 서버를 종료한 뒤 `--setup`을 사용하세요.
+- 기존 부서별 간편 로그인만 유지하려면 전용 시연 ERP가 실행 중인 컴퓨터에서 `python3.11 start_local.py --showcase-login`을 실행하세요. Windows는 `py -3.11 start_local.py --showcase-login`을 사용하세요. 인증만 시연 ERP를 이용하고 ERP 업무 조회, 가상 ECN, 공통 진행 목록, 예시 글과 기존 활동 이력은 불러오지 않습니다.
+- 일반 로컬 로그인은 `.state/nist-local`, 부서 선택 로그인은 `.state/nist-showcase`에 데이터를 저장합니다. 두 환경 모두 기존 DB를 그대로 보존합니다.
 - 포트 18350을 다른 서버가 쓰면 실행 명령에 `--port 18351`을 붙이고 [18351](http://127.0.0.1:18351/)을 여세요. 부서 선택 시연은 18350에서만 동작합니다.
 - 설치 중 연결이 끊기거나 수정한 Vue 화면이 보이지 않으면 `--setup`으로 다시 설치하고 빌드하세요. Windows에서 `npm.ps1` 실행이 제한되면 수동 명령에 `npm.cmd`를 사용하세요.
-- 암호를 잊은 경우 macOS와 Linux에서는 `.venv/bin/python manage.py changepassword 계정명`, Windows에서는 `.\.venv\Scripts\python.exe manage.py changepassword 계정명`을 사용하세요. 기본 local 모드에서 실행합니다.
+- 암호를 잊은 경우 macOS와 Linux에서는 `.venv/bin/python manage.py changepassword 계정명`, Windows에서는 `.\.venv\Scripts\python.exe manage.py changepassword 계정명`을 사용하세요. NIST 전용 로컬 계정은 아래의 `PORTAL_NIST_ONLY=1` 설정을 적용한 상태에서 실행하세요.
 
 <a id="manual"></a>
 
 ### 수동 설치
 
-이미 빠른 시작을 마쳤다면 다음 설치 단계는 생략합니다. 수동으로 설치할 때는 새 터미널에서 기본 local 모드를 사용합니다. 기존 DB를 쓰는 경우 `loaddata sample_reviews`와 계정 생성은 생략하세요.
+이미 빠른 시작을 마쳤다면 다음 설치 단계는 생략합니다. 수동으로 설치할 때는 새 터미널에서 기본 local 모드를 사용합니다. 이미 NIST 전용 계정이 있는 경우 계정 생성은 생략하세요.
 
 #### macOS 및 Linux
 
 ```sh
+export PORTAL_NIST_ONLY=1
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -49,7 +52,6 @@ npm --prefix web ci
 npm --prefix web run build
 python manage.py migrate
 python manage.py load_nist
-python manage.py loaddata sample_reviews
 python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:18350 --noreload
 ```
@@ -57,24 +59,26 @@ python manage.py runserver 127.0.0.1:18350 --noreload
 #### Windows PowerShell
 
 ```powershell
+$env:PORTAL_NIST_ONLY="1"
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm.cmd --prefix web ci
 npm.cmd --prefix web run build
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py load_nist
-.\.venv\Scripts\python.exe manage.py loaddata sample_reviews
 .\.venv\Scripts\python.exe manage.py createsuperuser
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:18350 --noreload
 ```
 
-[로컬 업무 공간](http://127.0.0.1:18350/)에 방금 만든 계정으로 로그인합니다. 기본 local 모드에서는 사내 계정과 ERP 서버 없이 업무 흐름의 반도체 가상 사례(2D·3D), 제조 실측, 추천, 질문, 검토 게시판과 텍스트 PDF 검사를 사용할 수 있습니다. 예시 글·댓글은 빈 DB에서 한 번만 적재하세요. 이미 팀원 글이 있는 DB에 예시를 재적재하지 마세요. NIST 적재 명령은 기존 업무 데이터를 덮어쓰지 않습니다.
+[로컬 업무 공간](http://127.0.0.1:18350/)에 방금 만든 계정으로 로그인합니다. 가상 업무·예시 게시글은 적재하지 않습니다. NIST 적재 명령은 기존 실측값을 덮어쓰지 않습니다.
 
-다시 실행할 때는 서버 실행 명령만 사용합니다. 화면을 수정했다면 web 빌드를 갱신합니다. Django가 빌드된 페이지와 API를 같은 주소에서 제공합니다.
+수동 재실행 시에도 같은 환경 변수를 지정한 뒤 서버를 실행하세요. 화면을 수정했다면 web 빌드를 갱신합니다. Django가 빌드된 페이지와 API를 같은 주소에서 제공합니다.
 
 <a id="showcase"></a>
 
-## 2. 부서별 시연 ERPNext와 연결
+## 2. 별도 시연 환경에서 ERPNext와 연결
+
+이 절은 기존 ERP 가상 업무를 확인하기 위한 별도 환경입니다. NIST 자료만 사용하는 경우에는 1절의 기본 실행이나 `--showcase-login`을 사용하세요.
 
 기존 전용 시연 ERP가 실행 중이고 전용 계정이 준비된 컴퓨터에서 사용합니다. 처음 설치하는 팀원은 [전용 ERPNext 준비 방법](https://github.com/importyuminasyum/erp-copliot/blob/feat/django-vue-p0/docs/showcase.md)을 따르세요. 소스 ZIP에는 전용 ERP 서버와 시연 계정이 포함되지 않습니다. 전환본은 가상 ERP를 초기화하거나 계정을 만들지 않습니다. 기존 시연 화면은 18250, 가상 ERP는 18348, Django는 18350 포트를 사용합니다.
 
@@ -83,6 +87,7 @@ npm.cmd --prefix web run build
 **macOS · Linux**
 
 ```sh
+export PORTAL_NIST_ONLY=0
 export PORTAL_MODE=showcase
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py load_nist
@@ -93,6 +98,7 @@ export PORTAL_MODE=showcase
 **Windows PowerShell**
 
 ```powershell
+$env:PORTAL_NIST_ONLY="0"
 $env:PORTAL_MODE="showcase"
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py load_nist

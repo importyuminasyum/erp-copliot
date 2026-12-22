@@ -1,8 +1,8 @@
 import { reactive, ref, onScopeDispose } from 'vue'
 
-export const session = reactive({ user: null, mode: '', roles: [], csrf: '' })
+export const session = reactive({ user: null, nist_only:false, mode: '', roles: [], csrf: '' })
 export const teams = ['설계','생산','구매','품질','영업']
-export const isERP = () => session.mode !== 'local'
+export const isERP = () => !session.nist_only && session.mode !== 'local'
 export const format = n => Number(n).toLocaleString('ko-KR')
 export function link(row) {
   return { path:'/flow', query:{ team:row.team, number:row.number } }

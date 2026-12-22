@@ -12,7 +12,11 @@ sys.path.insert(0, str(BASE_DIR.parent / "backend"))
 MODE = os.getenv("PORTAL_MODE", "local")
 if MODE not in {"local", "showcase", "erp"}:
     raise ImproperlyConfigured("PORTAL_MODE must be local, showcase or erp")
-STORE = BASE_DIR / ".state" / MODE
+NIST_ONLY = os.getenv("PORTAL_NIST_ONLY") == "1"
+if NIST_ONLY and MODE == "erp":
+    raise ImproperlyConfigured("Use local or showcase login for the NIST workspace.")
+PROFILE = ("nist-" if NIST_ONLY else "") + MODE
+STORE = BASE_DIR / ".state" / PROFILE
 STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
 SECRET_KEY = os.environ.get("PORTAL_SECRET")
 if not SECRET_KEY:
@@ -51,8 +55,8 @@ TIME_ZONE = "Asia/Seoul"
 LANGUAGE_CODE = "ko-kr"
 USE_TZ = True
 SESSION_COOKIE_AGE = 8 * 60 * 60
-SESSION_COOKIE_NAME = "portal_" + MODE
-CSRF_COOKIE_NAME = "portal_csrf_" + MODE
+SESSION_COOKIE_NAME = "portal_" + PROFILE
+CSRF_COOKIE_NAME = "portal_csrf_" + PROFILE
 SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "Strict"
 SESSION_COOKIE_HTTPONLY = True
 DATA_UPLOAD_MAX_MEMORY_SIZE = 1_000_000
@@ -78,5 +82,5 @@ else:
 NIST_AI = os.getenv("PORTAL_NIST_AI") == "1"
 
 # A site can publish a minimal progress file without granting permission to read ERP originals.
-PROGRESS_DIRECTORY = (BASE_DIR / "workspace" / "showcase_progress.json" if MODE == "showcase"
+PROGRESS_DIRECTORY = (BASE_DIR / "workspace" / "showcase_progress.json" if MODE == "showcase" and not NIST_ONLY
                       else os.getenv("PORTAL_PROGRESS_DIRECTORY", "") if MODE == "erp" else "")

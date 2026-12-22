@@ -14,8 +14,9 @@ onMounted(()=>run(()=>api('measurements/?'+new URLSearchParams(route.query))))
 
 <template>
   <div class="heading"><div><p class="eyebrow">NIST · 제조 실험 실측</p><h1>검사 기록 찾기</h1></div>
-    <RouterLink to="/processes">생산 파일별 집계 →</RouterLink><RouterLink to="/measurements/5">예시 · Plate 117 원뿔 각도 →</RouterLink></div>
+    <RouterLink to="/processes">생산 파일별 집계 →</RouterLink><RouterLink to="/measurements/5">Plate 117 원뿔 각도 →</RouterLink></div>
   <form class="card filters" @submit.prevent="search()">
+    <button v-if="filters.source" type="button" @click="filters.source='';search()">{{filters.source.split('/').at(-1)}} ×</button>
     <input type="search" aria-label="부품이나 검사 특성" placeholder="부품, 그룹 번호, 특성명 검색" v-model="filters.q" maxlength="100">
     <select v-model="filters.part" aria-label="부품"><option value="">모든 부품</option><option v-for="p in ['Plate','Box','Cover']" :key="p">{{p}}</option></select>
     <select v-model="filters.characteristic_status" aria-label="원본 판정"><option value="">모든 판정</option><option>FAIL</option><option>PASS</option></select>

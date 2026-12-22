@@ -4,7 +4,7 @@ import {center} from '../../../frontend/src/spaceModel.ts'
 import {projector,home} from '../../../frontend/src/spaceProjection.ts'
 import {arrangeLabels,caption} from '../../../frontend/src/spaceLabels.ts'
 import {labelWires} from '../../../frontend/src/spaceWires.ts'
-const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array})
+const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array})
 const emit=defineEmits(['pick'])
 const view=reactive({...home})
 const search=ref(''), filter=ref(''), pan=ref(false)
@@ -63,7 +63,7 @@ function move(e){
 </script>
 <template>
   <div class="space-tools">
-    <input type="search" v-model="search" aria-label="3D 검색" placeholder="문서·품번·고객 검색">
+    <input type="search" v-model="search" aria-label="3D 검색" :placeholder="legend?'부품·검사·파일 검색':'문서·품번·고객 검색'">
     <select aria-label="3D 영역" v-model="filter"><option value="">전체 영역</option><option v-for="z in model.zones" :key="z.key" :value="z.key">{{z.title}}</option></select>
     <button :aria-pressed="pan" @click="pan=!pan">{{pan?'이동 중':'회전 중'}}</button>
     <button aria-label="3D 확대" @click="zoom(1.2)">＋</button><button aria-label="3D 축소" @click="zoom(1/1.2)">－</button>
@@ -86,7 +86,8 @@ function move(e){
       <text text-anchor="middle" y="5" font-size="14" font-weight="700" :fill="z.color">{{z.title}} · {{z.detail}}</text>
     </g>
     <g v-for="n in scene.nodes" :key="n.id" :data-node="n.id" :opacity="visible(n)?1:.19" :aria-label="n.title+' '+n.detail"
-      role="button" tabindex="0" @click="emit('pick',n)" @keydown.enter="emit('pick',n)" @keydown.space.prevent="emit('pick',n)">
+      :role="n.locked?'img':'button'" :tabindex="n.locked?null:0" :aria-disabled="!!n.locked"
+      @click="!n.locked&&emit('pick',n)" @keydown.enter="!n.locked&&emit('pick',n)" @keydown.space.prevent="!n.locked&&emit('pick',n)">
       <circle v-if="marks?.includes(n.id)" :r="n.side*.84" fill="none" stroke="#ffce69" stroke-width="3"/>
       <title>{{n.dept}} · {{n.title}} · {{n.detail}}</title>
       <g :fill="n.fill"><polygon :points="n.box.left" opacity=".8"/><polygon :points="n.box.right" opacity=".62"/><polygon :points="n.box.top"/></g>
@@ -98,7 +99,8 @@ function move(e){
     </g>
   </svg>
   <p class="muted">드래그로 회전 · Shift로 이동 · 휠로 확대</p>
-  <div class="legend"><span>문서</span><span>제품·거래처</span><span>검토</span><span>이상·지연</span></div>
+  <div v-if="legend" class="legend"><span v-for="label in legend" :key="label">{{label}}</span></div>
+  <div v-else class="legend"><span>문서</span><span>제품·거래처</span><span>검토</span><span>이상·지연</span></div>
 </template>
 <style>
 .space-tools,.legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}

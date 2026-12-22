@@ -17,8 +17,11 @@ class Session(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({"csrf": get_token(request), "mode": settings.MODE,
-                         "roles": profiles() if settings.MODE == "showcase" else [],
+        roles = profiles() if settings.MODE == "showcase" else []
+        if settings.NIST_ONLY:
+            roles = [{"name":r["name"], "key":r["key"]} for r in roles]
+        return Response({"csrf": get_token(request), "mode": settings.MODE, "nist_only": settings.NIST_ONLY,
+                         "roles": roles,
                          "user": getattr(request, "employee", None)})
 
     def post(self, request):

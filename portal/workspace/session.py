@@ -68,7 +68,9 @@ class EmployeeSession(SessionAuthentication):
             except (auth.AuthError, AuthenticationFailed):
                 end_session(request._request)
                 raise AuthenticationFailed("ERP 세션 또는 권한을 다시 확인하세요.")
-            request.erp, request.employee = client, employee
+            request.employee = employee
+            if not settings.NIST_ONLY:
+                request.erp = client
         return result
 
 

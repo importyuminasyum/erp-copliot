@@ -4,7 +4,7 @@ import {useRoute} from 'vue-router'
 import Chat from './Chat.vue'
 import Paper from './Paper.vue'
 import SplitPanel from './SplitPanel.vue'
-import {api,isERP,useLoad} from './api'
+import {api,isERP,useLoad,session} from './api'
 
 const route=useRoute()
 const side=ref(''),drawing=ref(null),thread=ref(0),busy=ref(false),panel=ref()
@@ -23,7 +23,7 @@ function show(name,row){
 </script>
 <template>
   <div class="assistant" :class="{single:!side}">
-    <div class="heading"><div><p class="eyebrow">{{isERP()?'ERPNext · 내 열람 권한 기준':'로컬 실습'}} · 한국어</p><h1>AI 에이전트</h1></div>
+    <div class="heading"><div><p class="eyebrow">{{session.nist_only?'NIST · 제조 실측':isERP()?'ERPNext · 내 열람 권한 기준':'로컬 실습'}} · 한국어</p><h1>AI 에이전트</h1></div>
       <div class="line"><button @click="show('history')">확인 이력</button>
         <button :disabled="busy" @click="thread++;show('')">새 대화</button></div>
     </div>

@@ -1,6 +1,6 @@
 <script setup>
 import {nextTick,onMounted,ref} from 'vue'
-import {api,isERP,link} from './api'
+import {api,isERP,link,session} from './api'
 import DocumentResult from './DocumentResult.vue'
 import Overview from './Overview.vue'
 import SheetEditor from './SheetEditor.vue'
@@ -9,7 +9,7 @@ const {initial}=defineProps({initial:String})
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=isERP()?['전체 업무 흐름','최근 작업 도면','오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['전체 업무 흐름','최근 작업 도면','오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 function attach(value){
   file.value=value
   mode.value='auto';kind.value=number.value=error.value=''
@@ -31,7 +31,7 @@ function sheet(){
 async function send(example){
   const q=example||question.value.trim()
   if(busy.value||(!q&&!file.value))return
-  if(file.value && (mode.value==='sheet'||(mode.value==='auto'&&/\.xlsx$/i.test(file.value.name)&&/양식|채워|전처리|변환/.test(q))))return sheet()
+  if(file.value && (mode.value==='sheet'||(mode.value==='auto'&&/\.xlsx$/i.test(file.value.name)&&(!isERP()||/양식|채워|전처리|변환/.test(q)))))return sheet()
   busy.value=true;error.value='';emit('busy',true)
   try{
     if(file.value){
@@ -64,7 +64,8 @@ onMounted(()=>{if(initial)send(initial)})
     <div class="transcript" ref="log" role="log" aria-label="대화 내용">
       <div v-if="!records.length" class="intro">
         <div class="eyebrow">ERP COPILOT</div><h2>어떤 업무를 도와드릴까요?</h2>
-        <p class="muted">{{isERP()?'부서별 진행 상황과 도면을 조회하거나 ':''}}문서를 첨부해 검사하고 엑셀 양식도 채울 수 있어요.</p>
+        <p v-if="session.nist_only" class="muted">NIST 검사 결과와 가공 기록을 물어보세요. 첨부한 문서는 별도로 처리합니다.</p>
+        <p v-else class="muted">{{isERP()?'부서별 진행 상황과 도면을 조회하거나 ':''}}문서를 첨부해 검사하고 엑셀 양식도 채울 수 있어요.</p>
         <div class="prompts"><button v-for="q in suggestions" :key="q" :disabled="busy||!!file" @click="send(q)">{{q}}</button></div>
       </div>
       <article v-for="(m,i) in records" :key="i" class="exchange">
@@ -72,6 +73,7 @@ onMounted(()=>{if(initial)send(initial)})
         <div class="answer">
           <div class="eyebrow">{{m.source}}</div>
           <p v-if="m.text" class="preserve">{{m.text}}</p>
+          <RouterLink v-if="m.related" :to="m.related">{{m.related.path==='/flow'?'전체 흐름':m.related.path==='/processes'?'가공 기록':'관련 실측'}} 보기 →</RouterLink>
           <a v-for="r in m.guide?.references" :key="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{r.name}} ↗ </a>
           <RouterLink class="task" v-for="row in m.inbox_refs" :key="row.team+row.number" :to="link(row)">{{row.team}} · {{row.number}} 흐름도 →</RouterLink>
           <div v-for="row in m.drawings" :key="row.title+row.parent+row.modified" class="drawing">
@@ -103,13 +105,13 @@ onMounted(()=>{if(initial)send(initial)})
       <textarea v-model="question" aria-label="에이전트 질문" :disabled="busy" maxlength="600" rows="2" @keydown.enter.exact="enter"
         :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':'업무나 사용법을 물어보세요. 일반 대화도 가능합니다.'"></textarea>
       <div class="line">
-        <input hidden ref="picker" aria-label="파일 첨부" type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.tsv,.xlsx" @change="attach($event.target.files[0])">
+        <input hidden ref="picker" aria-label="파일 첨부" type="file" :accept="isERP()?'.pdf,.png,.jpg,.jpeg,.csv,.tsv,.xlsx':'.pdf,.png,.jpg,.jpeg,.xlsx'" @change="attach($event.target.files[0])">
         <button type="button" :disabled="busy" @click="picker.click()">＋ 파일 첨부</button>
         <button type="button" v-if="!file" :disabled="busy" @click="sheet">엑셀 양식 채우기</button>
         <button class="primary" :disabled="busy||(!question.trim()&&!file)">보내기</button>
       </div>
     </form>
-    <small>첨부당 8MB · ERP 변경은 별도 승인 필요 · 새 대화 시 이전 내용이 사라집니다.</small>
+    <small>첨부당 8MB · {{session.nist_only?'첨부는 실측 DB에 저장되지 않습니다':'ERP 변경은 별도 승인 필요'}} · 새 대화 시 이전 내용이 사라집니다.</small>
   </section>
 </template>
 <style scoped>

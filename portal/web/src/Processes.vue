@@ -1,8 +1,9 @@
 <script setup>
 import {onMounted,ref,computed} from 'vue'
+import {useRoute} from 'vue-router'
 import {api,useLoad,format} from './api'
 const {run,data,pending,error}=useLoad()
-const filter=ref('')
+const filter=ref(useRoute().query.part||'')
 const shown=computed(()=>data.value?.files.filter(f=>!filter.value||f.part_type===filter.value)||[])
 const total=computed(()=>shown.value.reduce((n,r)=>n+r.event_count,0))
 onMounted(()=>run(()=>api('processes/')))

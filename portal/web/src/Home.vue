@@ -26,6 +26,7 @@ onMounted(load)
   <div class="heading"><div><p class="eyebrow">{{session.mode==='showcase'?'시연 ERPNext':isERP()?'ERPNext':'NIST'}} · {{session.user.teams.join(' · ')}}</p>
     <h1>내 업무</h1></div><div v-if="isERP()" class="line">
       <RouterLink class="button" to="/flow?all=1">전체 업무 흐름</RouterLink>
+      <RouterLink class="button" to="/flow?view=3d">3D 흐름</RouterLink>
       <RouterLink class="button primary" to="/agent?today=1">오늘 할 일 묻기 →</RouterLink></div></div>
   <div v-if="isERP()" class="cols">
     <div v-if="pending" class="card">ERP에서 내 업무를 확인하고 있습니다…</div>

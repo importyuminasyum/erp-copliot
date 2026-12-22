@@ -104,6 +104,8 @@ def chat(request):
     body = data.validated_data
     text = body["question"]
     compact = re.sub(r"\s+", "", text)
+    if settings.NIST_ONLY:
+        return nist_chat(request, text, compact, body.get("history", []))
     topic = guidance.topic(text)
     explaining = re.search(r"절차|사용법|방법|어떻게|기능|메뉴|가이드|뜻|차이|뭐야|설명|이란", compact)
     if drawings.TERM.search(text) and re.search(r"찾는법|조회방법|여는법|보는법|사용법", compact):
@@ -128,10 +130,28 @@ def chat(request):
         return message("파일 첨부", "아래 파일 첨부에서 문서를 선택하세요. 성적서는 규칙으로 검사하고 구매 문서는 ERP 전표와 대조합니다.")
     if re.search(r"발주|입고|고객|LOT|재고|생산|출하|매출|승인|결재|인계|ERP|문서|미처리|할일|도면|품번|설계|ECN|ECR|BOM|작업지시|원본", compact, re.I):
         return message("업무 안내", "‘전체 업무 흐름’을 조회하거나 내 업무 질문은 ‘오늘 할 일’, ‘미처리 문서’, ‘최근 작업 도면’처럼 입력하세요. 특정 문서나 LOT는 업무 흐름에서 선택해 질문할 수 있습니다.")
-    reply = general(text, body.get("history", []))
+    return conversation(request,text,body.get("history", []))
+
+
+def nist_chat(request, text, compact, history):
+    from quality.insights import answer
+    if re.search(r"엑셀|xlsx", compact, re.I):
+        return message("엑셀 전처리", "양식과 입력값을 선택하세요. 작성본은 실측 DB에 저장되지 않습니다.", sheet=True)
+    if re.search(r"성적서|스캔|OCR|PDF", compact, re.I):
+        return message("파일 첨부", "첨부한 파일만 따로 검사합니다. NIST 검사 기록에는 추가되지 않습니다.")
+    result = answer(text)
+    if result:
+        value, path, query = result
+        record(request, "실측 질문", "답변")
+        return message("NIST · 제조 실측", value, related={"path":path,"query":query})
+    return conversation(request,text,history)
+
+
+def conversation(request,text,history):
+    reply = general(text, history)
     record(request, "일반 대화", "답변" if reply else "응답 없음")
     if not reply:
-        return Response({"detail":"로컬 모델에서 한국어 답변을 받지 못했습니다. 업무 안내와 ERP 조회는 계속 사용할 수 있습니다."}, status=503)
+        return Response({"detail":"로컬 모델에서 한국어 답변을 받지 못했습니다. 데이터 조회는 계속 사용할 수 있습니다."}, status=503)
     return message("로컬 Qwen3.5 4B", reply, conversational=True)
 
 

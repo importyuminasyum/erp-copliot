@@ -1,4 +1,4 @@
-"""Start only the local P2 portal, from a checkout or a source bundle."""
+"""Run the isolated NIST workspace using local or dedicated showcase authentication."""
 import argparse
 import os
 from pathlib import Path
@@ -33,14 +33,11 @@ def serve(port):
     from django.core.management import call_command
 
     django.setup()
-    if settings.MODE != "local" or settings.ERP_WRITE:
+    if not settings.NIST_ONLY or settings.ERP_WRITE:
         raise SystemExit("로컬 모드 설정을 확인하세요.")
-    first = not Path(settings.DATABASES["default"]["NAME"]).exists()
     call_command("migrate", interactive=False, verbosity=0)
     call_command("load_nist")
-    if first:
-        call_command("loaddata", "sample_reviews")
-    if not get_user_model().objects.filter(is_active=True).exists():
+    if settings.MODE == "local" and not get_user_model().objects.filter(is_active=True).exists():
         print("이 컴퓨터에서만 사용할 로그인 계정을 만드세요. 이메일은 생략할 수 있습니다.")
         call_command("createsuperuser")
         if not get_user_model().objects.filter(is_active=True).exists():
@@ -52,17 +49,24 @@ def serve(port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--setup", action="store_true", help="의존성을 다시 설치하고 Vue를 빌드합니다.")
+    parser.add_argument("--showcase-login", action="store_true", help="시연 ERP를 계정 확인에만 사용합니다.")
     parser.add_argument("--port", type=int, default=18350)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("포트는 1~65535 사이로 입력하세요.")
+    if args.showcase_login and args.port != 18350:
+        parser.error("시연 계정 로그인은 18350 포트에서만 가능합니다.")
     os.chdir(ROOT)
     # Keep employee ERP settings and the local data store separate even in a reused terminal.
-    os.environ.update(DJANGO_SETTINGS_MODULE="config.settings", PORTAL_MODE="local", PORTAL_ERP_WRITE="0")
+    os.environ.update(DJANGO_SETTINGS_MODULE="config.settings", PORTAL_MODE="showcase" if args.showcase_login else "local",
+                      PORTAL_NIST_ONLY="1", PORTAL_ERP_WRITE="0")
     if args.setup or not PYTHON.is_file() or not (ROOT / "web/dist/index.html").is_file():
         prepare()
     if Path(sys.prefix).resolve() != ENV.resolve():
-        return subprocess.call([str(PYTHON), str(ROOT / "start_local.py"), "--port", str(args.port)])
+        command = [str(PYTHON), str(ROOT / "start_local.py"), "--port", str(args.port)]
+        if args.showcase_login:
+            command.append("--showcase-login")
+        return subprocess.call(command)
     serve(args.port)
 
 

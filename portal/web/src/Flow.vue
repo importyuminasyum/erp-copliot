@@ -11,11 +11,11 @@ import Overview from './Overview.vue'
 import Trace from './Trace.vue'
 const route=useRoute(),router=useRouter()
 const initial=session.user.teams.map(t=>t.replace(/^시연 /,'')).find(t=>teams.includes(t))
-const all=route.query.all==='1'&&!route.query.number&&!route.query.lot
+const all=(route.query.all==='1'||!route.query.team)&&!route.query.number&&!route.query.lot
 const team=ref(all?'':route.query.team||initial||'구매'), number=route.query.number
 const lot=ref(route.query.lot||''), q=ref(route.query.q||''),offset=ref(Number(route.query.offset||0))
 const {data,error,pending,run}=useLoad()
-const dim=ref('2D')
+const dim=ref(route.query.view==='3d'?'3D':'2D')
 const model=computed(()=>caseSpace(data.value))
 const selected=ref(0),step=computed(()=>data.value?.steps?.[selected.value])
 const answer=ref(null),question=ref('다음에 해야 할 일과 확인할 문서를 알려줘'),asking=ref(false)
@@ -24,7 +24,7 @@ const states={confirmed:'확인',limited:'조회 제한',attention:'검토 필�
 let sequence=0
 function choose(i){selected.value=i;original.value='';note.value='';printing.value=false;sequence++}
 function find(n=0){
-  router.push({path:'/flow',query:{...(all&&!team.value?{all:'1'}:{team:team.value}),q:q.value,offset:n}})
+  router.push({path:'/flow',query:{...(dim.value==='3D'?{view:'3d'}:{}),...(all&&!team.value?{all:'1'}:{team:team.value}),q:q.value,offset:n}})
 }
 function getLot(){if(lot.value.trim()) router.push({path:'/flow',query:{lot:lot.value.trim()}})}
 function load(){
@@ -51,11 +51,14 @@ onMounted(load)
 </script>
 <template>
   <div class="heading"><div><p class="eyebrow">{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 부서별 문서 진행 상황'}}</p><h1>업무 흐름</h1></div>
+    <div class="line" v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn">
+      <button v-for="m in ['2D','3D']" :key="m" :class="{primary:dim===m}" :aria-pressed="dim===m" @click="dim=m">{{m}} 보기</button>
+    </div>
     <RouterLink v-if="session.mode!=='local'&&!all&&(number||route.query.lot)" to="/flow?all=1">전체 업무 흐름</RouterLink>
     <RouterLink v-if="session.mode!=='local'&&(number||route.query.lot||route.query.ecn)" :to="{path:'/flow',query:{team}}">문서 목록으로</RouterLink></div>
   <Engineering v-if="session.mode==='local'||(route.query.ecn && session.mode==='showcase')"/>
   <div v-else-if="!number&&!route.query.lot" class="card">
-    <div class="tabs"><RouterLink class="button" :class="{primary:all}" to="/flow?all=1">전체 흐름</RouterLink>
+    <div class="tabs"><RouterLink class="button" :class="{primary:all}" :to="{path:'/flow',query:{all:'1',view:dim.toLowerCase()}}">전체 흐름</RouterLink>
       <button v-for="t in teams" :key="t" :class="{primary:!all&&t===team}" @click="team=t;q='';find()">{{t}}</button></div>
     <form class="filters" @submit.prevent="find()">
       <input v-model="q" aria-label="문서 검색" placeholder="문서 번호나 품번의 일부" maxlength="100"><button class="primary">문서 검색</button>
@@ -68,7 +71,7 @@ onMounted(load)
   </div>
   <p v-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>
   <p v-if="pending">ERP 문서와 연결 관계를 확인하고 있습니다…</p>
-  <Overview v-if="data?.groups" class="card" :data="data"/>
+  <Overview v-if="data?.groups" class="card" :data="data" :dim="dim"/>
   <Trace v-if="data?.docs" :flow="data"/>
   <template v-if="data?.steps">
     <div class="line"><h2>{{team}} · {{number}}</h2><span>단계를 선택하면 근거가 열립니다.</span></div>

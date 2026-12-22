@@ -1,15 +1,35 @@
 <script setup>
 import {ref,computed} from 'vue'
 import {link} from './api'
+import {useRouter} from 'vue-router'
+import Space from './Space.vue'
+import {makeSpace} from './caseSpace'
 import ProgressEntry from './ProgressEntry.vue'
-const {data,compact}=defineProps({data:Object,compact:Boolean})
+const {data,compact,dim}=defineProps({data:Object,compact:Boolean,dim:String})
+const router=useRouter()
 const onlyLate=ref(false),onlyOpen=ref(false)
 const single=computed(()=>data.groups.length===1)
 const overdue=row=>row.late||row.tasks.some(t=>t.late)
 const matches=row=>(!onlyLate.value||overdue(row))&&(!onlyOpen.value||row.can_open)
+const model=computed(()=>{
+  const areas={설계:'design',구매:'supply',품질:'quality',생산:'product',영업:'sales'}
+  const nodes=data.groups.flatMap(g=>g.rows.filter(matches).map(row=>({
+    area:areas[g.team],id:g.team+'-'+row.number,kind:'doc',dept:g.team,
+    title:(row.can_open?'':'🔒 ')+row.number,detail:row.status+(row.can_open?'':' · 목록만'),
+    search:[g.team,row.status,row.number].join(' '),locked:!row.can_open,
+    status:overdue(row)||row.status==='불합격'?'issue':row.status==='제출 전'?'attention':'record',
+    row
+  })))
+  const model=makeSpace(nodes,[])
+  for(const zone of model.zones) zone.title=zone.blocks[0].dept
+  return model
+})
+function open(n){
+  if(n.row?.can_open)router.push(link(n.row))
+}
 function page(offset){
   const selection=single.value?{team:data.groups[0].team}:{all:'1'}
-  return {path:'/flow',query:{...selection,q:data.query,offset}}
+  return {path:'/flow',query:{...selection,q:data.query,offset,view:dim?.toLowerCase()}}
 }
 </script>
 <template>
@@ -25,11 +45,16 @@ function page(offset){
         <label><input type="checkbox" v-model="onlyLate">기한 지난 문서만</label>
       </div>
     </div>
-    <small>부서별 진행 상황은 목록에서 확인하세요. ‘열기’가 표시된 문서만 선택할 수 있습니다.</small>
+    <small>{{dim==='3D'?'문서를 선택해 연결된 흐름을 확인하세요.':'부서별 진행 상황은 목록에서 확인하세요. ‘열기’가 표시된 문서만 선택할 수 있습니다.'}}</small>
     <small v-if="data.published">공통 목록 기준일 {{data.published}} · 문서 열기는 현재 ERP 권한을 따릅니다.</small>
     <p v-if="data.warning" class="hint">{{data.warning}}</p>
     <p v-if="data.tasks_limited" class="hint">일부 배정·인계 정보를 확인할 수 없어 확인된 기한만 집계했습니다.</p>
-    <div class="departments">
+    <template v-if="dim==='3D'">
+      <p v-if="!model.zones.length" class="muted">표시할 문서가 없습니다.</p>
+      <Space v-else :model="model" @pick="open"/>
+      <small>부서별 문서를 표시합니다. 자물쇠가 있는 문서는 목록에서만 볼 수 있습니다. 연결 근거는 열 수 있는 문서에서 확인하세요.</small>
+    </template>
+    <div v-else class="departments">
       <div v-for="g in data.groups" :key="g.team" class="department">
         <RouterLink v-if="!single" class="section-link" :to="{path:'/flow',query:{team:g.team,q:data.query}}">{{g.team}} · {{g.title}} →</RouterLink>
         <small v-if="g.notice" class="warn">{{g.notice}}</small>
