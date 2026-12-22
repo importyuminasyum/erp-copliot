@@ -69,15 +69,16 @@ def flag_code_differences(lines, codes):
                     options.append(code)
 
 
-def recognize(data):
+def recognize(data, *, engine=None):
+    engine = engine or ENGINE
     if not data or len(data) > MAX_BYTES or not data.startswith((b"%PDF-", b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
         raise DocumentError("8MB 이하의 PDF, PNG 또는 JPEG를 선택하세요.")
-    if not ENGINE.is_file():
+    if not engine.is_file():
         raise RuntimeError("이 서버에는 문서 인식기가 설치되지 않았습니다. 관리자에게 문의하세요.")
     if not SLOTS.acquire(blocking=False):
         raise RuntimeError("다른 문서를 인식 중입니다. 잠시 후 다시 시도하세요.")
     try:
-        proc = subprocess.run([str(ENGINE)], input=data, capture_output=True, timeout=60, check=False)
+        proc = subprocess.run([str(engine)], input=data, capture_output=True, timeout=60, check=False)
         if proc.returncode == 3:
             raise DocumentError("PDF는 5쪽, 단일 이미지는 4천만 화소 이하로 준비하세요.")
         if proc.returncode == 4:

@@ -58,7 +58,11 @@ func read(_ bytes: Data) throws -> [Page] {
                 guard let page = pdf.page(at: i) else { throw ScanFailure.input }
                 let box = page.getBoxRect(.cropBox)
                 guard box.width > 0, box.height > 0 else { throw ScanFailure.input }
+                #if PORTAL_OCR
+                let ratio = 2700.0 / max(box.width, box.height)
+                #else
                 let ratio = 2240.0 / max(box.width, box.height)
+                #endif
                 let rotated = page.rotationAngle % 180 != 0
                 let w = Int(((rotated ? box.height : box.width) * ratio).rounded())
                 let h = Int(((rotated ? box.width : box.height) * ratio).rounded())

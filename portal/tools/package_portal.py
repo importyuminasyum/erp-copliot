@@ -7,13 +7,13 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[2]
 CORE = {"__init__", "auth", "db", "erp", "flow_progress", "home", "home_assignments",
         "home_pending", "quality", "settings", "trace"}
-AGENT = {"__init__", "business_document", "compare", "document", "extract", "inbox_chat",
+AGENT = {"__init__", "scans", "guidance", "business_document", "compare", "document", "extract", "inbox_chat",
          "judge", "layout", "llm", "measurement", "purchase", "recommend", "rules", "workcase_chat"}
 
 
 def include(path):
     name = path.as_posix()
-    if name in {".gitignore", "frontend/src/mock/semiconductor.json", "frontend/showcase-profiles.json", "frontend/src/traceLayout.ts",
+    if name in {"backend/app/agent/recognize.swift", "backend/app/agent/handbook.md",".gitignore", "frontend/src/mock/semiconductor.json", "frontend/showcase-profiles.json", "frontend/src/traceLayout.ts",
                 "frontend/src/progressModel.ts", "frontend/src/types.ts", "frontend/src/spaceModel.ts",
                 "frontend/src/spaceProjection.ts", "frontend/src/spaceWires.ts", "frontend/src/spaceLabels.ts"}:
         return True

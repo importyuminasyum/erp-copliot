@@ -1,5 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import Chat from './Chat.vue'
+import Scan from './Scan.vue'
 import { api, isERP, link } from './api'
 
 const mode=ref(isERP()?'내 업무 질문':'성적서 검사')
@@ -31,8 +33,10 @@ onMounted(refresh)
     <RouterLink v-if="isERP()" to="/flow">부서 문서에 질문하기 →</RouterLink></div>
   <div class="split">
     <section class="card">
-      <div class="tabs"><button :disabled="busy" v-for="label in isERP()?['내 업무 질문','성적서 검사','구매 문서 대조']:['성적서 검사']" :class="{primary:mode===label}" :key="label" @click="select(label)">{{label}}</button></div>
-      <form class="stack" @submit.prevent="send" :key="mode">
+      <div class="tabs"><button :disabled="busy" v-for="label in isERP()?['내 업무 질문','일반 대화','업무 안내','성적서 검사','스캔 인식','구매 문서 대조']:['일반 대화','업무 안내','성적서 검사','스캔 인식']" :class="{primary:mode===label}" :key="label" @click="select(label)">{{label}}</button></div>
+      <Chat v-if="['일반 대화','업무 안내'].includes(mode)" :key="mode" :guide="mode==='업무 안내'"/>
+      <Scan v-else-if="mode==='스캔 인식'" @updated="refresh"/>
+      <form v-else class="stack" @submit.prevent="send" :key="mode">
         <template v-if="mode==='내 업무 질문'">
           <p class="muted">현재 직원 계정에서 확인한 업무를 근거로 안내합니다.</p>
           <div class="tabs"><button type="button" v-for="example in ['오늘 할 일','인계받은 업무','미처리 문서','기한이 지난 업무']" :key="example" @click="question=example">{{example}}</button></div>
