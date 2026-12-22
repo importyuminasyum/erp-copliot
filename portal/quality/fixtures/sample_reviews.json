@@ -1,0 +1,24 @@
+[
+  {
+    "model": "quality.discussion",
+    "pk": 1,
+    "fields": {
+      "measurement": 5,
+      "byline": "품질 담당자 (예시)",
+      "title": "Plate 117의 원뿔 각도가 하한을 벗어났습니다",
+      "body": "다른 파일의 117번과 혼동하기 쉽습니다. 같은 부품의 각도 측정 이력과 비교한 뒤 원인을 검토해 주세요.",
+      "resolved": false,
+      "created": "2026-12-21T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "quality.comment",
+    "pk": 1,
+    "fields": {
+      "discussion": 1,
+      "byline": "생산 담당자 (예시)",
+      "body": "가공 이력의 시리얼 연결이 아직 확인되지 않았습니다. 설비를 특정하기 전에 원본을 확인하겠습니다.",
+      "created": "2026-12-21T09:30:00+09:00"
+    }
+  }
+]
