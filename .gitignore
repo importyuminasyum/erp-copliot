@@ -33,6 +33,7 @@ __MACOSX/
 *.zip
 !docs/presentation/ERP-Copilot-Team.zip
 !docs/presentation/ERP-Copilot-1223.zip
+!docs/presentation/ERP-Copilot-Team-GPT.zip
 
 # Redis 덤프
 dump.rdb

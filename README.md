@@ -6,6 +6,16 @@
 
 ## 팀원용 시작 안내
 
+### GPT로 제품 소개 사이트 작업하기
+
+**[팀원 공유자료 ZIP 바로 다운로드](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Team-GPT.zip)** · [저장소에서 파일 보기](docs/presentation/ERP-Copilot-Team-GPT.zip)
+
+1. ZIP을 풀고 **01 프로젝트 브리프**와 **02 사이트 게시용 원고**를 GPT 새 대화에 첨부하세요.
+2. **03 팀 작업 가이드**에서 요청문을 복사해 입력하세요. 화면 구성도 맡았다면 `screens/` 폴더의 시연 이미지 5장을 함께 첨부하세요.
+3. 사이트에 게시할 때는 02번 원고를 기준으로 NIST 실측과 가상 사례를 구분하세요. 01번과 03번은 팀 내부 참고용입니다.
+
+### 발표 시연 준비
+
 **[시연 자료 ZIP](docs/presentation/ERP-Copilot-1223.zip)** · [00 발표 진행표](docs/presentation/demo-1223/00_발표_진행표.pdf) · [01 성적서 PDF](docs/presentation/demo-1223/01_QC-2412-003.pdf) · [02 검사 결과 엑셀](docs/presentation/demo-1223/02_QC-2412-003.xlsx)
 
 GitHub에서 파일을 열고 **Download raw file**로 저장하세요. ZIP을 풀면 진행표와 업로드할 두 파일, 예비자료가 나옵니다. 저장소를 복제했다면 `docs/presentation/demo-1223/`에 있는 00~02 파일을 바로 사용하세요.
