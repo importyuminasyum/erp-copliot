@@ -2,18 +2,19 @@ from io import BytesIO
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from openpyxl import Workbook, load_workbook
 from pypdf import PdfReader
 from rest_framework.test import APIClient
 from .table_pdf import local_font
 from .session import username
 from rest_framework.exceptions import ValidationError
+from config.testing import integrated_portal
 
 ROOT = "/api/agent/convert/"
 
 
-@override_settings(MODE="showcase", NIST_ONLY=False)
+@integrated_portal(MODE="showcase")
 class DocumentConversionTests(TestCase):
     def setUp(self):
         self.c = APIClient()

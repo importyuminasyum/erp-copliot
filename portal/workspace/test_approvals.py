@@ -3,12 +3,13 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from config.testing import integrated_portal
 from app.erp import ERPPermissionError
 from .models import Activity, ChangeRequest
 from .session import username
 
 
-@override_settings(MODE="erp", ERP_WRITE=True)
+@integrated_portal(MODE="erp", ERP_WRITE=True)
 class ApprovalTests(TestCase):
     def setUp(self):
         self.client = APIClient()

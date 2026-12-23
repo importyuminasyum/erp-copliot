@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from config.testing import integrated_portal
 
 from app.erp import ERPPermissionError, ERPSessionExpired
 from quality.models import InspectionGroup, InspectionMeasurement
@@ -48,7 +49,7 @@ class FakeERP:
         return '<div class="print-format"><div class="print-heading"><small class="sub-heading">'+name+'</small></div></div>'
 
 
-@override_settings(MODE="showcase", NIST_ONLY=False, PRODUCT_LINKS="", PROGRESS_DIRECTORY="")
+@integrated_portal(MODE="showcase", PRODUCT_LINKS="", PROGRESS_DIRECTORY="")
 class ProductTests(TestCase):
     def setUp(self):
         self.client = APIClient()

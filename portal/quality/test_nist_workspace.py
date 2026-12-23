@@ -5,13 +5,19 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 
-@override_settings(MODE="local", NIST_ONLY=True)
+@override_settings(MODE="local", NIST_ONLY=True, ROOT_URLCONF="config.shared_urls")
 class NistWorkspaceTests(TestCase):
     fixtures = ["nist.json.gz", "processes.json"]
 
     def setUp(self):
         self.client = APIClient()
         self.client.force_login(get_user_model().objects.create_user("researcher"))
+
+    def test_erp_endpoints_are_not_mounted(self):
+        for path in ("home/inbox/", "workcases/flow/", "changes/", "audit/", "handoffs/",
+                     "agent/ask/", "products/original/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get("/api/" + path).status_code, 404)
 
     def test_snapshot_and_exact_links(self):
         data = self.client.get("/api/inspection-flow/").json()
@@ -34,5 +40,8 @@ class NistWorkspaceTests(TestCase):
                               ("Box 가공 이벤트","818,423"),("공차 검토","76건"),
                               ("최근 작업 도면","해당 ERP 업무 기록이 없습니다")]:
             self.assertIn(expected,chat(text)["text"])
+        help_text = chat("질문기능 설명")["text"]
+        self.assertIn("공차 검토", help_text)
+        self.assertNotIn("최근 발주서", help_text)
         self.assertNotIn("overview",chat("전체 업무 흐름"))
         self.assertTrue(self.client.get("/api/session/").json()["nist_only"])

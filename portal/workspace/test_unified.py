@@ -3,12 +3,13 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from config.testing import integrated_portal
 
 from app.erp import ERPPermissionError
 from .session import username
 
 
-@override_settings(MODE="showcase", NIST_AI=True, PROGRESS_DIRECTORY="")
+@integrated_portal(MODE="showcase", NIST_AI=True, PROGRESS_DIRECTORY="")
 class UnifiedAgentTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -30,6 +31,31 @@ class UnifiedAgentTests(TestCase):
 
     def chat(self,text,**params):
         return self.client.post("/api/agent/chat/",{"question":text,**params},format="json")
+
+    def test_question_help_precedes_erp_lookup_and_conversation(self):
+        for question in ("질문기능 설명", "**질문 기능 설명**", "어떤 질문을 할 수 있어?",
+                         "AI 에이전트 사용법", "질문은 어떻게 하나요?", "도움말"):
+            with self.subTest(question=question):
+                answer = self.chat(question, previous_item="AX-5", drawing_context=True).json()
+                self.assertEqual(answer["source"], "AI 에이전트 · 사용 안내")
+                self.assertIn("최근 발주서 3건", answer["text"])
+                self.assertIn("엑셀 양식 채우기", answer["text"])
+                self.assertNotIn("conversational", answer)
+        self.assertEqual(self.erp.method_calls, [])
+
+    def test_question_prefix_keeps_business_guidance(self):
+        answer = self.chat("질문: 발주서 대조 방법 설명해줘").json()
+        self.assertIn("구매 문서 대조", answer["text"])
+
+    def test_sheet_help_does_not_open_a_second_editor(self):
+        for question in ("엑셀 양식 채우기 사용법", "항목 불러오기는 어떻게 해?", "다른 엑셀에서 가져오는 방법"):
+            with self.subTest(question=question):
+                answer = self.chat(question).json()
+                self.assertIn("항목 불러오기", answer["text"])
+                self.assertIn("작성본 다운로드", answer["text"])
+                self.assertNotIn("sheet", answer)
+        self.assertTrue(self.chat("엑셀 양식 채우기").json()["sheet"])
+        self.assertEqual(self.erp.method_calls, [])
 
     def test_recent_shipments_without_item_ignore_stale_context(self):
         notes = {key: dict(name=key, docstatus=1, posting_date="2026-12-12", customer=key,

@@ -2,9 +2,10 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from config.testing import integrated_portal
 
 
-@override_settings(MODE="local", NIST_AI=True)
+@integrated_portal(MODE="local", NIST_AI=True)
 class AssistantTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -32,6 +33,14 @@ class AssistantTests(TestCase):
     def test_model_off(self):
         self.assertEqual(self.chat("안녕").status_code, 503)
         self.assertEqual(self.chat("LOT 역추적", "guide").status_code, 200)
+
+    @patch("workspace.assistant.general", side_effect=AssertionError("help is local"))
+    def test_question_help_without_erp(self, model):
+        result = self.chat("질문 기능 좀 알려줘").json()
+        self.assertIn("로컬", result["text"])
+        self.assertIn("성적서 검사 방법", result["text"])
+        self.assertNotIn("최근 발주서", result["text"])
+        model.assert_not_called()
 
     def test_human_confirmation(self):
         data = dict(kind="inspection", pages=["검사 결과"], confirmed=False)

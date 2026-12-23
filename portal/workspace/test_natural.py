@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from config.testing import integrated_portal
 
 from .session import username
 from .test_products import FakeERP
@@ -22,7 +23,7 @@ class Records(FakeERP):
         return [{f:d.get(f) for f in fields} for d in docs[start:start+min(limit,7)]]
 
 
-@override_settings(MODE="showcase", NIST_ONLY=False, NIST_AI=False, PRODUCT_LINKS="", PROGRESS_DIRECTORY="")
+@integrated_portal(MODE="showcase", NIST_AI=False, PRODUCT_LINKS="", PROGRESS_DIRECTORY="")
 class NaturalQueryTests(TestCase):
     def setUp(self):
         self.client = APIClient()

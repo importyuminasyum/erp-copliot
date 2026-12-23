@@ -17,6 +17,7 @@ from app.agent.compare import compare_document
 from .events import record
 from . import delivery, design_chat, drawings, product_chat, query_plan, query_records
 from .overview import overview
+from .portal_help import portal_help
 from .progress import explain as explain_progress
 from .views import compare_upload, employee_view, inspect_pages, inspection_result, pdf_pages, upload
 
@@ -181,6 +182,10 @@ def chat(request):
     body = data.validated_data
     text = body["question"]
     compact = re.sub(r"\s+", "", text)
+    help_text = portal_help(compact)
+    if help_text:
+        record(request, "업무 안내", "답변")
+        return message("AI 에이전트 · 사용 안내", help_text)
     field, explicit = product_chat.intent(text, body.get("previous_item", ""))
     if settings.NIST_ONLY and field:
         return message("NIST · 조회 범위", "실측 전용 모드에서는 ERP 제품 이력을 확인할 수 없습니다.")

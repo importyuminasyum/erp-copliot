@@ -2,15 +2,16 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from rest_framework.test import APIClient
+from config.testing import integrated_portal
 
 from quality.models import InspectionMeasurement
 from .models import Activity, ChangeRequest, FailureRequest
 from .session import username
 
 
-@override_settings(MODE="showcase", NIST_ONLY=False, ERP_WRITE=False)
+@integrated_portal(MODE="showcase", ERP_WRITE=False)
 class HandoffTests(TestCase):
     url = "/api/handoffs/"
 

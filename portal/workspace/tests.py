@@ -2,16 +2,17 @@ from pathlib import Path
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.conf import settings
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from rest_framework.test import APIClient
 from django.core.files.uploadedfile import SimpleUploadedFile
+from config.testing import integrated_portal
 from app import auth
 from app.erp import active_client, ERPPermissionError
 from .session import username
 from .models import Activity
 
 
-@override_settings(MODE="local")
+@integrated_portal(MODE="local")
 class LocalTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -34,7 +35,7 @@ class LocalTests(TestCase):
         self.assertEqual(self.client.get("/api/history/").json(), [])
 
 
-@override_settings(MODE="showcase")
+@integrated_portal(MODE="showcase")
 class SessionTests(TestCase):
     def setUp(self):
         self.client = APIClient()

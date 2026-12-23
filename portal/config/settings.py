@@ -36,7 +36,8 @@ if not SECRET_KEY:
     SECRET_KEY = key.read_text().strip()
 DEBUG = False
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
-ROOT_URLCONF = "config.urls"
+ROOT_URLCONF = "config.shared_urls" if NIST_ONLY else "config.urls"
+TEST_RUNNER = "config.testing.PortalRunner"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": STORE / "portal.sqlite3",
                          "OPTIONS": {"timeout": 12}}}
