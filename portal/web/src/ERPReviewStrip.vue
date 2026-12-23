@@ -6,7 +6,11 @@ const props=defineProps({lot:String})
 const {data,error,run}=useLoad()
 const tasks=computed(()=>(data.value?.items||[]).filter(r=>
   (!props.lot||props.lot===r.lot)&&['pending','applying','recovering','uncertain'].includes(r.status)))
-function refresh(){run(()=>api('changes/'))}
+const emit=defineEmits(['loaded'])
+async function refresh(){
+  await run(()=>api('changes/'))
+  emit('loaded',error.value?null:data.value)
+}
 onMounted(refresh)
 </script>
 <template>

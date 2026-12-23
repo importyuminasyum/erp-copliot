@@ -65,7 +65,7 @@ function page(offset){
       <RouterLink v-if="compact" :to="page(0)">전체 화면에서 보기 →</RouterLink>
     </div>
     <div class="line summary">
-      <p>이 화면 <b>{{data.count}}건</b> · 열기 가능 <b>{{data.open_count}}건</b> · <b :class="{warn:data.late}">기한 지남 {{data.late}}건</b></p>
+      <p>이 화면 <b>{{data.count}}건</b> · 열기 가능 <b>{{data.open_count}}건</b> · <b :class="{'badge warning':data.late}">기한 지남 {{data.late}}건</b></p>
       <div class="filters">
         <label><input type="checkbox" v-model="onlyOpen">열 수 있는 문서만</label>
         <label><input type="checkbox" v-model="onlyLate">기한 지난 문서만</label>
@@ -105,7 +105,7 @@ function page(offset){
     <div v-if="dim==='3D'" class="spatial-map">
       <p v-if="!model.zones.length" class="muted">표시할 문서가 없습니다.</p>
       <Space v-else board search-hint="문서 번호·상태 검색" :legend="['문서','','미처리','지연·불합격']" :model="model" @pick="open"/>
-      <small>문서 번호를 선택하면 연결된 단계를 확인할 수 있습니다. 자물쇠 표시가 있는 문서는 목록만 볼 수 있습니다.</small>
+      <small>문서 선택으로 처리 단계 확인 · 자물쇠는 목록만 열람 가능</small>
     </div>
     <div v-else class="departments" :class="{focused:focus}">
       <div v-for="g in showing" :key="g.team" class="department">
@@ -126,7 +126,7 @@ function page(offset){
       </div>
     </div>
     </div>
-    <small class="basis">현재 페이지의 완료율 · 중지·취소 {{data.metrics.excluded}}건과 미확인 {{data.metrics.unknown}}건 제외 · 원본은 ERP 권한 기준 <span v-if="data.published">· 공통 목록 {{data.published}}</span></small>
+    <details class="basis"><summary>완료율 집계와 열람 기준</summary>현재 페이지에서 중지·취소 {{data.metrics.excluded}}건과 미확인 {{data.metrics.unknown}}건 제외 · 원본은 ERP 권한 기준 <span v-if="data.published">· 공통 목록 {{data.published}}</span></details>
     <div class="pager" v-if="!compact">
       <RouterLink class="button" v-if="data.offset" :to="page(Math.max(0,data.offset-data.size))">이전 문서</RouterLink>
       <RouterLink class="button" v-if="data.groups.some(g=>g.more)" :to="page(data.offset+data.size)">다음 문서</RouterLink>
@@ -134,16 +134,16 @@ function page(offset){
   </section>
 </template>
 <style scoped>
-.priorities{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fff6ec;border:1px solid #ecd9c1;padding:9px 13px;border-radius:12px;margin:12px 0}
-.priorities b{color:#823e17;font-size:14px;margin-right:9px}
+.priorities{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#f7f9fc;border:1px solid var(--line);padding:9px 13px;border-radius:6px;margin:12px 0}
+.priorities b{color:var(--navy);font-size:14px;margin-right:9px}
 .priorities :is(a,span){flex:1 1 200px;padding:3px 8px;overflow-wrap:anywhere;font-size:13px}
-.priorities strong{color:#963c16;margin-right:5px}
-.priorities small{font-size:12px}
+.priorities strong{color:var(--warning);background:var(--warning-bg);border-radius:4px;padding:3px 6px;display:inline-block;margin-right:5px}
+.priorities small{font-size:13px}
 .overview.card{padding:16px}
 .overview .basis{font-size:13px}
 .overview .priorities{border-radius:6px}
 .overview .priorities :is(strong,small){font-size:14px}
-.work-filter button.needs:not(.active){color:#a32f19;border-color:#dbab99;background:#fff7f4}
+.work-filter button.needs:not(.active){color:var(--warning);border-color:#d6b299;background:var(--warning-bg)}
 .overview .work-filter .active{background:var(--navy);color:white;border-color:var(--navy)}
 .overview-title+.summary{margin-top:0}
 @container(min-width:960px){
@@ -156,9 +156,9 @@ function page(offset){
 .scoreboard b,.scoreboard strong{font-size:17px;color:var(--navy)}
 .scoreboard i,.scoreboard small{grid-column:1/-1;font-size:14px}
 .scoreboard i{height:5px;border-radius:6px;display:block;background:#dae6e9}
-.scoreboard i i{background:#17847d}
-.scoreboard .urgent small:first-of-type{color:#a63b18;font-weight:700}
-.scoreboard button[aria-pressed=true]{border-color:#006e6b;box-shadow:inset 0 0 0 1px #006e6b;background:#e5f5f3}
+.scoreboard i i{background:#547caa}
+.scoreboard .urgent small:first-of-type{color:var(--warning);background:var(--warning-bg);font-weight:700;border-radius:4px;padding-inline:4px;justify-self:start}
+.scoreboard button[aria-pressed=true]{border-color:var(--selection);box-shadow:inset 0 0 0 1px var(--selection);background:var(--selected-bg)}
 .work-filter{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .work-filter button{min-height:33px;padding:6px 10px;font-size:13px}
 .departments.focused{grid-template-columns:1fr}
@@ -172,7 +172,7 @@ function page(offset){
 .entry{display:block;background:white;border:1px solid var(--line);border-radius:9px;margin:7px 0;padding:11px;color:var(--navy);font-size:14px;font-weight:400}
 a.entry:hover{border-color:var(--teal);text-decoration:none}
 .entry.locked{border-style:dashed;border-color:#bfcdd6;background:#f8fafc}
-.entry.late{background:#fff6ef;border-color:#efb294}
+.entry.late{background:white;border-color:#a8b7c9}
 .single .departments{display:block}
 .single .doclist{gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
 .single .entry{margin:0;height:100%}
@@ -184,13 +184,13 @@ a.entry:hover{border-color:var(--teal);text-decoration:none}
 .expanded .scoreboard b{font-size:19px}
 .spatial .overview-body{display:flex;flex-direction:column}
 .spatial-map{min-width:0;order:-1}
-.scoreboard strong span{font-size:12px;color:var(--grey);font-weight:500}
-.scoreboard .done-count{font-size:12px}
+.scoreboard strong span{font-size:13px;color:var(--grey);font-weight:500}
+.scoreboard .done-count{font-size:13px}
 .scoreboard .mobile-delay{display:none}
 .overview .basis{margin-top:10px}
 .matches{font-weight:650;color:var(--teal);margin:0 6px 0 auto}
 .section-link{display:flex;justify-content:space-between;gap:6px;align-items:center}
-.section-link span{font-size:12px;font-weight:500}
+.section-link span{font-size:13px;font-weight:500}
 .pager:empty{display:none}
 @container(min-width:940px){
   .overview-title{min-height:32px}
@@ -213,7 +213,7 @@ a.entry:hover{border-color:var(--teal);text-decoration:none}
   .scoreboard button{display:flex;flex-direction:column;align-items:center;padding:7px 1px;text-align:center}
   .scoreboard b,.scoreboard strong,.expanded .scoreboard b,.expanded .scoreboard strong{font-size:15px}
   .scoreboard strong span,.scoreboard small{display:none}
-  .scoreboard .mobile-delay{display:block;font-size:12px}
+  .scoreboard .mobile-delay{display:block;font-size:13px}
   .scoreboard .urgent .mobile-delay{color:#a83d17;font-weight:650}
   .scoreboard i{width:90%;height:4px}
   .scoreboard i i{max-width:100%}

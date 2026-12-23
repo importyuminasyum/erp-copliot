@@ -165,8 +165,8 @@ const model=computed(()=>{
   background:#effaf6;border-color:#3a9f8b;color:#165049;overflow-wrap:anywhere}
 .steps2d .fail{color:#962b27;background:#fff1ef;border-color:#e99288}
 .steps2d .simulated{border:1.5px dashed #bd8320;background:#fffaf0;color:#6e4708}
-.steps2d small,.steps2d span{font-size:12px;font-weight:550;color:inherit}
-.stage-mark{padding:3px 6px;border-radius:6px;color:#182f43;font-size:12px;line-height:1.45}
+.steps2d small,.steps2d span{font-size:13px;font-weight:550;color:inherit}
+.stage-mark{padding:3px 6px;border-radius:6px;color:#182f43;font-size:13px;line-height:1.45}
 .steps2d strong{font-size:clamp(13px,1.65cqw,17px)}
 .steps2d button:is(:hover,[aria-pressed=true]){box-shadow:0 0 0 2px currentColor}
 .steps2d i{position:relative;align-self:center;border-top:2px solid #048579;color:#048579}

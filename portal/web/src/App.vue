@@ -5,13 +5,16 @@ import NistFlow from './NistFlow.vue'
 import { useRouter } from 'vue-router'
 import { api, session, refresh, isERP } from './api'
 
-const menus=computed(()=>session.nist_only?
-  [['measurements','제조 실측'],['processes','가공 기록'],['reviews','검토 게시판'],['agent','AI 에이전트']]:
-  [['home','내 업무'],['flow','업무 흐름'],['agent','AI 에이전트'],['changes','변경 요청'],['measurements','제조 실측'],['reviews','검토 게시판'],['audit','운영 및 감사']]
-  .filter(([path])=>path==='audit'?session.user?.can_audit:(path!=='changes'||isERP())))
+const menus=computed(()=>[
+  ['home','내 업무','inbox'],['flow','업무 흐름','flow'],['agent','AI 에이전트','chat'],
+  ...(isERP() ? [['changes','요청·승인','check']] : []),
+  ['quality','품질 실측','table'],
+  ...(isERP() && session.user?.can_audit ? [['audit','운영·감사','clock']] : [])
+])
+const tabs=[['measurements','제조 실측'],['processes','가공 기록'],['reviews','검토 게시판']]
 const router=useRouter()
 const menu=ref()
-const icons={home:'inbox',flow:'flow',agent:'chat',changes:'check',measurements:'table',reviews:'document',audit:'clock'}
+const allowed=computed(()=>menus.value.some(([key])=>key===router.currentRoute.value.path.split('/')[1]))
 watchPostEffect(()=>{
   const path=router.currentRoute.value.path
   if(!path||!session.user||!menu.value)return
@@ -32,6 +35,7 @@ async function start(action, key) {
       await router.replace('/home')
     }
     await refresh()
+    if(session.user && !allowed.value) await router.replace("/home")
   } catch(e) {error.value=e.message}
   finally {busy.value=false;password.value=''}
 }
@@ -43,7 +47,7 @@ onMounted(()=>start())
     <div class="access" :class="{showcase:session.roles.length}">
       <div class="identity">
         <div class="brand"><i class="mark"></i> ERP Copilot</div>
-        <h2>{{session.nist_only?'제조 실측 검토':'문서와 생산 이력 추적'}}</h2>
+        <h2>{{session.nist_only?'NIST 공개 제조 실측 자료':'문서와 생산 이력 추적'}}</h2>
         <p>{{session.nist_only?'검사 데이터를 비교하고 동료와 검토 결과를 공유합니다.':'부서별 문서 진행 상황과 제품 이력을 확인하고, 에이전트에 관련 자료를 물어보세요.'}}</p>
         <svg viewBox="0 0 320 180" class="blueprint" aria-hidden="true">
           <g stroke="#53728b" fill="none"><path d="m0 89 160 80 160-80M2 45l158 79 158-79M160 0v180" stroke-dasharray="4 5"/>
@@ -79,17 +83,22 @@ onMounted(()=>start())
     <header class="mast">
       <div class="brand"><i class="mark"></i>ERP Copilot</div>
       <nav ref="menu" aria-label="주 메뉴">
-        <template v-if="session.nist_only">
-          <RouterLink :class="{on:['/home','/flow'].includes($route.path)&&$route.query.view!=='3d'}" to="/flow">전체 흐름</RouterLink>
-          <RouterLink :class="{on:$route.path==='/flow'&&$route.query.view==='3d'}" to="/flow?view=3d">3D 흐름</RouterLink>
-        </template>
-        <RouterLink v-for="[path,name] in menus" :key="path" :class="{on:$route.path.startsWith('/'+path),secondary:path==='measurements'&&!session.nist_only}" :to="'/'+path"><Icon v-if="icons[path]" :name="icons[path]"/>{{name}}</RouterLink>
+        <RouterLink v-for="[path,name,icon] in menus" :key="path" :class="{on:$route.path.startsWith('/'+path)}"
+          :to="'/'+path"><Icon :name="icon"/>{{name}}</RouterLink>
       </nav>
       <div class="account"><Icon name="user"/><span>{{session.user.name}}</span><button :disabled="busy" @click="start('logout')">로그아웃</button></div>
     </header>
     <main class="page">
       <p v-if="error" role="alert">{{error}}</p>
-      <NistFlow v-if="session.nist_only && ['/home','/flow','/changes','/audit'].includes($route.path)"/>
+      <div v-if="$route.meta.quality" class="quality-navigation">
+        <h1>품질 실측</h1>
+        <div class="quality-tabs" role="group" aria-label="품질 실측 메뉴">
+          <RouterLink v-for="[path,name] in tabs" :key="path" :to="'/quality/'+path"
+            :aria-current="$route.meta.quality===path?'page':null">{{name}}</RouterLink>
+        </div>
+      </div>
+      <p v-if="!allowed" class="tip">현재 계정에서 사용할 수 없는 메뉴입니다. <RouterLink to="/home">내 업무로 이동</RouterLink></p>
+      <NistFlow v-else-if="session.nist_only && $route.path==='/flow'"/>
       <RouterView v-else :key="$route.fullPath"/>
     </main>
   </template>

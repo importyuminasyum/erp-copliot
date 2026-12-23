@@ -1,5 +1,6 @@
 <script setup>
 import {computed,reactive,ref,watch} from 'vue'
+import {vCaptions} from './spaceCaptions'
 import ProcessSpace from './ProcessSpace.vue'
 import DepartmentSpace from './DepartmentSpace.vue'
 import {center} from '../../../frontend/src/spaceModel.ts'
@@ -9,9 +10,11 @@ import {labelWires} from '../../../frontend/src/spaceWires.ts'
 const props=defineProps({board:Boolean,process:Array,model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String,linearPath:Boolean,presenting:Boolean})
 const emit=defineEmits(['pick'])
 const view=reactive({...home})
+const hovered=ref(null)
 const search=ref(''), filter=ref(''), pan=ref(false)
 const aligned=ref(props.board||!!props.process)
 watch(()=>props.model.zones, zones=>{
+  hovered.value=null
   if(filter.value&&!zones.some(zone=>zone.key===filter.value))filter.value=''
 })
 const W=1080,H=props.linearPath?510:720
@@ -30,7 +33,7 @@ const scene=computed(()=>{
   const {zones,edges}=props.model
   const layout=arrangeLabels(zones,cam,W,H,false,view.zoom<=1&&!view.dx&&!view.dy)
   const route=layout&&labelWires(layout)
-  const floors=zones.map(z=>({...z,poly:cam.box({...center(z.key),y:-18},192,18),p:cam.project(center(z.key))}))
+  const floors=zones.map(z=>({...z,poly:cam.box({...center(z.key),y:-18},169,12),p:cam.project(center(z.key))}))
     .sort((a,b)=>a.p.depth-b.p.depth)
   const heads=layout?.headers||floors.map(z=>({z,x:z.p.x,y:z.p.y-75}))
   const nodes=floors.flatMap(z=>z.blocks.map(b=>{
@@ -39,8 +42,7 @@ const scene=computed(()=>{
     const side=label?.side||Math.max(12,b.size*cam.scale)
     const box=cam.box(b,side/cam.scale,side/cam.scale,p)
     const text=label?.text||caption(b,z.blocks,false)
-    const width=label?.width||Math.min(160,Math.max(64,text.length*11))
-    return {...b,p,box,side,text,width,fill:b.status==='issue'||b.late?'#ff686d':b.status==='attention'?'#ffba56':b.kind==='doc'?'#50e4b4':'#65bcff'}
+    return {...b,p,box,side,text,fill:b.status==='issue'||b.late?'#bf4e53':b.status==='attention'?'#ba7419':b.kind==='doc'?'#15806f':'#3977bf'}
   })).sort((a,b)=>a.p.depth-b.p.depth)
   const byId=new Map(nodes.map(b=>[b.id,b]))
   const rising=new Set()
@@ -75,7 +77,7 @@ function lit(e){
   return visible(scene.value.byId.get(e.source))&&visible(scene.value.byId.get(e.target))
 }
 function zoom(k){view.zoom=Math.max(.5,Math.min(3,view.zoom*k))}
-function reset(){Object.assign(view,home);filter.value=search.value='';pan.value=false}
+function reset(){hovered.value=null;Object.assign(view,home);filter.value=search.value='';pan.value=false}
 let start=null
 function begin(e){
   if(e.target.closest('[role=button]'))return
@@ -93,7 +95,7 @@ function move(e){
   <div class="space-tools">
     <input type="search" v-model="search" aria-label="3D 검색" :placeholder="searchHint||(legend?'부품·검사·파일 검색':'문서·품번·고객 검색')">
     <select aria-label="3D 영역" v-model="filter"><option value="">전체 영역</option><option v-for="z in model.zones" :key="z.key" :value="z.key">{{z.title}}{{linearPath?' · '+z.detail:''}}</option></select>
-    <button v-if="board||process" @click="aligned=!aligned">{{aligned?'자유 회전':board?'부서별 정렬':'순서대로 보기'}}</button>
+    <button v-if="board||process" @click="aligned=!aligned;hovered=null">{{aligned?'자유 회전':board?'부서별 정렬':'순서대로 보기'}}</button>
     <template v-if="!aligned">
     <button :aria-pressed="pan" @click="pan=!pan">{{pan?'이동 중':'회전 중'}}</button>
     <button aria-label="3D 확대" @click="zoom(1.2)">＋</button><button aria-label="3D 축소" @click="zoom(1/1.2)">－</button>
@@ -103,37 +105,37 @@ function move(e){
   </div>
   <ProcessSpace v-if="aligned&&process" :steps="process" :model="model" :active="active" :marks="marks" :visible="visible" @pick="emit('pick',$event)"/>
   <DepartmentSpace v-else-if="aligned" :model="model" :visible="visible" @pick="emit('pick',$event)"/>
-  <svg v-else class="world" :viewBox="framed?'-18 60 1150 466':'0 0 '+W+' '+H" aria-label="3D 업무 흐름" @pointerdown="begin" @pointermove="move"
+  <svg v-else v-captions class="world free-view" :viewBox="framed?'-18 60 1150 466':'0 0 '+W+' '+H" aria-label="3D 업무 흐름" @pointerdown="begin" @pointermove="move"
     @lostpointercapture="start=null" @wheel.prevent="zoom($event.deltaY>0?.91:1.1)">
-    <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="48" height="24"><path d="M0 12L24 0 48 12 24 24Z" stroke="#213b53" stroke-width=".6" fill="none"/></pattern></defs>
+    <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="48" height="24"><path d="M0 12L24 0 48 12 24 24Z" stroke="#d1ddee" stroke-width=".6" fill="none"/></pattern></defs>
     <rect x="-70" y="-50" width="1250" height="880" fill="url(#grid)"/>
-    <g v-for="z in scene.floors" :key="z.key" :fill="z.color" :stroke="z.color" fill-opacity=".11">
+    <g v-for="z in scene.floors" :key="z.key" :fill="z.color" :stroke="z.color" fill-opacity=".09" stroke-opacity=".74">
       <polygon :points="z.poly.left"/><polygon :points="z.poly.right"/><polygon :points="z.poly.top"/>
     </g>
     <g v-for="(e,i) in scene.lines" :key="i" :opacity="lit(e)?1:.11"
-      :stroke="e.kind==='trace'?'#66e5ff':e.kind==='weak'?'#f9c26c':'#a2b7cf'">
+      :stroke="e.kind==='trace'?'#1b55a5':e.kind==='weak'?'#856228':'#677f95'">
       <path :d="e.d" fill="none" :stroke-width="linearPath||e.kind==='trace'?3:1.45" :stroke-dasharray="e.kind==='weak'?'5 6':null"/>
       <path v-if="e.arrow" d="M-5 -4L2 0 -5 4" :transform="e.transform" stroke-width="2" fill="none"/>
     </g>
-    <g v-for="{z,x,y} in scene.heads" :key="z.key" :transform="'translate('+x+' '+y+')'">
-      <rect x="-74" :y="z.handoff?-22:-14" width="148" :height="z.handoff?44:27" rx="7" fill="#0d2137" :stroke="z.handoff?.color||z.color"/>
-      <text v-if="z.handoff" text-anchor="middle" y="15" font-size="14" font-weight="700" :fill="z.handoff.color">{{z.handoff.text}}</text>
-      <text text-anchor="middle" :y="z.handoff?-3:5" :font-size="framed?17:14" font-weight="700" :fill="z.color">{{z.title}} · {{z.detail}}</text>
+    <g data-caption="2" v-for="{z,x,y} in scene.heads" :key="z.key" :transform="'translate('+x+' '+y+')'">
+      <rect rx="5" fill="#fdfefe" :stroke="z.color"/>
+      <text v-if="z.handoff" text-anchor="middle" dy="1.1em" font-weight="700" fill="#634a22">{{z.handoff.text}}</text>
+      <text text-anchor="middle" :dy="z.handoff?'-0.2em':'0.36em'" font-weight="700" fill="#193958">{{z.title}} · {{z.detail}}</text>
     </g>
     <g v-for="n in scene.nodes" :key="n.id" :data-node="n.id" :opacity="visible(n)?1:.19" :aria-label="n.title+' '+n.detail"
       :role="n.locked?'img':'button'" :tabindex="n.locked?null:0" :aria-disabled="!!n.locked"
+      @pointerenter="hovered=n" @pointerleave="hovered=null" @focus="hovered=n" @blur="hovered=null"
       @click="!n.locked&&emit('pick',n)" @keydown.enter="!n.locked&&emit('pick',n)" @keydown.space.prevent="!n.locked&&emit('pick',n)">
-      <circle v-if="marks?.includes(n.id)" :cx="n.p.x" :cy="n.p.y" :r="n.side*.84" fill="none" stroke="#ffce69" stroke-width="3"/>
+      <circle v-if="marks?.includes(n.id)" :cx="n.p.x" :cy="n.p.y" :r="n.side*.84" fill="none" stroke="#483c96" stroke-width="3"/>
       <title>{{n.dept}} · {{n.title}} · {{n.detail}}</title>
-      <g :fill="n.fill"><polygon :points="n.box.left" opacity=".8"/><polygon :points="n.box.right" opacity=".62"/><polygon :points="n.box.top"/></g>
-      <g :transform="'translate('+(n.p.x+n.side*.72)+' '+n.p.y+')'">
-        <rect y="-12" height="24" rx="4" :width="n.width*(framed?1.21:1)+4" fill="#0a1a2d"
-          :stroke="n.id===active||n.id===pinned||marks?.includes(n.id)?'#ffdf8c':'transparent'"/>
-        <text x="4" y="5" :font-size="framed?17:14" :font-weight="framed?600:500" fill="white">{{n.text.includes(' ECN-')?n.text.split(' ').at(-1):n.text.length>19?n.text.slice(0,18)+'…':n.text}}</text>
+      <g data-cube :fill="n.fill"><polygon :points="n.box.left" opacity=".8"/><polygon :points="n.box.right" opacity=".62"/><polygon :points="n.box.top"/></g>
+      <g :data-caption="n.id===active||n.id===pinned||marks?.includes(n.id)?0:visible(n)?1:3" :transform="'translate('+(n.p.x+n.side*.86+6)+' '+n.p.y+')'">
+        <rect rx="4" fill="white" :stroke="n.id===active||n.id===pinned||marks?.includes(n.id)?'#483c96':'#c6d5e4'"/>
+        <text x="2" dy="0.34em" font-weight="600" fill="#163958">{{n.text.includes(' ECN-')?n.text.split(' ').at(-1):n.text.length>19?n.text.slice(0,18)+'…':n.text}}</text>
       </g>
     </g>
   </svg>
-  <p v-if="!aligned" class="muted">드래그로 회전 · Shift로 이동 · 휠로 확대</p>
+  <p v-if="!aligned" class="muted">{{hovered?[hovered.dept,hovered.title,hovered.detail].filter(Boolean).join(' · '):'드래그로 회전 · Shift로 이동 · 휠로 확대 · 큐브에 마우스를 올리면 상세 표시'}}</p>
   <div v-if="process" class="legend"><span>확인</span><span hidden></span><span>추가 확인</span><span>검토 필요</span></div>
   <div v-else-if="legend" class="legend"><span v-for="label in legend" :key="label">{{label}}</span></div>
   <div v-else class="legend"><span>문서</span><span>제품·거래처</span><span>검토</span><span>이상·지연</span></div>
@@ -142,10 +144,13 @@ function move(e){
 .space-tools,.legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .space-tools>*{min-height:34px;padding:6px 10px;font-size:13px}
 .space-tools input{flex:1;min-width:112px}
-.world{background:#0b1a2e;width:100%;display:block;touch-action:none;cursor:grab;border-radius:12px}
+.world{background:#f6f9fd;border:1px solid #d5dfeb;width:100%;display:block;touch-action:none;cursor:grab;border-radius:12px}
 .world [role=button]{cursor:pointer}
-.world [role=button]:hover rect,.world [role=button]:focus-visible rect{stroke:white;stroke-width:2}
+.world [role=button]:hover rect,.world [role=button]:focus-visible rect{stroke:#483c96;stroke-width:2}
+.free-view [data-caption] text{font-size:var(--caption,14px)}
+.free-view [data-caption="2"]{pointer-events:none}
+.free-view [data-node]:is(:hover,:focus-visible) [data-cube]{stroke:#483c96;stroke-width:2}
 .legend{gap:14px;font-size:13px}
-.legend span:before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px;background:#26af88}
-.legend span:nth-child(2):before{background:#55b3ff}.legend span:nth-child(3):before{background:#ffba56}.legend span:nth-child(4):before{background:#ff686d}
+.legend span:before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px;background:#15806f}
+.legend span:nth-child(2):before{background:#3977bf}.legend span:nth-child(3):before{background:#ba7419}.legend span:nth-child(4):before{background:#bf4e53}
 </style>

@@ -26,7 +26,7 @@ defineEmits(['ask'])
           <td><b>{{r.stock?r.item:r.number}}</b><small v-if="r.stock">ERP {{r.number}}</small></td>
           <td>{{r.detail||'—'}}</td>
           <td class="date"><span>{{result.date_label}} </span>{{r.date||'미확인'}}<small v-if="r.due">기한 {{r.due}}</small></td>
-          <td><b :class="{warn:r.days||r.status==='불합격'}">{{r.status}} {{r.days?' · '+r.days+'일 경과':''}}</b><small v-if="r.action">{{r.action}}</small></td>
+          <td><b class="badge" :class="{warning:r.days,bad:r.status==='불합격'}">{{r.status||'확인 불가'}} {{r.days?' · '+r.days+'일 경과':''}}</b><small v-if="r.action">{{r.action}}</small></td>
           <td>
             <small v-if="r.locked">목록만</small>
             <RouterLink v-else-if="r.team" :to="link(r)">업무 흐름 →</RouterLink>
@@ -60,6 +60,6 @@ td svg{height:15px}
   td:first-child{font-size:15px}.erp-record td:nth-child(2){grid-column:1/-1}
   td:last-child{grid-area:1/2;text-align:right}.date span{display:inline}.date{white-space:normal;color:var(--grey)}
   .erp-record td:nth-child(4){text-align:right}.bom td:nth-child(3){text-align:right}.bom .date{grid-column:1/-1}
-  .bom .date:before{content:"수정일 "}.date small{font-size:12px}
+  .bom .date:before{content:"수정일 "}.date small{font-size:13px}
 }
 </style>

@@ -54,10 +54,10 @@ function destination(row,extra={}){
 
 <template>
   <div class="heading nist-title">
-    <div class="line"><h1>전체 흐름</h1><small>NIST · 공개 제조 실측</small></div>
+    <div class="line"><h1>업무 흐름{{dim==='3D'?' · 3D 개요':''}}</h1><small>NIST 공개 제조 실측 자료{{dim==='3D'?' · 2D와 같은 자료':''}}</small></div>
     <div class="line" aria-label="보기 방식">
-      <RouterLink class="button" :class="{primary:dim==='2D'}" to="/flow">2D 보기</RouterLink>
-      <RouterLink class="button" :class="{primary:dim==='3D'}" to="/flow?view=3d">3D 보기</RouterLink>
+      <RouterLink class="button" :class="{primary:dim==='2D'}" :to="{path:'/flow',query:{...route.query,view:'2d'}}">2D 보기</RouterLink>
+      <RouterLink class="button" :class="{primary:dim==='3D'}" :to="{path:'/flow',query:{...route.query,view:'3d'}}">3D 보기</RouterLink>
     </div>
   </div>
   <ProductSearch :dim="dim" @active="productActive=$event"/>
@@ -125,7 +125,7 @@ function destination(row,extra={}){
 .strip a{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#d5e7f5;padding:0 24px;border-right:1px solid #385166;flex-wrap:wrap}
 .strip a:last-child{border:0}
 .strip b{font-size:26px;color:white}
-.strip a:nth-child(2) b{color:#ffaea4}.strip a:nth-child(3) b{color:#ffd881}
+
 .board{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(285px,1fr);gap:18px;align-items:start}
 .branches{display:grid;grid-template-columns:minmax(130px,30%) minmax(0,1fr);align-items:center;gap:40px;padding:14px 0;border-top:1px solid var(--line)}
 .branches:last-child{padding-bottom:0}
@@ -137,15 +137,15 @@ function destination(row,extra={}){
 .files button:last-child:before{transform:translateY(-2px)}
 .part:after{left:100%}
 .branches button{position:relative;min-height:48px;text-align:left;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.branches button[aria-pressed=true]{border-color:#008980;box-shadow:0 0 0 1px #008980;background:#e6f6f3}
+.branches button[aria-pressed=true]{border-color:var(--selection);box-shadow:0 0 0 1px var(--selection);background:var(--selected-bg)}
 .part{background:#eff6fa;flex-direction:column;align-items:flex-start;padding:15px}
 .part strong{font-size:19px}
 .files small{display:inline-block;margin-left:6px}
 .counts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.check{font-size:12px;color:#815008;border-radius:5px;padding:4px 7px;background:#fff1ce}
+.check{font-size:13px;color:#815008;border-radius:5px;padding:4px 7px;background:#fff1ce}
 .ask{width:100%}.actions{display:grid;gap:9px;margin-top:14px}
 .detail{border-top:3px solid var(--teal)}
 .detail button{padding:4px 10px;min-height:30px}
 @media(max-width:950px){.board{grid-template-columns:1fr}.strip a{padding:0 14px}.strip b{font-size:20px}}
-@media(max-width:650px){.strip{grid-template-columns:repeat(2,1fr);gap:8px 0}.strip a{font-size:12px}.strip a:nth-child(2){border:0}.branches{grid-template-columns:29% 1fr;gap:24px}.branches button{padding:8px}.files small{font-size:12px}.files:before{left:-12px}.files button:before,.part:after{width:12px}.part strong{font-size:15px}.part small{font-size:12px}}
+@media(max-width:650px){.strip{grid-template-columns:repeat(2,1fr);gap:8px 0}.strip a{font-size:13px}.strip a:nth-child(2){border:0}.branches{grid-template-columns:29% 1fr;gap:24px}.branches button{padding:8px}.files small{font-size:13px}.files:before{left:-12px}.files button:before,.part:after{width:12px}.part strong{font-size:15px}.part small{font-size:13px}}
 </style>

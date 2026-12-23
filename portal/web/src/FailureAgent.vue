@@ -74,7 +74,7 @@ async function ask(){
 .finding{background:#eff9f6;border:1px solid #c6e9df;color:#163d3a}
 .scenario{background:#fff8e9;border:1px solid #f1ddb1;color:#553b1b}
 .scenario small{color:#734c1c}
-.head span{background:#d4f0e7;color:#065e52;padding:3px 7px;border-radius:6px;font-size:12px;font-weight:700}
+.head span{background:#d4f0e7;color:#065e52;padding:3px 7px;border-radius:6px;font-size:13px;font-weight:700}
 .scenario .head span{background:#ffe8bb;color:#754900}
 .focus{margin-left:auto;min-height:25px;padding:0;background:none;color:inherit;border:0;font-size:13px}
 .focus:hover{text-decoration:underline}

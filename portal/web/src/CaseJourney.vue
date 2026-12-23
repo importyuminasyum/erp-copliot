@@ -82,7 +82,7 @@ function pick(id){emit('pick',id===stage?'':id)}
 .journey :is(.route2d,.references) button{text-align:left;display:grid;grid-template-columns:1fr auto;gap:5px;position:relative;
   border:1px solid #adc8ee;background:#f4f8ff;color:#18598e;padding:11px 12px;font-size:14px}
 .journey button b{grid-column:1/-1;color:#132e4b;font-size:15px}
-.route2d small{font-size:12px;color:#28659b}
+.route2d small{font-size:13px;color:#28659b}
 .route2d button:nth-child(4){grid-column:3;grid-row:2}
 .route2d button:nth-child(5){grid-column:2;grid-row:2}
 .route2d button:nth-child(6){grid-column:1;grid-row:2}
@@ -106,7 +106,7 @@ td,th{padding:7px 5px}
 @container (max-width:565px){
   .route2d{grid-template-columns:1fr;gap:12px}
   .journey .route2d button:nth-child(n){grid-row:auto;grid-column:auto;display:flex;flex-wrap:wrap;padding:8px}
-  .route2d button:nth-child(n):after{content:'↓';top:100%;left:48%;font-size:11px}
+  .route2d button:nth-child(n):after{content:'↓';top:100%;left:48%;font-size:13px}
   .route2d button b{font-size:13px;margin-left:auto}
   .journey .references,.journey .references.connected{grid-template-columns:1fr;gap:8px}
   .connected button:nth-child(n){grid-row:auto;grid-column:auto}

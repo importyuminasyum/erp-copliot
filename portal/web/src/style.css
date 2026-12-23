@@ -6,10 +6,16 @@
  src:url('pretendard/dist/web/variable/woff2/PretendardVariable.woff2') format('woff2');
 }
 *{box-sizing:border-box}
-:root{font:15px/1.52 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#192e43;background:#f7f8f9;--line:#dbe1e6;--navy:#122c43;--teal:#006b63;--grey:#506478}
+:root{font:15px/1.52 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#192e43;background:#f7f8f9;--line:#dbe1e6;--navy:#122c43;--grey:#475b70;
+ --action:#194fbe;--action-hover:#123b90;--link:#154f9b;
+ --selection:#483c96;--selected-bg:#efedff;--category:#455871;--category-bg:#eef2f7;
+ --normal:#116548;--normal-bg:#e4f5ef;--caution:#765007;--caution-bg:#fff4d6;
+ --warning:#8a3c08;--warning-bg:#fff0e4;--error:#a12234;--error-bg:#fce9ed;
+ --teal:var(--selection);
+}
 body{font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.2px}
 body,h1,h2,p{margin:0}
-a{color:#00696b;text-decoration:none;font-weight:650}
+a{color:var(--link);text-decoration:none;font-weight:650}
 a:hover{text-decoration:underline;text-underline-offset:4px}
 h1{font-size:clamp(24px,2vw,29px);line-height:1.28;letter-spacing:-1.3px}
 h2{font-size:19px;letter-spacing:-.5px}
@@ -18,9 +24,9 @@ small,.muted,.line>span{font-size:14px;color:var(--grey)}
 small{display:block;line-height:1.55;font-weight:400}
 button,input,select,textarea,.button{font:inherit;border:1px solid #c5d4df;border-radius:4px;min-height:38px;padding:8px 13px;color:inherit;background:white;max-width:100%;min-width:0}
 button,.button{display:inline-flex;gap:7px;align-items:center;justify-content:center;color:#21425b;font-weight:650;font-size:14px;cursor:pointer;line-height:1.4}
-button:hover,.button:hover,button.active{background:#edfafa;color:#075f5d;border-color:#138882;text-decoration:none}
-button.primary,.button.primary{background:var(--teal);color:white;border-color:transparent}
-button.primary:hover,.button.primary:hover{background:#07514f}
+button:hover,.button:hover,button.active{background:#eff4fc;color:var(--link);border-color:#7897c4;text-decoration:none}
+button.primary,.button.primary{background:var(--action);color:white;border-color:transparent}
+button.primary:hover,.button.primary:hover{background:var(--action-hover)}
 button:disabled{opacity:.6;cursor:not-allowed}
 :focus-visible{outline:3px solid #399ee7;outline-offset:3px}
 label{display:grid;gap:6px;font-weight:600;color:#2e4961}
@@ -52,9 +58,9 @@ nav,.account,.tabs,.filters,.line,.pager,.heading{display:flex;gap:10px;align-it
 nav{gap:clamp(16px,1.8vw,28px)}
 nav a{font-size:15px;font-weight:550;color:#d0deeb;line-height:51px;border-bottom:3px solid transparent;white-space:nowrap}
 nav a{display:inline-flex;align-items:center;gap:6px;position:relative}
-nav a.on .ui-icon{color:#70e4cf}
+nav a .ui-icon{width:18px;height:18px;flex:none}nav a.on .ui-icon{color:#bdd7ff}
 nav a.secondary:before{content:"";height:17px;position:absolute;left:clamp(-14px,-.9vw,-8px);border-left:1px solid #456078}
-nav a.on{color:#fff;border-color:#51d7c7}
+nav a.on{color:#fff;border-color:#94baff}
 .account{margin-left:auto;color:#dbeef9;font-size:14px}
 .account button{font-size:13px;background:none;color:white;border-color:#587287;min-height:33px;padding:6px 10px}
 .page{max-width:1400px;margin:auto;padding:26px max(3%,calc((100% - 1320px)/2)) 48px}
@@ -65,14 +71,17 @@ nav a.on{color:#fff;border-color:#51d7c7}
 .heading,.line{justify-content:space-between}
 .heading{margin-bottom:18px}
 .heading .eyebrow{margin-top:0}
-.eyebrow{color:var(--teal);font-weight:750;font-size:13px;letter-spacing:.2px;margin-bottom:6px}
+.eyebrow{color:var(--category);font-weight:750;font-size:13px;letter-spacing:.2px;margin-bottom:6px}
 .card,.feature{border:1px solid var(--line);border-radius:5px;background:white;padding:20px;margin-bottom:18px;min-width:0;overflow-wrap:anywhere}
 .cols>.card{align-self:stretch}
 .card h2+*,.card>.line+*,.filters+.filters,.tabs+.filters,.card .stack,.answer,.card>h2{margin-top:14px}
 .card>h2:first-child{margin-top:0}
 .count{font-size:15px;color:var(--teal);margin-left:6px}
-.badge,.line .badge{font-size:13px;font-weight:650;display:inline-block;color:#09695e;background:#dcf5ee;border-radius:6px;padding:4px 9px}
-.badge.bad{color:#b32d36;background:#ffebeb}
+.badge,.line .badge{font-size:13px;font-weight:650;display:inline-block;color:var(--category);background:var(--category-bg);border-radius:6px;padding:4px 9px}
+.badge.good{color:var(--normal);background:var(--normal-bg)}
+.badge.caution{color:var(--caution);background:var(--caution-bg)}
+.badge.warning{color:var(--warning);background:var(--warning-bg)}
+.badge.bad{color:var(--error);background:var(--error-bg)}
 .task{display:block;border-top:1px solid var(--line);padding:16px 0;font-weight:400;color:#2a4359}
 .task:hover{text-decoration:none}
 a.task:hover{background:#f3fafb}
@@ -89,7 +98,7 @@ em{font-style:normal;font-weight:650;color:var(--teal);font-size:14px}
 .numbers>*{border-left:1px solid #839fb955;padding-left:18px}
 .numbers>:first-child{border:none;padding-left:0}
 .numbers strong{display:block;line-height:1.25;font-size:21px;letter-spacing:-.7px;margin-top:4px;overflow-wrap:anywhere}
-.tip,.hint,[role=alert]{padding:12px 16px;border-radius:10px;background:#e1efef;color:#175c59;margin:12px 0;font-size:14px}
+.tip,.hint,[role=alert]{padding:12px 16px;border-radius:10px;background:var(--category-bg);color:var(--category);margin:12px 0;font-size:14px}
 .hint{background:#fff1db;color:#854212}
 [role=alert]{background:#ffeded;color:#93292c}
 .warn{color:#b5381a;font-weight:700}
@@ -120,8 +129,8 @@ dd{margin:0;overflow-wrap:anywhere}
 .trace{width:100%;background:#0e2033;border-radius:12px;display:block;margin:16px 0}
 .trace g{cursor:pointer}
 .trace g:hover rect{stroke:white;stroke-width:2}
-@media(max-width:1270px){nav a .ui-icon{display:none}}
-@media(max-width:1080px){
+
+@media(max-width:1160px){
  .mast{flex-wrap:wrap;gap:0;padding:13px 18px 0}
  nav{width:100%;order:3;gap:18px;overflow:auto;flex-wrap:nowrap}
  nav a{scroll-margin-inline:10px}
@@ -133,7 +142,7 @@ dd{margin:0;overflow-wrap:anywhere}
  .card,.feature{padding:17px}
  .numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
  .numbers>:nth-child(odd){border:0;padding-left:0}
- .account span{font-size:12px}
+ .account span{font-size:13px}
  @media(max-width:475px){.mast{padding:10px 12px 0}.brand{font-size:17px;gap:7px}.account{gap:6px}.account button{padding:5px 7px}nav{gap:13px}nav a{font-size:13px;line-height:44px}}
  @media(max-width:354px){.account span{display:none}}
  .steps button{min-width:168px}
@@ -153,4 +162,31 @@ dd{margin:0;overflow-wrap:anywhere}
   .mast nav a.on{background:#203e56}
   .mast nav a.secondary:before{display:none}
   .mast nav a:nth-child(7){grid-column:1/-1}
+}
+
+/* Screen controls share a role palette across ERP and NIST. */
+.mast nav a.on{background:linear-gradient(0deg,#ffffff0c,transparent)}
+.mast nav a{padding-inline:3px}
+.page :where(button,.button).primary:not(:disabled){background:var(--action);color:white;border-color:var(--action)}
+.page :where(button,.button).primary:not(:disabled):hover{background:var(--action-hover)}
+main.page :is(.depart-links,.view-switch,.nist-title,.tabs,.work-filter) :is([aria-pressed=true],.primary):not(:disabled){
+  color:var(--selection);background:var(--selected-bg);border-color:#b3abe8
+}
+.page :is(.tip,.hint) a{color:var(--link)}
+.page .basis summary,.page :is(.tip,.hint) details summary{cursor:pointer}
+input::placeholder,textarea::placeholder{color:#586a7c;opacity:1}
+.quality-navigation{display:flex;align-items:center;gap:32px;margin-bottom:20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.quality-navigation h1{font-size:24px;padding-bottom:8px}
+.quality-tabs{display:flex;align-items:center;gap:24px}
+.quality-tabs a{padding:10px 3px 14px;border-bottom:3px solid transparent;color:var(--grey)}
+.quality-tabs a[aria-current]{border-color:var(--selection);color:var(--selection)}
+.quality-navigation~.heading{margin-bottom:12px}
+.quality-navigation~.heading h2{font-size:18px}
+.quality-navigation~.heading small{font-size:13px}
+.scroll td,.scroll th{font-variant-numeric:tabular-nums}
+.scroll :is(td,th).numeric{text-align:right}
+@media(max-width:700px){
+ .quality-navigation{gap:0;display:block}
+ .quality-tabs{gap:14px}.quality-tabs a{font-size:14px;padding-block:7px}
+ .mast nav a .ui-icon{display:none}
 }

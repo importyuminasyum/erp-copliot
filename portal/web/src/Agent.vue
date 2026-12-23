@@ -7,7 +7,7 @@ import SplitPanel from './SplitPanel.vue'
 import {api,isERP,useLoad,session} from './api'
 
 const route=useRoute()
-const initial=route.query.today?'오늘 할 일':({ecr:'JM-3 ECR부터 출하 고객까지',late:'부서별 지연 현황',requests:'변경 요청 현황',review:'재검사·출하 보류 요청'})[route.query.work]
+const initial=route.query.today?'오늘 할 일':({ecr:session.mode==='showcase'?'JM-3 ECR부터 출하 고객까지':'',late:'부서별 지연 현황',requests:'변경 요청 현황',review:'재검사·출하 보류 요청'})[route.query.work]
 const side=ref(''),drawing=ref(null),thread=ref(0),busy=ref(false),panel=ref()
 const {data:history,pending,error,run}=useLoad()
 function refresh(){
@@ -67,4 +67,28 @@ function show(name,row){
 .assistant :deep(.primary-pane){position:static;max-height:none;overflow:visible}
 .single:has(.reading) .heading{display:none}
 .single:has(.reading) :deep(.resizable){margin-top:0}
+</style>
+
+<style>
+/* Reserve the composer and scroll only messages. Expanded answers and conversion
+   still use normal document scrolling. */
+#app:has(.assistant .conversation:not(.reading)):not(:has(.assistant .convert)){
+  height:100dvh;min-height:520px;display:flex;flex-direction:column
+}
+#app:has(.assistant .conversation:not(.reading)):not(:has(.assistant .convert)) .page{
+  flex:1;min-height:0;width:100%;padding-bottom:12px
+}
+.page .assistant:has(.conversation:not(.reading)):not(:has(.convert)){
+  height:100%;display:flex;flex-direction:column;min-height:0
+}
+.page .assistant:has(.conversation:not(.reading)):not(:has(.convert)) .resizable{
+  margin:0;min-height:0;flex:1;grid-template-rows:minmax(0,1fr)
+}
+.assistant .primary-pane:has(.conversation:not(.reading)):not(:has(.convert)){height:100%}
+@media(min-width:791px){
+  .assistant:not(.single) .side-pane{max-height:100%;overflow:auto}
+}
+@media(max-width:790px){
+  .page .assistant:not(.single) .resizable{overflow:auto}
+}
 </style>

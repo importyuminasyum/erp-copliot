@@ -21,6 +21,7 @@ const groups=session.nist_only?[
 <template>
   <div class="intro">
     <section class="queries" aria-label="업무별 질문">
+      <h2>질문 예시</h2>
       <div class="categories" role="group" aria-label="질문 분류">
         <button v-for="([label],i) in groups" :key="label" :aria-pressed="i===selected" @click="selected=i">{{label}}</button>
       </div>
@@ -46,19 +47,23 @@ const groups=session.nist_only?[
 </template>
 
 <style scoped>
-.intro{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(260px,1fr);gap:36px;margin:18px 0 0}
+.intro{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(260px,1fr);gap:30px;margin:2px 0 0}
+.queries h2,.shortcuts h2{font-size:17px;font-weight:700;margin:0}
+.queries h2{padding-top:10px}
+.shortcuts{background:#f5f7fb;padding:0 16px 10px;border-radius:6px;align-self:start}
+.shortcuts h2{border:none}
 .categories,.shortcuts h2{display:flex;min-height:47px;align-items:stretch;margin:0;border-bottom:1px solid #acbac6;gap:clamp(12px,1.8vw,28px);flex-wrap:wrap}
 .shortcuts h2{align-items:center;font-size:16px}
 .intro button,.shortcuts a{font-size:15px;font-weight:510;text-align:left;border:0;background:none;border-radius:0;padding:0;line-height:1.45;color:#1a3247}
 .categories button{font-weight:550;color:#546577;position:relative;font-size:14px}
-.categories button[aria-pressed=true]{color:var(--teal);font-weight:710}
+.categories button[aria-pressed=true]{color:var(--selection);font-weight:710}
 .categories button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;width:100%;height:3px;background:var(--teal)}
 .prompts{display:grid;grid-template-columns:1fr 1fr;column-gap:26px}
 .prompts button,.shortcuts button,.shortcuts a{width:100%;min-height:49px;display:flex;gap:11px;align-items:center;justify-content:start;border-bottom:1px solid var(--line);padding:8px 4px}
 .prompts button{min-height:49px}
 .shortcuts svg:first-child{color:var(--teal)}
 .intro svg:last-child{margin-left:auto;color:#6d8090;width:16px}
-.intro :is(button,a):hover{color:var(--teal);background:#edf4f5;text-decoration:none}
+.intro :is(button,a):hover{color:var(--link);background:#eff5ff;text-decoration:none}
 @container(max-width:900px){.intro{grid-template-columns:1fr;gap:20px}.categories{gap:0 18px}}
 @container(max-width:570px){
   .intro{margin-top:4px}.categories{gap:0 6px;justify-content:space-between;margin-bottom:4px}

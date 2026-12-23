@@ -20,17 +20,20 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="heading"><div><p class="eyebrow">NIST · 동료와 의견 공유</p><h1>검토 게시판</h1></div>
-    <RouterLink :to="id?'/reviews':'/measurements'">{{id?'전체 글':'검사 기록에서 글 쓰기 →'}}</RouterLink></div>
+  <div class="heading"><h2>검토 게시판</h2>
+    <RouterLink v-if="id" to="/reviews">전체 글</RouterLink>
+    <RouterLink v-else-if="data?.count" to="/measurements">검사 기록에서 글 쓰기 →</RouterLink></div>
   <p v-if="error" role="alert">{{error}}</p><p v-if="pending">불러오는 중…</p>
   <section v-if="data&&!id" class="card">
     <div class="line"><h2>검토 글 {{data.count}}건</h2><RouterLink :to="route.query.open?'/reviews':'/reviews?open=1'">{{route.query.open?'전체 보기':'미해결만 보기'}}</RouterLink></div>
-    <p v-if="!data.count" class="muted">표시할 글이 없습니다. 측정 기록을 열고 동료에게 검토를 요청해 보세요.</p>
+    <div v-if="!data.count" class="board-empty"><span>검사 기록을 선택하면 동료에게 검토를 요청할 수 있습니다.</span>
+      <RouterLink class="button primary" to="/measurements">검사 기록에서 글 쓰기</RouterLink>
+    </div>
     <RouterLink v-for="post in data.results" :key="post.id" class="task" :to="'/reviews/'+post.id">
       <div class="line"><span>{{post.part}} · {{post.characteristic}}</span><span class="badge">{{post.resolved?'해결':'검토 중'}}</span></div>
       <strong>{{post.title}}</strong><small>{{post.byline}} · 댓글 {{post.replies}}</small>
     </RouterLink>
-    <div class="pager"><RouterLink v-if="data.previous" :to="{query:{...route.query,page:page-1}}">이전</RouterLink>
+    <div v-if="data.previous||data.next" class="pager"><RouterLink v-if="data.previous" :to="{query:{...route.query,page:page-1}}">이전</RouterLink>
       <RouterLink v-if="data.next" :to="{query:{...route.query,page:page+1}}">다음</RouterLink></div>
   </section>
   <section v-if="data&&id" class="card">
@@ -48,3 +51,5 @@ onMounted(load)
     </form>
   </section>
 </template>
+
+<style scoped>.board-empty{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px;color:var(--grey)}</style>

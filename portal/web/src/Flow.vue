@@ -22,6 +22,7 @@ const team=ref(all?'':route.query.team||initial||'구매'), number=route.query.n
 const lot=ref(route.query.lot||''), q=ref(route.query.q||''),offset=ref(Number(route.query.offset||0))
 const {data,error,pending,run}=useLoad()
 const dim=useViewState('dimension',route.query.view==='3d'?'3D':'2D')
+const show3d=computed(()=>dim.value==='3D'&&session.mode!=='local'&&!route.query.ecn)
 const scope=useViewState('searchScope',route.query.q||!all?'document':'product',!route.query.productSearch&&!route.query.failure)
 const previous=router.options.history.state.back?.split('?')[0]
 const backLabel={'/home':'내 업무','/flow':'이전 화면','/agent':'AI 에이전트'}[previous]
@@ -90,7 +91,7 @@ onMounted(()=>{
 </script>
 <template>
   <button v-if="backLabel&&(number||route.query.lot||productActive)" class="back-view" @click="router.back()"><Icon name="left"/>{{backLabel}}{{previous==='/flow'?'으로':'로'}} 돌아가기</button>
-  <div class="heading flow-heading" :class="{expanded}"><div class="line"><h1>업무 흐름</h1><small>{{session.mode==='local'?'연습용 문서 · 가상 데이터':productActive?'제품 이력':number?'문서별 처리 단계':'ERPNext · 부서별 문서 진행 상황'}}</small></div>
+  <div class="heading flow-heading" :class="{expanded}"><div class="line"><h1>업무 흐름{{show3d?' · 3D 개요':''}}</h1><small>{{show3d?'2D와 같은 자료 · ':''}}{{session.mode==='local'?'연습용 문서 · 가상 데이터':productActive?'제품 이력':number?'문서별 처리 단계':'ERPNext · 부서별 문서 진행 상황'}}</small></div>
     <div class="line view-switch" v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn">
       <button v-if="data?.groups&&!productActive" class="expand-board" ref="expandControl" :aria-pressed="expanded" @click="toggleBoard">
         <Icon name="zoom"/>{{expanded?'확대 종료':'흐름도 확대'}}

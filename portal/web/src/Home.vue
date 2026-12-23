@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref, computed } from 'vue'
-import { session, api, useLoad, isERP, format, link } from './api'
+import { demoProduct, session, api, useLoad, isERP, format, link } from './api'
 import {useRouter} from 'vue-router'
 import {useViewState} from './viewState'
 import Icon from './Icon.vue'
@@ -8,9 +8,14 @@ import ERPReviewStrip from './ERPReviewStrip.vue'
 import HandoffQueue from './HandoffQueue.vue'
 import { timing } from '../../../frontend/src/progressModel.ts'
 const {data:inbox,run,error,pending}=useLoad()
+const {data:requests, pending:loadingRequests, run:loadRequests}=useLoad()
+const waiting=computed(()=>requests.value?.items?.filter(r=>r.status==='pending').length)
 const stats=ref(null), notice=ref(''), loading=ref('')
 async function load() {
-  if (isERP()) run(()=>api('home/inbox/'))
+  if (isERP()) {
+    run(()=>api('home/inbox/'))
+    if(session.mode==='showcase') loadRequests(()=>api('changes/'))
+  }
   try {stats.value=await api('summary/')} catch(e){notice.value=e.message}
 }
 async function more(section) {
@@ -44,14 +49,14 @@ onMounted(load)
 </script>
 <template>
   <div class="heading home-title">
-    <div><h1>내 업무</h1>
-      <p class="muted">{{session.user.teams.join(' · ')}}<template v-if="inbox">　/　{{inbox.today}} 기준</template>
+    <div><h1>{{session.nist_only?'내 업무 · NIST 공개 제조 실측 자료':'내 업무'}}</h1>
+      <p v-if="session.nist_only" class="muted">NIST 공개 제조 실측 자료에서 검사 결과와 검토할 항목을 확인하세요.</p>
+      <p v-else class="muted">{{session.user.teams?.join(' · ')}}<template v-if="inbox">　/　{{inbox.today}} 기준</template>
         <span v-if="session.mode==='showcase'">　/　시연 ERP · 읽기 전용</span></p>
     </div>
-    <div v-if="isERP()" class="line">
-      <RouterLink class="button" to="/flow?all=1"><Icon name="flow"/>전체 업무 흐름</RouterLink>
-      <RouterLink class="button" to="/flow?view=3d"><Icon name="cube"/>3D 흐름</RouterLink>
-      <RouterLink class="button primary" to="/agent?today=1"><Icon name="chat"/>오늘 할 일 묻기</RouterLink>
+    <div class="line">
+      <RouterLink class="button" to="/flow"><Icon name="flow"/>{{session.nist_only?'실측 흐름 보기':'전체 업무 흐름'}}</RouterLink>
+      <RouterLink class="button primary" :to="isERP()?'/agent?today=1':'/agent'"><Icon name="chat"/>{{isERP()?'오늘 할 일 묻기':'에이전트에 질문'}}</RouterLink>
     </div>
   </div>
   <div v-if="isERP()" class="desk">
@@ -70,11 +75,15 @@ onMounted(load)
             <button v-for="[key,list] in lists" :key="key" :aria-pressed="filter===key"
               @click="filter=filter===key?'':key">
               {{key==='assignments'?'인계·배정':'미처리 문서'}}
-              <strong>{{list.error&&!list.items.length?'—':list.items.length+(list.more?'+':'')}}</strong>
+              <strong>{{(list.error||list.limited)&&!list.items.length?'확인 불가':list.items.length+(list.more||list.limited?'+':'')}}</strong>
             </button>
             <button class="urgent" :class="{late:overdue.length}" :aria-pressed="filter==='late'" @click="filter=filter==='late'?'':'late'">
-              기한 지남<strong>{{partial&&!overdue.length?'—':overdue.length+(partial?'+':'')}}</strong>
+              <span :class="{'badge warning':overdue.length}">기한 지남</span><strong>{{partial&&!overdue.length?'확인 불가':overdue.length+(partial?'+':'')}}</strong>
             </button>
+            <RouterLink to="/changes" class="approval-count" title="최근 열람 가능한 ERP 변경 요청 최대 30건 기준">
+              <span>승인 대기<small>ERP 요청 · 최근 30건 내</small></span>
+              <strong>{{loadingRequests?'…':waiting??'확인 불가'}}</strong>
+            </RouterLink>
           </div>
           <div v-if="filter" class="line reset"><b>{{filter==='late'?'기한 지난 업무':label(filter)}}</b>
             <button @click="filter=''">전체 보기</button>
@@ -89,7 +98,7 @@ onMounted(load)
               <RouterLink class="task work-row" v-for="row in visible(list)" :key="row.team+row.number" :to="link(row)">
                 <div><strong>{{row.number}}</strong><small>{{row.from_team?row.from_team+' → ':''}}{{row.team}} · {{row.title}}</small></div>
                 <div class="action">{{row.action}}<small>{{row.reason}}</small></div>
-                <div class="due"><b :class="{bad:delayed(row)}">{{due(row)}}</b><small v-if="delayed(row)||row.due===inbox.today">{{row.due}}</small></div>
+                <div class="due"><b :class="{'badge warning':delayed(row)}">{{due(row)}}</b><small v-if="delayed(row)||row.due===inbox.today">{{row.due}}</small></div>
                 <Icon name="right"/>
               </RouterLink>
               <button v-if="list.more && list.next" :disabled="!!loading" @click="more(key)">더 보기</button>
@@ -97,7 +106,7 @@ onMounted(load)
           </template>
         </template>
       </section>
-      <ERPReviewStrip v-if="session.mode==='erp'"/>
+      <ERPReviewStrip v-if="session.mode==='erp'" @loaded="requests=$event"/>
       <HandoffQueue v-if="session.mode==='showcase'" compact/>
     </div>
     <aside class="tools">
@@ -117,9 +126,9 @@ onMounted(load)
       </section>
       <section class="card start-actions" v-if="session.mode==='showcase'">
         <h2>시연 자료 <small>가상 사례</small></h2>
-        <RouterLink to="/agent?tool=sample"><Icon name="table"/><div>성적서 → 엑셀<small>RD-80 재검사 성적서</small></div><Icon name="right"/></RouterLink>
-        <RouterLink to="/agent?work=ecr"><Icon name="chat"/><div>JM-3 변경 이력<small>도면 승인과 생산 적용 대조</small></div><Icon name="right"/></RouterLink>
-        <RouterLink to="/flow?productSearch=JM-3&release=1&view=3d"><Icon name="cube"/><div>출하 경로 보기<small>JM-3 생산 건별 3D 추적</small></div><Icon name="right"/></RouterLink>
+        <RouterLink to="/agent?tool=sample"><Icon name="table"/><div>성적서 → 엑셀<small>재검사 성적서 예시</small></div><Icon name="right"/></RouterLink>
+        <RouterLink to="/agent?work=ecr"><Icon name="chat"/><div>설계 변경 이력<small>도면 승인과 생산 적용 대조</small></div><Icon name="right"/></RouterLink>
+        <RouterLink :to="{path:'/flow',query:{productSearch:demoProduct,release:'1',view:'3d'}}"><Icon name="cube"/><div>출하 경로 보기<small>생산 건별 3D 추적</small></div><Icon name="right"/></RouterLink>
       </section>
     </aside>
   </div>
@@ -133,10 +142,10 @@ onMounted(load)
       <RouterLink to="/measurements?flagged=1">공차 검토 필요<strong>{{format(stats.flagged)}}</strong></RouterLink>
       <RouterLink to="/reviews?open=1">미해결 검토 글<strong>{{format(stats.open)}}</strong></RouterLink>
     </div>
-    <p>검사 그룹 {{stats.groups}}개 · 내 검토 완료 {{stats.reviewed}}건 · ERP 생산 및 출하 이력과 분리된 실측 자료입니다.</p>
+    <p>검사 그룹 {{stats.groups}}개 · 내 검토 완료 {{stats.reviewed}}건 · 공개 실측 자료</p>
   </section>
-  <div v-if="!isERP()" class="line tip"><span>처음이라면 같은 그룹 번호의 두 부품을 비교해 보세요.</span>
-    <RouterLink to="/measurements?q=117">Plate와 Cover 117 비교 →</RouterLink></div>
+  <div v-if="!isERP()" class="line tip"><span>업무 흐름에서 부품별 검사 기록과 가공 파일을 비교하세요.</span>
+    <RouterLink to="/flow">업무 흐름 보기 →</RouterLink></div>
 </template>
 
 <style scoped>
@@ -147,13 +156,17 @@ onMounted(load)
 .mail .inbox-top>.line,.mail .inbox-top+.kpis{margin-top:0}
 .inbox-top{padding:14px 20px 10px}
 .inbox-top button{min-height:32px;padding:5px;border:none}
+.approval-count{display:flex;align-items:center;justify-content:space-between;gap:6px;border-left:1px solid var(--line);background:#f6f8fb;padding:10px 15px;color:var(--link)}
+.approval-count small{font-size:13px;color:var(--grey)}
+.approval-count strong{font-size:22px}
+@media(max-width:860px){.mail .kpis{display:grid;grid-template-columns:1fr 1fr}.approval-count{padding:6px 10px}.approval-count small{display:none}}
 .kpis{display:flex;margin:0 20px 12px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .kpis button{flex:1;justify-content:space-between;padding:11px 17px;border:0;border-radius:0;background:#f6f8fb;font-size:15px;font-weight:500}
 .kpis button+button{border-left:1px solid var(--line)}
 .kpis strong{font-size:24px;line-height:1.4}
-.kpis .late,.due .bad{color:#b53220}
-.kpis button:hover,.kpis button[aria-pressed=true]{background:#e5f4f2;box-shadow:inset 0 -3px var(--teal)}
-.kpis .late[aria-pressed=true]{box-shadow:inset 0 -3px currentColor;background:#fff4ed}
+.kpis .badge{white-space:nowrap;padding:3px 5px}
+.kpis button:hover,.kpis button[aria-pressed=true]{background:var(--selected-bg);box-shadow:inset 0 -3px var(--selection)}
+
 .list h3,.reset{font-size:15px;margin:0;padding:10px 20px;color:#43596d}
 .reset button{min-height:32px;padding:4px 10px}
 .empty{padding:0 20px 14px}

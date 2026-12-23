@@ -230,7 +230,7 @@ fieldset{border:0;min-width:0;margin:0;padding:0}
 .data th{background:#f2f6f8;color:#4d6577;text-align:center;padding:10px 6px;width:34px}
 .flagged{background:#fff7e9;padding:8px 12px;border-radius:8px;font-size:13px;color:#874716}
 .flagged .actions{margin-top:5px;max-height:90px;overflow:auto}
-.flagged button{font-size:12px;min-height:27px;padding:3px 6px}
+.flagged button{font-size:13px;min-height:27px;padding:3px 6px}
 .data .flag th{background:#ffe3b0;color:#743f11}
  .data textarea{width:100%;min-height:42px;min-width:92px;border:0;border-radius:0;font-size:14px;line-height:20px;padding:10px 8px;resize:vertical;display:block;field-sizing:content}
 .data textarea:focus{outline-offset:-2px}

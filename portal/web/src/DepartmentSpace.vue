@@ -13,7 +13,7 @@ const columns=computed(()=>props.model.zones.map(zone=>{
   const at=(x,y,side,height)=>camera.box(origin,side/camera.scale,height/camera.scale,{x,y})
   const rows=blocks.map((block,i)=>{
     const y=52+i*46
-    const color=block.status==='issue'?'#ff8181':block.status==='attention'?'#ffc369':'#67dfc5'
+    const color=block.status==='issue'?'#ae3642':block.status==='attention'?'#965300':'#206b81'
     const {progress}=block.row
     const state=progress.approval_late?'승인 지연':progress.handoff_late?'인계 지연':progress.action||block.row.status
     const status=progress.days>0?state+' · '+progress.days+'일 경과':block.row.status
@@ -27,9 +27,9 @@ const columns=computed(()=>props.model.zones.map(zone=>{
   <div class="world shelves" aria-label="부서별 3D 문서 현황">
     <p v-if="!columns.length" role="status">표시할 문서가 없습니다. 검색어나 영역을 변경하세요.</p>
     <svg v-for="zone in columns" :key="zone.key" :viewBox="'0 0 224 '+(zone.rows.length*46+60)" :aria-label="zone.title+' 문서'">
-      <text x="10" y="19" :fill="zone.color" font-size="16" font-weight="700">{{zone.title}}</text>
-      <text x="211" y="19" fill="#c2d2e1" text-anchor="end" font-size="13">{{zone.rows.length}}건</text>
-      <path d="M10 27H214" stroke="#34516a"/>
+      <text x="10" y="19" fill="#1c3956" font-size="16" font-weight="700">{{zone.title}}</text>
+      <text x="211" y="19" fill="#495e76" text-anchor="end" font-size="13">{{zone.rows.length}}건</text>
+      <path d="M10 27H214" stroke="#c7d6e4"/>
       <g :fill="zone.color" :stroke="zone.color" fill-opacity=".14" stroke-opacity=".6">
         <polygon :points="zone.base.left"/><polygon :points="zone.base.right"/><polygon :points="zone.base.top"/>
       </g>
@@ -42,16 +42,16 @@ const columns=computed(()=>props.model.zones.map(zone=>{
         <title>{{block.title}} · {{label}} · {{block.locked?'목록만':'문서 흐름 열기'}}</title>
         <rect x="3" :y="y-22" width="218" height="44" rx="5" fill="transparent"/>
         <g :fill="color"><polygon :points="cube.left" opacity=".85"/><polygon :points="cube.right" opacity=".6"/><polygon :points="cube.top"/></g>
-        <text x="47" :y="y-2" fill="#fafcff" :font-size="block.title.length>17?12:14" font-weight="650">{{block.title.length>21?block.title.slice(0,20)+'…':block.title}}</text>
-        <text x="47" :y="y+15" :fill="color" font-size="12">{{label.length>15?label.slice(0,14)+'…':label}}</text>
+        <text x="47" :y="y-2" fill="#1d354a" :font-size="block.title.length>17?13:14" font-weight="650">{{block.title.length>20?block.title.slice(0,19)+'…':block.title}}</text>
+        <text x="47" :y="y+15" :fill="color" font-size="13">{{label.length>15?label.slice(0,14)+'…':label}}</text>
       </g>
     </svg>
   </div>
 </template>
 <style scoped>
-.shelves{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));padding:12px;gap:6px;cursor:auto;touch-action:auto;background:linear-gradient(30deg,#142e46,#0a192c)}
-.shelves svg{width:100%;max-width:296px;justify-self:center;overflow:visible}
-.shelves p{color:white;padding:15px}
-.shelves g[role=button]:is(:hover,:focus-visible) rect{fill:#203e56;stroke:#8cd7e3}
+.shelves{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr));padding:12px;gap:6px;cursor:auto;touch-action:auto;background:#f5f8fc}
+.shelves svg{width:100%;max-width:296px;background:white;border:1px solid #dae3ef;border-radius:6px;justify-self:center;overflow:visible}
+.shelves p{color:var(--grey);padding:15px}
+.shelves g[role=button]:is(:hover,:focus-visible) rect{fill:#e8f0fc;stroke:#6187ae}
 @media(max-width:600px){.shelves{grid-template-columns:1fr}.shelves svg{max-width:335px}}
 </style>

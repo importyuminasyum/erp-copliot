@@ -28,7 +28,7 @@ function drag(e){
 .page:has(.resizable){max-width:1632px;padding-top:18px}
 .page:has(.resizable) .heading{margin-bottom:10px}
 .events{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.events button{padding:5px 8px;min-height:29px;font-size:12px}
+.events button{padding:5px 8px;min-height:29px;font-size:13px}
 .events .warn{background:#fff0ea;border-color:#efb299}
 .resizable{display:grid;grid-template-columns:minmax(0,1fr) 16px var(--panel);align-items:start;margin:16px 0}
 .primary-pane,.side-pane{min-width:0;overflow-wrap:anywhere}

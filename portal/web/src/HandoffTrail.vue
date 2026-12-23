@@ -69,8 +69,8 @@ function path(r){
 .trail{container-type:inline-size;background:#f7fafc;border:1px solid #d7e2ec;border-radius:12px;margin:12px 0;padding:8px 12px;overflow-wrap:anywhere;font-size:13px;color:#1a354e;text-align:left}
 .trail-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding-bottom:6px}
 .trail-head strong{font-size:14px}
-.trail-head span{font-size:12px;color:#506880;font-weight:500;margin-left:5px}
-.trail button{min-height:26px;padding:4px 7px;font-size:12px;background:white;margin-left:auto;display:block}
+.trail-head span{font-size:13px;color:#506880;font-weight:500;margin-left:5px}
+.trail button{min-height:26px;padding:4px 7px;font-size:13px;background:white;margin-left:auto;display:block}
 .track{--ink:#7a4600;--fill:#ffedc4;border-top:1px solid #dbe5ed;padding:7px 0 4px}
 .track[data-status=approved]{--ink:#164d9b;--fill:#dfedff}
 .track[data-status=received]{--ink:#065b49;--fill:#d5f5ea}

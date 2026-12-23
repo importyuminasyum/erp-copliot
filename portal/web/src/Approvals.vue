@@ -27,7 +27,7 @@ async function decide(row){
 onMounted(()=>{if(isERP())run(()=>api('changes/'))})
 </script>
 <template>
-  <div class="heading"><div><p class="eyebrow">부서 인계와 ERP 반영 이력</p><h1>변경 요청</h1></div>
+  <div class="heading"><div><p class="eyebrow">부서 인계와 ERP 반영 이력</p><h1>요청·승인</h1></div>
     <button @click="refresh" :disabled="busy||pending">새로고침</button></div>
   <HandoffQueue v-if="session.mode==='showcase'&&isERP()" ref="handoffs"/>
   <h2>ERP 변경 · 품질 성적서와 LOT 사용 중지</h2>
