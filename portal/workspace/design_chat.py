@@ -51,6 +51,35 @@ def bounded(access, kind, filters):
             yield doc
 
 
+def bom_catalog(access, key=""):
+    for bom in bounded(access, "BOM", []):
+        code = bom.get("item")
+        if access.get("Item", code) and (not key or key in (code.upper(), bom["name"].upper())):
+            yield {"kind":"BOM", "title":bom["name"], "item":code, "open":True,
+                   "document":"BOM:" + bom["name"], "status":{0:"작성 중", 1:"제출", 2:"취소"}.get(bom.get("docstatus"), "")}
+
+
+def bom_list(request):
+    access = Access(request)
+    catalog = []
+    for row in bom_catalog(access):
+        if row["status"] == "취소":
+            continue
+        catalog.append(row)
+        if len(catalog) == 10:
+            break
+    if catalog:
+        text = f"현재 계정에서 열 수 있는 BOM {len(catalog)}건을 표시합니다. 품번별 구성과 상위 품목은 ‘구성 보기’에서 확인하세요."
+        if len(catalog) == 10:
+            text += "\n최대 10건까지 표시합니다. 다른 품번은 ‘품번 BOM’으로 검색하세요."
+    else:
+        text = "현재 열람 범위에서 BOM을 확인하지 못했습니다. 품번을 입력해 다시 조회하거나 설계 담당자에게 BOM 열람 권한을 확인하세요."
+    if access.notice():
+        text += "\n" + access.notice()
+    record(request, "BOM 목록 조회", f"표시 {len(catalog)}건")
+    return {"source":"ERPNext · BOM 목록", "text":text, "catalog":catalog, "bom_list":True}
+
+
 def reference(erp, file):
     """A single ECN in a readable drawing is a reference, never evidence of mail by itself."""
     if not file.get("file_url") or not file["file_name"].lower().endswith(".pdf"):
@@ -164,11 +193,7 @@ def answer(request, text, scope, previous, drawing_name="", previous_drawing="")
                             "document": "File:" + file["name"]})
     files.sort(key=lambda pair: pair[0]["modified"], reverse=True)
     if scope == "design" and not mine:
-        for bom in bounded(access, "BOM", []):
-            code = bom.get("item")
-            if access.get("Item", code) and (not key or key in (code.upper(), bom["name"].upper())):
-                catalog.append({"kind":"BOM", "title":bom["name"], "item":code, "open":True,
-                                "document":"BOM:" + bom["name"]})
+        catalog.extend(bom_catalog(access, key))
         items = {doc["name"]:doc for doc in bounded(access, "Item", [])}
         codes = set(items) | {name for team, name in access.shared if team == "설계"}
         for code in sorted(codes):

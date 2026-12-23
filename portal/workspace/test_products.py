@@ -320,6 +320,34 @@ class ProductTests(TestCase):
         self.erp.denied.add(("Stock Entry","STE"))
         self.assertNotIn("LOT-77", lots())
 
+    def test_bom_server_catalog_and_scoped_followup(self):
+        def ask(question, key=""):
+            response = self.client.post("/api/agent/chat/", {"question":question, "previous_item":key}, format="json")
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+
+        self.manufacture()
+        self.erp.add("BOM", "CANCELLED", item="AX-5", docstatus=2)
+        for term in ("bom erp 서버", "ERPNext 서버에서 BOM 조회해줘", "ERP BOM", "자재 명세서", "bom"):
+            data = ask(term)
+            self.assertEqual(data["source"], "ERPNext · BOM 목록", term)
+            self.assertEqual([r["title"] for r in data["catalog"]], ["BOM-A", "BOM-P"])
+            self.assertEqual(data["catalog"][0]["document"], "BOM:BOM-A")
+        self.assertIn("BOM-A", ask("bom erp 서버", "AX-5")["text"])
+        for term in ("ERP 서버 AX-50 BOM", "bom AX-50 조회", "AX-50 BOM ERPNext"):
+            result = ask(term, "AX-5")
+            self.assertEqual(result["product_item"], "AX-50", term)
+            self.assertIn("BOM-P", result["text"])
+        self.assertNotIn("catalog", ask("BOM 삭제해줘"))
+        self.assertIn("자재명세서", ask("BOM이 뭐야?")["text"])
+        self.erp.denied.update({("Item","AX-5"),("BOM","BOM-P")})
+        hidden = ask("전체 BOM 목록", "AX-50")
+        self.assertEqual(hidden["catalog"], [])
+        self.assertNotIn("BOM-A", str(hidden))
+        self.assertNotIn("BOM-P", str(hidden))
+        with self.settings(NIST_ONLY=True):
+            self.assertEqual(ask("bom erp 서버")["source"], "NIST · 조회 범위")
+
     def test_product_followups_recheck_evidence_and_change_target(self):
         self.manufacture()
         self.erp.add("Work Order", "WO-1", production_item="AX-5", status="In Process")

@@ -19,7 +19,16 @@ PREFIX = re.compile(r"^(?:그럼|그러면|그래서|다음은|그리고|그)?(?
 CODE = re.compile(r"^(?:품번\s*)?([A-Z0-9]+(?:[-_./][A-Z0-9]+)+|[A-Z]*\d[A-Z0-9]*)(?:의|은|는)?\s+", re.I)
 
 
-def intent(text):
+# Accept a source qualifier on either side of a BOM request. Never strip
+# ERP from item codes (e.g. ERP-42) or change the other product intents.
+BOM_SOURCE = re.compile(
+    r"(?<![A-Z0-9_./-])ERP(?:NEXT)?(?:\s*서버)?(?![A-Z0-9_./-])"
+    r"(?:에서|에\s*있는|에\s*등록된|의|기준)?", re.I)
+BOM_LIST = re.compile(r"(?:전체|모든|전부)?(?:BOM|자재명세서|부품구성)(?:전체|목록|리스트|일람)?"
+                      r"(?:을|를)?(?:좀)?(?:확인|조회|검색|보여|알려|찾아)?(?:해)?(?:줘|주세요|줄래요?|요)?[?.!~]*", re.I)
+
+
+def intent(text, previous_item=""):
     scenario = release_demo.SCENARIO
     if release_demo.enabled(scenario["item"]):
         compact = re.sub(r"\s+", "", text.upper())
@@ -28,6 +37,27 @@ def intent(text):
         if re.fullmatch(r"(?:그럼)?(?:JM-3(?:의)?)?ECR(?:요청)?(?:부터|에서|→)(?:ECN|승인|도면|출도|생산|적용|출하|고객|까지|,|→|전체|경로|이력|흐름|알려줘|보여줘|조회|확인|해줘|[?.!])+", compact):
             return "ecr", scenario["item"] if scenario["item"] in compact else ""
     start = re.sub(r"^(?:그럼|그러면|그리고)\s*", "", text)
+    if re.search(r"BOM|자재\s*명세서|부품\s*구성", start, re.I):
+        cleaned = BOM_SOURCE.sub(" ", start).strip()
+        request = re.sub(r"\s+", "", cleaned)
+        if re.fullmatch(r"BOM(?:은|이)?뭐야[?]*", request, re.I):
+            return "", ""  # Let the ERP guide explain the term.
+        if BOM_LIST.fullmatch(request):
+            if not previous_item or re.search("전체|모든|전부|목록|리스트|일람", request):
+                return "bom_list", ""
+            return "bom", ""
+        # Both 'JM-3 BOM' and 'BOM JM-3' override an earlier selection.
+        parts = re.split(r"^(BOM|자재명세서|부품구성)\s+", cleaned, flags=re.I)
+        if len(parts) == 3:
+            _, field, tail = parts
+            item = CODE.match(tail + " ")
+            if item and BOM_LIST.fullmatch(field + re.sub(r"\s+", "", tail[item.end():])):
+                return "bom", item[1].upper()
+        item = CODE.match(cleaned)
+        rest = re.sub(r"\s+", "", cleaned[item.end():] if item else cleaned)
+        match = FIELDS.fullmatch(rest) or FIELDS.fullmatch(PREFIX.sub("", rest))
+        if match and match.lastgroup == "bom":
+            return "bom", item[1].upper() if item else ""
     code = CODE.match(start)
     query = start[code.end():] if code else start
     compact = re.sub(r"\s+", "", query)

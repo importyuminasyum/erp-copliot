@@ -31,7 +31,7 @@ GUIDE = {
     "agent": "파일 첨부에서 글자가 포함된 성적서 PDF를 선택하고 보내기를 누르세요. 불합격 근거와 LOT가 확인되면 권한 설정에 따라 변경 요청을 따로 만들 수 있습니다. 스캔 인식은 검토 전용입니다.",
     "requests": "변경 요청에서 품목, LOT와 영향 범위를 확인하세요. 작성자와 다른 승인자가 검토해야 합니다. 반영 확인이 필요한 경우 사유와 함께 ERP를 다시 확인하면 누락된 이력만 보완합니다.",
     "scan": "파일 첨부에서 사진을 선택하거나 PDF 처리 방식을 스캔 인식으로 지정한 뒤 원본과 인식한 문서 번호, 수치, 단위를 모두 대조하세요. 내용을 수정하면 다시 확인해야 합니다.",
-    "bom": "부품 소요량과 BOM 버전은 현재 ERPNext의 BOM 원본에서 확인하세요. 업무 흐름에서 LOT별 실제 연결을 추적할 수 있습니다.",
+    "bom": "BOM은 제품을 만드는 데 필요한 부품과 수량을 정리한 자재명세서입니다. ‘ERP BOM 목록’으로 열람 가능한 문서를 찾고, 품번 뒤에 ‘BOM’을 붙여 구성을 확인하세요. 실제 투입은 생산 이력에서 확인합니다.",
     "quality": "업무 흐름에서 품질 문서 또는 LOT를 선택해 검사 기록을 확인하세요.",
 }
 
@@ -86,6 +86,8 @@ def general(text, history):
 def employee_answer(request, text, scope, previous_item='', drawing_name='', previous_drawing=''):
     if scope in ("release", "drawings", "design", "ecn"):
         return Response(design_chat.answer(request, text, scope, previous_item, drawing_name, previous_drawing))
+    if scope == "bom_list":
+        return Response(design_chat.bom_list(request))
     if scope in product_chat.LABELS:
         return Response(product_chat.answer(request, scope, previous_item))
     if scope == "delivery":
@@ -161,7 +163,7 @@ def chat(request):
     body = data.validated_data
     text = body["question"]
     compact = re.sub(r"\s+", "", text)
-    field, explicit = product_chat.intent(text)
+    field, explicit = product_chat.intent(text, body.get("previous_item", ""))
     if settings.NIST_ONLY and field:
         return message("NIST · 조회 범위", "실측 전용 모드에서는 ERP 제품 이력을 확인할 수 없습니다.")
     if settings.NIST_ONLY and design_chat.intent(compact):

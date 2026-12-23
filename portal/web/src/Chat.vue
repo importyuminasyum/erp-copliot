@@ -15,7 +15,7 @@ const converter=ref(null),more=ref(false)
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['오늘 할 일','전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['오늘 할 일','전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','ERP BOM 목록','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 // Store only identifiers in this chat. Every follow-up is re-read under the ERP session.
 const focus=ref(null),choices=ref([])
 const followUps=['ECN 번호','ECR 번호','BOM','LOT','생산 이력','출하 고객']
@@ -35,7 +35,7 @@ function updateFocus(result){
     const drawing=rows.length===1&&rows[0].item===next?rows[0].title:
       (!rows.length&&!products&&next===focus.value?.item?focus.value.drawing:'')
     selectItem(next,drawing)
-  }else if(products||result.drawings||result.deliveries||result.related||result.overview||result.inbox_refs){
+  }else if(result.bom_list||products||result.drawings||result.deliveries||result.related||result.overview||result.inbox_refs){
     selectItem(null)
     choices.value=options
   }
@@ -264,10 +264,11 @@ onMounted(()=>{
               <RouterLink :to="link(row)">업무 흐름 →</RouterLink></div>
           </div>
           <div v-if="m.catalog?.length" class="design-list">
-            <div v-for="(r,i) in m.catalog" :key="i">
-              <b>{{r.kind}}</b>
+            <div v-for="(r,i) in m.catalog" :key="i" :class="{bom:m.bom_list}">
+              <b>{{m.bom_list&&r.status?r.status:r.kind}}</b>
               <RouterLink v-if="r.open" :to="{path:'/flow',query:{productSearch:r.item,productId:r.item,dataset:'erp',documentId:r.document}}">{{r.title}}{{r.title===r.item?'':' · '+r.item}} →</RouterLink>
               <span v-else>{{r.item}} · 공통 목록 · 원본 열람 제한</span>
+              <button v-if="m.bom_list&&r.open" :disabled="busy||!!file||!!question.trim()" @click="send('BOM','',r.item)">구성 보기</button>
             </div>
           </div>
           <RouterLink v-for="code in m.shared_codes" :key="code" class="task"
@@ -435,6 +436,7 @@ onMounted(()=>{
 .apply-line.miss{color:#9e2f22;background:#fff4ea;border-color:#e4b698;padding:7px;text-align:left;justify-content:start}
 .design-list{margin-top:10px;border-top:1px solid var(--line)}
 .design-list>div{display:grid;grid-template-columns:55px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.design-list>div.bom{grid-template-columns:48px minmax(0,1fr) auto;align-items:center}
 .design-list b{color:var(--grey);font-size:13px}
 .release-state{display:flex;gap:10px;flex-wrap:wrap;color:#80500a;background:#fff6df;padding:6px 10px;border-radius:6px}
 .release-state.verified{color:#066359;background:#e2f7ef}
