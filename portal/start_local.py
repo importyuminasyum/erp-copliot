@@ -1,4 +1,4 @@
-"""Run the isolated NIST workspace using local or dedicated showcase authentication."""
+"""Run the NIST workspace or connect to the dedicated read-only ERPNext demo."""
 import argparse
 import os
 from pathlib import Path
@@ -33,7 +33,7 @@ def serve(port):
     from django.core.management import call_command
 
     django.setup()
-    if not settings.NIST_ONLY or settings.ERP_WRITE:
+    if settings.ERP_WRITE or (not settings.NIST_ONLY and settings.MODE != "showcase"):
         raise SystemExit("로컬 모드 설정을 확인하세요.")
     call_command("migrate", interactive=False, verbosity=0)
     call_command("load_nist")
@@ -49,23 +49,26 @@ def serve(port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--setup", action="store_true", help="의존성을 다시 설치하고 Vue를 빌드합니다.")
-    parser.add_argument("--showcase-login", action="store_true", help="시연 ERP를 계정 확인에만 사용합니다.")
+    demo = parser.add_mutually_exclusive_group()
+    demo.add_argument("--showcase-erp", action="store_true", help="실행 중인 전용 ERPNext에 연결해 전체 시연을 엽니다. ERP는 읽기 전용입니다.")
+    demo.add_argument("--showcase-login", action="store_true", help="시연 ERP를 계정 확인에만 사용합니다.")
     parser.add_argument("--port", type=int, default=18350)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("포트는 1~65535 사이로 입력하세요.")
-    if args.showcase_login and args.port != 18350:
+    showcase = args.showcase_login or args.showcase_erp
+    if showcase and args.port != 18350:
         parser.error("시연 계정 로그인은 18350 포트에서만 가능합니다.")
     os.chdir(ROOT)
     # Keep employee ERP settings and the local data store separate even in a reused terminal.
-    os.environ.update(DJANGO_SETTINGS_MODULE="config.settings", PORTAL_MODE="showcase" if args.showcase_login else "local",
-                      PORTAL_NIST_ONLY="1", PORTAL_ERP_WRITE="0")
+    os.environ.update(DJANGO_SETTINGS_MODULE="config.settings", PORTAL_MODE="showcase" if showcase else "local",
+                      PORTAL_NIST_ONLY="0" if args.showcase_erp else "1", PORTAL_ERP_WRITE="0")
     if args.setup or not PYTHON.is_file() or not (ROOT / "web/dist/index.html").is_file():
         prepare()
     if Path(sys.prefix).resolve() != ENV.resolve():
         command = [str(PYTHON), str(ROOT / "start_local.py"), "--port", str(args.port)]
-        if args.showcase_login:
-            command.append("--showcase-login")
+        if showcase:
+            command.append("--showcase-erp" if args.showcase_erp else "--showcase-login")
         return subprocess.call(command)
     serve(args.port)
 

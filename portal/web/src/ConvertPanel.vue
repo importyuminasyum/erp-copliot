@@ -1,6 +1,7 @@
 <script setup>
 import {computed,onMounted,ref,watch} from 'vue'
 import {api,isERP,session} from './api'
+import InspectionDraft from './InspectionDraft.vue'
 import Paper from './Paper.vue'
 const props=defineProps({initial:File,example:Boolean,notice:String})
 const emit=defineEmits(['close','inspect','transfer','ask','updated','busy'])
@@ -108,7 +109,7 @@ onMounted(()=>{if(props.initial||props.example)read(props.initial,'',props.examp
 <template>
   <section class="card convert" aria-label="문서 인식과 변환">
     <div class="line">
-      <div><p class="eyebrow">원본 유지 · ERP 미반영</p><h2>표 인식과 파일 변환</h2></div>
+      <div><p class="eyebrow">원본 유지 · 변환만으로 ERP에 반영되지 않습니다</p><h2>표 인식과 파일 변환</h2></div>
       <button :disabled="!!busy" @click="emit('close')">대화로 돌아가기</button>
     </div>
     <input hidden type="file" ref="input" aria-label="변환할 파일" accept=".pdf,.xlsx,.csv,.tsv,.png,.jpg,.jpeg" @change="pick($event.target.files)">
@@ -198,6 +199,7 @@ onMounted(()=>{if(props.initial||props.example)read(props.initial,'',props.examp
           <button :disabled="group.rows.length<2||result.ocr&&!reviewed" @click="transfer">현재 표로 양식 채우기</button>
         </div>
         <div class="actions">
+          <InspectionDraft v-if="isERP()&&!result.ocr&&/\.(pdf|xlsx)$/i.test(file.name)" :file="file" :edits="edits"/>
           <button :disabled="result.ocr&&!reviewed" @click="download('pdf')">PDF 저장</button>
           <button class="primary" :disabled="result.ocr&&!reviewed" @click="download('xlsx')">엑셀 저장</button>
         </div>

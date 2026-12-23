@@ -6,6 +6,21 @@
 
 **[최신 발표본 다운로드 · ZIP](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Workflow.zip)** · [화면 10장과 예시 파일이 담긴 HTML](docs/presentation/ERP-Copilot-Workflow.html) · [직원 시연 순서](portal/DEMO.md#직원의-업무-흐름-따라가기)
 
+## ERP Copilot에서 ERPNext로 성적서 직접 업로드
+
+**품질 등록자가 RD-80 성적서를 올리고 다른 승인자가 검토하면 ERPNext에 품질검사 초안과 비공개 원본 파일이 저장됩니다.** 검사 결과가 불합격이어도 기록 등록을 승인할 수 있습니다. 최종 제출과 입고 확정은 별도입니다.
+
+[품질검사 등록 방법과 검증 결과](portal/INSPECTION.md) · [처음 설치](#start-local) · [기존 설치 업데이트](#전환본을-업데이트할-때) · [전용 ERP 준비](docs/showcase.md)
+
+| 실행 목적 | macOS · Linux | Windows PowerShell |
+| --- | --- | --- |
+| ERP 없이 NIST 실측과 문서 변환 | `python3.11 portal/start_local.py` | `py -3.11 portal/start_local.py` |
+| 실행 중인 전용 ERP 연결 · 읽기 전용 | `python3.11 portal/start_local.py --showcase-erp` | `py -3.11 portal/start_local.py --showcase-erp` |
+
+저장소 루트에서 실행합니다. 처음에는 Python 3.11과 Node.js 24 및 npm이 필요합니다. **전용 시연**은 [포털](http://127.0.0.1:18350/)에서 품질 승인자로 로그인한 뒤 [성적서 체험](http://127.0.0.1:18350/agent?tool=sample) → **ERP 등록 검토 → 승인 내용 확인 → 모의 승인 후 초안 보기**로 확인합니다.
+
+**실제 저장**에는 HTTPS 사내 모드, 쓰기 허용, 서로 다른 품질 계정과 미검사 입고 초안이 필요합니다. [사내 시험 설정과 승인 절차](portal/INSPECTION.md#사내-모드에서-실제-저장하기)를 참고하세요. 전용 ERPNext에서 PDF 등록과 첨부 원본 일치를 검증했고 XLSX는 검토 화면까지 확인했습니다. 계정과 ERP DB는 Git에 포함되지 않습니다.
+
 ## NIST 제조 실측과 ERPNext 업무 이력 함께 보기
 
 **[전용 시연 ERPNext에 등록하고 실행하기](portal/README.md#nist-erp)** · [NIST 자료 출처](portal/quality/fixtures/NIST_ORIGINAL_README.md) · [기존 전환본 업데이트](#전환본을-업데이트할-때)
@@ -166,9 +181,9 @@ py -3.11 portal/start_local.py
 
 | 바로 해볼 일 | 확인할 결과 |
 | --- | --- |
-| **전체 흐름**에서 2D와 3D 전환 | Box·Cover·Plate의 초도·입고 검사와 가공 파일 집계 |
-| **제조 실측**에서 `117 Plate Cone` 검색 | NIST 실측 4,229건 중 해당 검사 기록과 공차·원문 판정 |
-| **검토 게시판**에서 실측 기록에 의견 남기기 | 게시글, 댓글, 답글과 해결 상태 |
+| **업무 흐름**에서 2D와 3D 전환 | Box·Cover·Plate의 초도·입고 검사와 가공 파일 집계 |
+| **품질 실측 → 제조 실측**에서 `117 Plate Cone` 검색 | NIST 실측 4,229건 중 해당 검사 기록과 공차·원문 판정 |
+| **품질 실측 → 검토 게시판**에서 실측 기록에 의견 남기기 | 게시글, 댓글, 답글과 해결 상태 |
 | **AI 에이전트 → PDF ↔ 엑셀 변환 → 파일 선택**에서 [01 시연 PDF](docs/presentation/demo-1223/01_QC-2412-003.pdf) 열기 | **1쪽 표 2**에서 백래시 1.4 arcmin 확인 후 엑셀 저장 |
 | **AI 에이전트 → 엑셀 양식 채우기**에서 다른 XLSX나 텍스트 연결 | 셀별 변경 전후와 작성본 다운로드 |
 | **AI 에이전트**에서 ‘Plate 초도 검사’ 입력 | 원본 FAIL 98건과 근거 조회 |
@@ -184,7 +199,7 @@ git switch feat/django-vue-p0
 git pull --ff-only origin feat/django-vue-p0
 ```
 
-실행 중인 Django 서버를 종료한 뒤 아래 명령으로 의존성과 화면을 갱신하세요. 전용 ERP를 사용한다면 로컬 서버를 종료한 후 [시연 모드](portal/README.md#showcase)에서 마이그레이션도 실행하세요.
+실행 중인 Django 서버를 종료한 뒤 아래 명령으로 의존성과 화면을 갱신하세요. 전용 ERP가 실행 중이면 아래 명령에 `--showcase-erp`를 추가하세요. 선택한 모드의 데이터베이스에 마이그레이션이 적용됩니다. 사내 모드는 [별도 배포 절차](portal/INSPECTION.md#사내-모드에서-실제-저장하기)를 따르세요.
 
 | 환경 | 업데이트 후 로컬 실행 |
 | --- | --- |

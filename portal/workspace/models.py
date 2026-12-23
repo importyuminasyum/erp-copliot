@@ -78,3 +78,24 @@ class FailureRequest(models.Model):
                 models.Q(measurement__isnull=False, drawing_run="") |
                 (models.Q(measurement__isnull=True) & ~models.Q(drawing_run="")))),
         ]
+
+
+class InspectionDraft(models.Model):
+    """Approved import of a single inspection. Uploaded bytes never enter the portal DB."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    run_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    version = models.PositiveIntegerField(default=1)
+    document = models.CharField(max_length=140)
+    receipt = models.CharField(max_length=140)
+    report = models.JSONField()
+    fingerprint = models.CharField(max_length=64)
+    status = models.CharField(max_length=24, default="pending")
+    erp_name = models.CharField(max_length=140, blank=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=[key], condition=~models.Q(status="rejected"),
+                                    name="inspection_once_" + key)
+            for key in ("document", "receipt")
+        ]

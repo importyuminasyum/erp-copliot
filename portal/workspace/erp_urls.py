@@ -1,5 +1,5 @@
 from django.urls import path
-from . import approvals, audit, drawing_impact, drawings, engineering, focus, handoffs, overview, products, views
+from . import approvals, inspection_drafts, audit, drawing_impact, drawings, engineering, focus, handoffs, overview, products, views
 
 urlpatterns = [
     path("products/original/", products.original),
@@ -7,6 +7,9 @@ urlpatterns = [
     path("agent/drawing-impact/", drawing_impact.impact),
     path("handoffs/", handoffs.queue),
     path("handoffs/<uuid:run_id>/", handoffs.transition),
+    path("inspection-drafts/", inspection_drafts.queue),
+    path("inspection-drafts/prepare/", inspection_drafts.prepare),
+    path("inspection-drafts/<int:pk>/", inspection_drafts.decide),
     path("changes/", approvals.queue),
     path("changes/propose/", approvals.propose),
     path("changes/<int:pk>/", approvals.decide),

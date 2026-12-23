@@ -102,3 +102,6 @@ NIST_AI = os.getenv("PORTAL_NIST_AI") == "1"
 # A site can publish a minimal progress file without granting permission to read ERP originals.
 PROGRESS_DIRECTORY = (BASE_DIR / "workspace" / "showcase_progress.json" if MODE == "showcase" and not NIST_ONLY
                       else os.getenv("PORTAL_PROGRESS_DIRECTORY", "") if MODE == "erp" else "")
+
+# Only the configured quality team can request or approve incoming inspection drafts.
+INSPECTION_TEAM = os.getenv("PORTAL_INSPECTION_TEAM", "품질")
