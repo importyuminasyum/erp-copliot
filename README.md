@@ -4,6 +4,35 @@
 
 **[전환본 설치·실습](portal/README.md)** · [P2 전용 ERP 검증 결과](portal/P2-verification.md) · [팀 개발 방법](CONTRIBUTING.md) · [기존 시연본 `dev`](https://github.com/importyuminasyum/erp-copliot/tree/dev)
 
+**[최신 발표본 다운로드 · ZIP](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Workflow.zip)** · [화면 10장과 예시 파일이 담긴 HTML](docs/presentation/ERP-Copilot-Workflow.html) · [직원 시연 순서](portal/DEMO.md#직원의-업무-흐름-따라가기)
+
+## 직원 화면에서 지연 업무 찾기
+
+**내 업무**에서 기한과 다음 조치를 확인합니다. 품번을 안다면 **제품 이력 찾기**에 바로 입력하세요. 부서 간 인계가 늦어진 문서를 찾으려면 **업무 흐름 → 인계 지연**을 선택합니다.
+
+| 2D · 담당 부서와 다음 조치 | 3D · 같은 문서의 상태와 지연 일수 |
+| --- | --- |
+| [![부서별 처리 현황과 기한이 지난 문서를 보여 주는 2D 업무 흐름](docs/presentation/workflow/overview.png)](docs/presentation/workflow/overview.png) | [![설계부터 영업까지 동일한 순서로 정렬한 3D 문서 현황](docs/presentation/workflow/3d.png)](docs/presentation/workflow/3d.png) |
+
+이미지를 누르면 원본 크기로 볼 수 있습니다. 부서별 완료율은 현재 페이지에서 집계한 문서 처리율입니다. 개별 제품의 진행 경로는 문서를 선택해 확인하세요.
+
+1. [내 업무](docs/presentation/workflow/home.png)에서 **전체 업무 흐름**을 엽니다. 검색은 **제품 이력**, **문서 번호**, **LOT 경로** 중 목적에 맞게 선택합니다.
+2. **3D 보기**에서 설계의 `JM-3`를 열고 **확인 필요**를 누릅니다. 2D와 3D를 전환해도 선택한 단계가 유지됩니다. **이전 화면으로 돌아가기**를 누르면 원래 목록의 부서와 지연 필터가 복원됩니다.
+3. **AI 에이전트**에 `JM-3 ECR부터 출하 고객까지`를 입력합니다. **답변 크게 보기 → 2D ECR → 출하 고객 → 발표 보기**에서 생산 건별 도면과 출하 전표를 비교합니다.
+
+<details>
+<summary>JM-3 문서 처리 단계 비교 · 2D와 3D</summary>
+
+![2D에서 선택한 변경 요청 단계와 확인할 근거](docs/presentation/workflow/steps.png)
+
+![3D에서 품번, 도면, 변경 요청, 변경 통지와 배포 단계를 순서대로 표시](docs/presentation/workflow/detail.png)
+
+**미확인**은 연결 근거를 추가로 확인해야 한다는 뜻입니다. **목록만**으로 표시된 문서는 현재 ERP 계정으로 열 수 없습니다.
+
+</details>
+
+이 화면은 [전용 시연 ERP](portal/README.md#showcase)의 **품질 승인자** 계정으로 캡처했습니다. 기본 설치는 NIST 실측 전용입니다. 발표본에는 가상 설계 변경과 시연 ERP 전표를 연결한 사례가 포함됩니다.
+
 ## 팀원용 시작 안내
 
 ### GPT로 제품 소개 사이트 작업하기
@@ -18,13 +47,16 @@
 
 ### 발표 시연 준비
 
+- **직원 업무 흐름 발표**는 [최신 ZIP](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Workflow.zip)을 풀고 `ERP-Copilot-Workflow.html`을 브라우저에서 엽니다. 화면을 클릭하면 확대되고 좌우 방향키로 이동합니다. `Esc`로 설명에 돌아옵니다. 캡처 화면 10장과 예시 PDF 2개, XLSX 1개를 오프라인에서 사용할 수 있습니다.
+- **성적서 변환 중심의 기존 발표**는 아래 진행표와 [기존 8장 발표본](docs/presentation/ERP-Copilot.html)을 사용하세요.
+
 **[시연 자료 ZIP](docs/presentation/ERP-Copilot-1223.zip)** · [00 발표 진행표](docs/presentation/demo-1223/00_발표_진행표.pdf) · [01 성적서 PDF](docs/presentation/demo-1223/01_QC-2412-003.pdf) · [02 검사 결과 엑셀](docs/presentation/demo-1223/02_QC-2412-003.xlsx)
 
 GitHub에서 파일을 열고 **Download raw file**로 저장하세요. ZIP을 풀면 진행표와 업로드할 두 파일, 예비자료가 나옵니다. 저장소를 복제했다면 `docs/presentation/demo-1223/`에 있는 00~02 파일을 바로 사용하세요.
 
 | 목적 | 실행 방법 | 확인할 내용 |
 | --- | --- | --- |
-| 설치 없이 발표 보기 | [오프라인 발표 자료](docs/presentation/ERP-Copilot.html)에서 **Download raw file**을 눌러 저장한 뒤 브라우저로 열기 | 좌우 방향키로 보는 화면 8개와 시연 PDF·XLSX 예시 파일 3개 |
+| 설치 없이 발표 보기 | [최신 발표본](docs/presentation/ERP-Copilot-Workflow.zip)을 내려받아 압축 해제 후 HTML 열기 | 화면 10장 · 내 업무 → 부서별 지연 → 문서 근거 → 에이전트 → 출하 고객 |
 | 개인 PC에서 기능 실습 | [처음 실행하기](#start-local) | NIST 실측, 2D·3D 흐름, 에이전트, PDF와 엑셀 변환 |
 | 부서별 실제 화면 시연 | [전용 ERPNext 준비 및 연결](portal/README.md#showcase) 후 **품질 승인자** 로그인 | [4분 시연 순서](#demo-1223) · JM-3 변경 요청부터 고객까지 추적 |
 
@@ -62,9 +94,9 @@ RD-80 성적서와 JM-3 설계 변경은 서로 다른 가상 사례입니다. �
 <details>
 <summary>발표 화면 미리보기 · JM-3 설계 변경과 출하 이력</summary>
 
-![JM-3의 도면 적용 두 건과 미적용 한 건을 보여 주는 3D 흐름](docs/presentation/JM-3-3D.png)
+![JM-3의 도면 적용 두 건과 미적용 한 건을 보여 주는 3D 흐름](docs/presentation/workflow/three.png)
 
-시연 ERP의 예시 전표와 가상 설계 변경을 연결한 화면입니다. 생산 기준은 승인과 배포 메일 발송까지 끝난 Rev B입니다. Rev A를 사용한 SIM-JM-02는 미적용이며 고객을 확인할 출하 전표가 없습니다.
+시연 ERP의 예시 전표와 가상 설계 변경을 연결한 화면입니다. 생산 기준은 승인과 배포 메일 발송까지 끝난 Rev B입니다. Rev A를 사용한 SIM-JM-02는 미적용이며 현재 조회 범위에서 출하 전표가 확인되지 않았습니다.
 
 </details>
 

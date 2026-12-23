@@ -2,19 +2,21 @@
 
 **주제**  기존 ERP를 그대로 사용하면서 문서 확인과 부서 간 추적에 드는 시간을 줄입니다.
 
-[오프라인 시연 화면과 예시 파일](../docs/presentation/ERP-Copilot.html) · [설치와 실행](README.md#start) · [전용 ERP 연결](README.md#showcase)
+[최신 발표본 ZIP](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Workflow.zip) · [화면 10장과 예시 파일](../docs/presentation/ERP-Copilot-Workflow.html) · [설치와 실행](README.md#start) · [전용 ERP 연결](README.md#showcase)
 
 **[시연 자료 ZIP](../docs/presentation/ERP-Copilot-1223.zip)** · [00 발표 진행표](../docs/presentation/demo-1223/00_발표_진행표.pdf) · [01 성적서 PDF](../docs/presentation/demo-1223/01_QC-2412-003.pdf) · [02 검사 결과 엑셀](../docs/presentation/demo-1223/02_QC-2412-003.xlsx)
 
 ## 준비
 
-- **오프라인 리허설**은 저장소의 `docs/presentation/ERP-Copilot.html`을 브라우저에서 열고 좌우 방향키로 진행합니다. GitHub에서는 파일의 다운로드 버튼을 사용하세요. 화면은 캡처본이며 원본 PDF, 엑셀 변환본, 한글 PDF를 왼쪽에서 내려받을 수 있습니다.
+- **오프라인 리허설**은 저장소의 `docs/presentation/ERP-Copilot-Workflow.html`을 브라우저에서 열고 좌우 방향키로 진행합니다. GitHub에서는 파일의 다운로드 버튼을 사용하세요. 화면은 캡처본이며 원본 PDF, 엑셀 변환본, 한글 PDF를 왼쪽에서 내려받을 수 있습니다.
 - **ERP 없이 직접 실습**하려면 로컬로 실행한 다음 **AI 에이전트 → PDF ↔ 엑셀 변환 → 파일 선택**에서 [01 시연 성적서](../docs/presentation/demo-1223/01_QC-2412-003.pdf)를 여세요. 실측 흐름도는 `Plate`로 검색합니다.
 - **전체 시연**을 하려면 [실행 안내](README.md#showcase)에 따라 읽기 전용 시연 ERP를 켜고 **품질 승인자**로 로그인합니다. 발표 중 ERP 반영 버튼은 사용할 필요가 없습니다.
 - 브라우저 창을 넓히고 100% 배율에서 시작합니다. 실제 승인·인계 기능을 보여줄 때는 이미 준비된 내역을 사용합니다.
 - 도면과 제조·출하 전표는 전용 시연 ERP의 예시 자료입니다. 설계 변경 요청과 승인, 메일, 생산 적용 기록은 가상입니다. NIST 공개 실측 데이터는 별도 출처입니다.
 
 ## 직원의 업무 흐름 따라가기
+
+최신 발표본의 1~4장은 내 업무와 부서별 지연, 5~6장은 JM-3 문서와 미확인 단계, 7~10장은 에이전트 답변과 가상 생산·출하 사례입니다. 화면을 클릭해 확대하고 `Esc`로 설명에 돌아갑니다. 아래 4분 진행표에 맞춰 파일 변환을 설명할 때는 [기존 8장 발표본](../docs/presentation/ERP-Copilot.html)을 사용하세요.
 
 1. 품질 승인자로 로그인해 **내 업무**에서 기한과 다음 조치를 확인합니다. 품번을 알고 있다면 **제품 이력 찾기**에서 바로 검색합니다.
 2. **업무 흐름**에서는 제품 이력, 문서 번호, LOT 경로 중 하나를 선택합니다. 가상 사례와 실측 예시는 **시연 예시 보기**에서 찾습니다.
