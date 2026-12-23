@@ -26,6 +26,7 @@ async function search(term){
 try{
   await p.goto(base+'/flow')
   await p.getByRole('button',{name:/품질 승인자/}).click()
+  await btn('시연 예시 보기').click()
   await btn('NIST 실측 + 가상 제품 보기').click()
   await map.waitFor()
   assert.match(await map.innerText(),/4,229건/)

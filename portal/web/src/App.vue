@@ -7,10 +7,11 @@ import { api, session, refresh, isERP } from './api'
 
 const menus=computed(()=>session.nist_only?
   [['measurements','제조 실측'],['processes','가공 기록'],['reviews','검토 게시판'],['agent','AI 에이전트']]:
-  [['home','내 업무'],['flow','업무 흐름'],['measurements','제조 실측'],['reviews','검토 게시판'],['agent','AI 에이전트'],['changes','변경 요청'],['audit','운영 및 감사']]
+  [['home','내 업무'],['flow','업무 흐름'],['agent','AI 에이전트'],['changes','변경 요청'],['measurements','제조 실측'],['reviews','검토 게시판'],['audit','운영 및 감사']]
   .filter(([path])=>path==='audit'?session.user?.can_audit:(path!=='changes'||isERP())))
 const router=useRouter()
 const menu=ref()
+const icons={home:'inbox',flow:'flow',agent:'chat',changes:'check',measurements:'table',reviews:'document',audit:'clock'}
 watchPostEffect(()=>{
   const path=router.currentRoute.value.path
   if(!path||!session.user||!menu.value)return
@@ -82,7 +83,7 @@ onMounted(()=>start())
           <RouterLink :class="{on:['/home','/flow'].includes($route.path)&&$route.query.view!=='3d'}" to="/flow">전체 흐름</RouterLink>
           <RouterLink :class="{on:$route.path==='/flow'&&$route.query.view==='3d'}" to="/flow?view=3d">3D 흐름</RouterLink>
         </template>
-        <RouterLink v-for="[path,name] in menus" :key="path" :class="{on:$route.path.startsWith('/'+path)}" :to="'/'+path">{{name}}</RouterLink>
+        <RouterLink v-for="[path,name] in menus" :key="path" :class="{on:$route.path.startsWith('/'+path),secondary:path==='measurements'&&!session.nist_only}" :to="'/'+path"><Icon v-if="icons[path]" :name="icons[path]"/>{{name}}</RouterLink>
       </nav>
       <div class="account"><Icon name="user"/><span>{{session.user.name}}</span><button :disabled="busy" @click="start('logout')">로그아웃</button></div>
     </header>

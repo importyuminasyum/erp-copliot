@@ -219,6 +219,7 @@ try {
   await p.getByLabel('열 수 있는 문서만').check()
   assert.equal(await p.locator('.entry.locked').count(),0)
   await p.getByLabel('열 수 있는 문서만').uncheck()
+  await btn('문서 번호').click()
   await p.getByLabel('문서 검색').fill(name)
   await btn('문서 검색').click()
   await p.locator('.entry.locked').filter({hasText:name}).first().waitFor()

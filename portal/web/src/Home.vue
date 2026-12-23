@@ -1,6 +1,8 @@
 <script setup>
 import { onMounted, ref, computed } from 'vue'
 import { session, api, useLoad, isERP, format, link } from './api'
+import {useRouter} from 'vue-router'
+import {useViewState} from './viewState'
 import Icon from './Icon.vue'
 import ERPReviewStrip from './ERPReviewStrip.vue'
 import HandoffQueue from './HandoffQueue.vue'
@@ -23,7 +25,12 @@ function due(row) {
   const t=timing(inbox.value.today,row.due)
   return t.late?t.days+'일 지연':t.days===0?'오늘까지':row.due || '기한 미지정'
 }
-const filter=ref('')
+const filter=useViewState('inbox','')
+const product=ref('')
+const router=useRouter()
+function lookup(){
+  if(product.value)router.push({path:'/flow',query:{productSearch:product.value}})
+}
 const lists=computed(()=>Object.entries(inbox.value?.sections||{}))
 const label=key=>key==='assignments'?'인계받은 업무와 배정':'미처리 문서'
 const delayed=row=>timing(inbox.value.today,row.due).late
@@ -95,6 +102,13 @@ onMounted(load)
     </div>
     <aside class="tools">
       <section class="card shortcuts">
+        <h2>제품 이력 찾기</h2>
+        <form class="product-jump" @submit.prevent="lookup">
+          <input type="search" v-model.trim="product" aria-label="제품 이력 바로 검색" placeholder="제품명, 품번, ECN, LOT 등" maxlength="140" required>
+          <button class="primary" aria-label="이력 검색" title="이력 검색"><Icon name="search"/></button>
+        </form>
+      </section>
+      <section class="card shortcuts">
         <h2>부서 간 업무</h2>
         <RouterLink to="/agent?work=late"><Icon name="clock"/>부서별 미처리·지연 분석<Icon name="right"/></RouterLink>
         <RouterLink to="/agent?work=requests"><Icon name="flow"/>승인·인계 확인<Icon name="right"/></RouterLink>
@@ -121,7 +135,7 @@ onMounted(load)
     </div>
     <p>검사 그룹 {{stats.groups}}개 · 내 검토 완료 {{stats.reviewed}}건 · ERP 생산 및 출하 이력과 분리된 실측 자료입니다.</p>
   </section>
-  <div class="line tip"><span>처음이라면 같은 그룹 번호의 두 부품을 비교해 보세요.</span>
+  <div v-if="!isERP()" class="line tip"><span>처음이라면 같은 그룹 번호의 두 부품을 비교해 보세요.</span>
     <RouterLink to="/measurements?q=117">Plate와 Cover 117 비교 →</RouterLink></div>
 </template>
 
@@ -150,10 +164,13 @@ onMounted(load)
 .due{text-align:right;font-size:14px}
 .list+.list{border-top:1px solid var(--line)}
 .list>button{margin:8px 20px}
+.tools h2+.product-jump{display:flex;gap:6px;margin:0 0 16px}
+.product-jump input{flex:1;font-size:14px}
+.product-jump button{padding:8px 10px}
 .tools .card{padding:0 19px}
 .tools h2{display:flex;justify-content:space-between;align-items:center;font-size:17px;padding:17px 0 12px;margin:0}
 .tools h2 small{font-size:13px}
-.tools a{margin:0;display:grid;grid-template-columns:21px 1fr 16px;gap:12px;padding:15px 0;border-top:1px solid var(--line);align-items:center;color:var(--navy)}
+.tools a{margin:0;display:grid;grid-template-columns:21px 1fr 16px;gap:12px;padding:11px 0;border-top:1px solid var(--line);align-items:center;color:var(--navy)}
 .tools a:hover{text-decoration:none;color:var(--teal);background:#f6fbfb}
 .tools a svg:first-child{color:var(--teal);width:20px;height:20px}
 .tools a svg:last-child{color:#8091a3}

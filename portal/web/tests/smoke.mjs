@@ -81,6 +81,7 @@ try{
   await p.getByRole('button',{name:/품질 승인자/}).click()
   await p.locator('a.task').first().waitFor()
   await nav('업무 흐름')
+  await btn('시연 예시 보기').click()
   await btn('시연 LOT 보기').click()
   await p.locator('.trace g').first().click()
   await btn('경로 고정 해제').waitFor()

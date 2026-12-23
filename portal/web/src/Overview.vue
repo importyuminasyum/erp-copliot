@@ -1,5 +1,6 @@
 <script setup>
-import {ref,computed} from 'vue'
+import {computed} from 'vue'
+import {useViewState} from './viewState'
 import {link} from './api'
 import {useRouter} from 'vue-router'
 import HandoffTrail from './HandoffTrail.vue'
@@ -8,19 +9,24 @@ import {makeSpace} from './caseSpace'
 import ProgressEntry from './ProgressEntry.vue'
 const {data,compact,dim,expanded}=defineProps({data:Object,compact:Boolean,dim:String,expanded:Boolean})
 const router=useRouter()
-const onlyLate=ref(false),onlyOpen=ref(false),focus=ref(''),bucket=ref('')
+const onlyLate=useViewState('late',false,!compact)
+const onlyOpen=useViewState('open',false,!compact)
+const focus=useViewState('dept','',!compact)
+const bucket=useViewState('status','',!compact)
 const filtered=computed(()=>data.groups.filter(g=>!focus.value||g.team===focus.value))
 const filters=[['open','미처리'],['approval','승인 대기'],['handoff','인계 대기'],['approval_late','승인 지연'],['handoff_late','인계 지연']]
 function clear(){focus.value=bucket.value='';onlyLate.value=onlyOpen.value=false}
 const single=computed(()=>data.groups.length===1)
 const overdue=row=>row.progress.days>0
 const matches=row=>(!bucket.value||row.progress.state===bucket.value||row.progress[bucket.value])&&(!onlyLate.value||overdue(row))&&(!onlyOpen.value||row.can_open)
+const showing=computed(()=>filtered.value.map(g=>({...g,total:g.rows.length,rows:g.rows.filter(matches).sort((a,b)=>b.progress.days-a.progress.days)})))
+const shownCount=computed(()=>showing.value.reduce((total,g)=>total+g.rows.length,0))
 const priorities=computed(()=>filtered.value.flatMap(group=>group.rows
   .filter(row=>matches(row)&&overdue(row)).map(row=>({row,team:group.team})))
   .sort((a,b)=>b.row.progress.days-a.row.progress.days).slice(0,3))
 const model=computed(()=>{
   const areas={설계:'design',구매:'supply',품질:'quality',생산:'product',영업:'sales'}
-  const nodes=filtered.value.flatMap(g=>g.rows.filter(matches).map(row=>({
+  const nodes=showing.value.flatMap(g=>g.rows.map(row=>({
     area:areas[g.team],id:g.team+'-'+row.number,kind:'doc',dept:g.team,
     title:(row.can_open?'':'🔒 ')+row.number,detail:row.status+(row.can_open?'':' · 목록만'),
     search:[g.team,row.status,row.number,row.progress.action].join(' '),locked:!row.can_open,
@@ -28,6 +34,7 @@ const model=computed(()=>{
     row
   })))
   const model=makeSpace(nodes,[])
+  model.zones.sort((a,b)=>data.groups.findIndex(g=>g.team===a.blocks[0].dept)-data.groups.findIndex(g=>g.team===b.blocks[0].dept))
   for(const zone of model.zones){
     zone.title=zone.blocks[0].dept
     const late=zone.blocks.filter(n=>overdue(n.row)).length
@@ -36,8 +43,13 @@ const model=computed(()=>{
   }
   return model
 })
+function documentLink(row){
+  const target=link(row)
+  if(dim==='3D')target.query.view='3d'
+  return target
+}
 function open(n){
-  if(n.row?.can_open)router.push(link(n.row))
+  if(n.row?.can_open)router.push(documentLink(n.row))
 }
 function page(offset){
   const selection=single.value?{team:data.groups[0].team}:{all:'1'}
@@ -59,26 +71,30 @@ function page(offset){
     </div>
     <div class="scoreboard" v-if="!single" aria-label="부서별 문서 처리 현황">
       <button v-for="g in data.groups" :key="g.team" :aria-pressed="focus===g.team"
-        :class="{urgent:g.metrics.late}" @click="focus=focus===g.team?'':g.team">
-        <b>{{g.team}}</b><strong>{{g.metrics.percent==null?'집계 전':g.metrics.percent+'%'}}</strong>
+        :title="g.team+' · 완료 '+g.metrics.done+' · 미처리 '+g.metrics.open+' · 미확인 '+g.metrics.unknown+' · 지연 '+g.metrics.late" :class="{urgent:g.metrics.late}" @click="focus=focus===g.team?'':g.team">
+        <b>{{g.team}}</b><strong><span>완료율 </span>{{g.metrics.percent==null?'집계 전':g.metrics.percent+'%'}}</strong>
         <i><i :style="{width:(g.metrics.percent||0)+'%'}"/></i>
         <small>미처리 {{g.metrics.open}} · 지연 {{g.metrics.late}}</small>
-        <small>완료 {{g.metrics.done}} · 미확인 {{g.metrics.unknown}}</small>
+        <small class="mobile-delay">지연 {{g.metrics.late}}</small>
+        <small class="done-count">완료 {{g.metrics.done}} · 미확인 {{g.metrics.unknown}}</small>
       </button>
     </div>
     <div class="work-filter">
       <button v-for="[key,label] in filters" :key="key" :aria-pressed="bucket===key" :class="{active:bucket===key,needs:key.endsWith('_late')&&data.metrics[key]>0}"
         @click="bucket=bucket===key?'':key">{{label}} {{data.metrics[key]}}</button>
-      <button v-if="bucket||focus||onlyOpen||onlyLate" @click="clear">필터 초기화</button>
+      <template v-if="bucket||focus||onlyOpen||onlyLate">
+        <span class="matches" role="status">{{focus||'전체 부서'}} · {{shownCount}}건 표시</span>
+        <button @click="clear">필터 초기화</button>
+      </template>
     </div>
-    <small class="basis">현재 페이지의 완료율 · 중지·취소 {{data.metrics.excluded}}건과 미확인 {{data.metrics.unknown}}건 제외 · 원본은 ERP 권한 기준 <span v-if="data.published">· 공통 목록 {{data.published}}</span></small>
+
     <p v-if="data.warning" class="hint">{{data.warning}}</p>
     <p v-if="data.tasks_limited" class="hint">일부 배정·인계 정보를 확인할 수 없어 확인된 기한만 집계했습니다.</p>
     <div class="overview-body">
     <div class="priorities" v-if="!compact&&priorities.length">
       <b>지연 업무 · 기한순</b>
       <component v-for="{row,team} in priorities" :key="team+row.number" :is="row.can_open?'RouterLink':'span'"
-        :to="row.can_open?link(row):undefined">
+        :to="row.can_open?documentLink(row):undefined">
         <strong>{{team}} · {{row.progress.days}}일 경과</strong> {{row.number}}
         <small>{{row.progress.approval_late?'승인 지연':row.progress.handoff_late?'인계 지연':'기한 경과'}} · {{row.can_open?'문서 확인 →':'목록만'}}</small>
       </component>
@@ -86,18 +102,18 @@ function page(offset){
     <HandoffTrail v-if="!compact" :department="single?data.groups[0].team:focus"/>
     <div v-if="dim==='3D'" class="spatial-map">
       <p v-if="!model.zones.length" class="muted">표시할 문서가 없습니다.</p>
-      <Space v-else :legend="['문서','','미처리','지연·불합격']" :model="model" @pick="open"/>
-      <small>부서별 문서를 표시합니다. 자물쇠가 있는 문서는 목록에서만 볼 수 있습니다. 연결 근거는 열 수 있는 문서에서 확인하세요.</small>
+      <Space v-else board search-hint="문서 번호·상태 검색" :legend="['문서','','미처리','지연·불합격']" :model="model" @pick="open"/>
+      <small>문서 번호를 선택하면 연결된 단계를 확인할 수 있습니다. 자물쇠 표시가 있는 문서는 목록만 볼 수 있습니다.</small>
     </div>
     <div v-else class="departments" :class="{focused:focus}">
-      <div v-for="g in filtered" :key="g.team" class="department">
-        <RouterLink v-if="!single" class="section-link" :to="{path:'/flow',query:{team:g.team,q:data.query}}">{{g.team}} · {{g.title}} →</RouterLink>
+      <div v-for="g in showing" :key="g.team" class="department">
+        <RouterLink v-if="!single" class="section-link" :to="{path:'/flow',query:{team:g.team,q:data.query}}">{{g.team}} · {{g.title}} <span>{{g.rows.length}}건 →</span></RouterLink>
         <small v-if="g.notice" class="warn">{{g.notice}}</small>
-        <small v-if="!g.rows.length&&!g.notice">{{data.query?'검색 결과 없음':'이 페이지에 문서 없음'}}</small>
-        <small v-if="g.rows.length&&!g.rows.some(matches)">필터에 맞는 문서 없음</small>
+        <small v-if="!g.rows.length&&!g.notice&&!g.total">{{data.query?'검색 결과 없음':'이 페이지에 문서 없음'}}</small>
+        <small v-if="!g.rows.length&&g.total">필터에 맞는 문서 없음</small>
         <div :class="{doclist:single||focus}">
-          <template v-for="row in g.rows.filter(matches)" :key="row.number">
-            <RouterLink v-if="row.can_open" class="entry" :class="{late:overdue(row)}" :to="link(row)">
+          <template v-for="row in g.rows" :key="row.number">
+            <RouterLink v-if="row.can_open" class="entry" :class="{late:overdue(row)}" :to="documentLink(row)">
               <ProgressEntry :row="row"/>
             </RouterLink>
             <div v-else class="entry locked" :class="{late:overdue(row)}" aria-disabled="true">
@@ -108,6 +124,7 @@ function page(offset){
       </div>
     </div>
     </div>
+    <small class="basis">현재 페이지의 완료율 · 중지·취소 {{data.metrics.excluded}}건과 미확인 {{data.metrics.unknown}}건 제외 · 원본은 ERP 권한 기준 <span v-if="data.published">· 공통 목록 {{data.published}}</span></small>
     <div class="pager" v-if="!compact">
       <RouterLink class="button" v-if="data.offset" :to="page(Math.max(0,data.offset-data.size))">이전 문서</RouterLink>
       <RouterLink class="button" v-if="data.groups.some(g=>g.more)" :to="page(data.offset+data.size)">다음 문서</RouterLink>
@@ -132,11 +149,11 @@ function page(offset){
   .scoreboard{clear:both}
 }
 .scoreboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));gap:8px;margin:10px 0}
-.scoreboard button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:5px;padding:12px;background:white;border-color:var(--line);gap:4px}
+.scoreboard button{display:grid;grid-template-columns:1fr auto;text-align:left;padding:10px;background:white;border-color:var(--line);gap:4px}
 .scoreboard button:hover{background:#f4faf9;border-color:var(--teal)}
 .scoreboard b,.scoreboard strong{font-size:17px;color:var(--navy)}
 .scoreboard i,.scoreboard small{grid-column:1/-1;font-size:14px}
-.scoreboard i{height:6px;border-radius:6px;display:block;background:#dae6e9}
+.scoreboard i{height:5px;border-radius:6px;display:block;background:#dae6e9}
 .scoreboard i i{background:#17847d}
 .scoreboard .urgent small:first-of-type{color:#a63b18;font-weight:700}
 .scoreboard button[aria-pressed=true]{border-color:#006e6b;box-shadow:inset 0 0 0 1px #006e6b;background:#e5f5f3}
@@ -163,18 +180,47 @@ a.entry:hover{border-color:var(--teal);text-decoration:none}
 .expanded .work-filter button{font-size:15px;min-height:36px}
 .expanded .scoreboard strong{font-size:21px}
 .expanded .scoreboard b{font-size:19px}
-.spatial-map{min-width:0}
+.spatial .overview-body{display:flex;flex-direction:column}
+.spatial-map{min-width:0;order:-1}
+.scoreboard strong span{font-size:12px;color:var(--grey);font-weight:500}
+.scoreboard .done-count{font-size:12px}
+.scoreboard .mobile-delay{display:none}
+.overview .basis{margin-top:10px}
+.matches{font-weight:650;color:var(--teal);margin:0 6px 0 auto}
+.section-link{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.section-link span{font-size:12px;font-weight:500}
+.pager:empty{display:none}
 @container(min-width:940px){
-  .expanded.spatial .scoreboard button{padding:6px 10px;gap:2px}
-  .expanded.spatial .scoreboard small:last-child{display:none}
-  .expanded.spatial .work-filter{margin:6px 0}
-  .expanded.spatial .overview-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,28%);align-items:start;gap:12px;margin-top:12px}
-  .expanded.spatial .spatial-map{grid-row:1/4;grid-column:1}
-  .expanded.spatial .spatial-map:only-child{grid-column:1/-1}
-  .expanded.spatial .overview-body .priorities{display:grid;gap:12px;margin:0;padding:14px;grid-column:2}
-  .expanded.spatial .priorities :is(a,span){font-size:15px;display:grid;gap:3px}
-  .expanded.spatial :deep(.trail){margin:0;grid-column:2;min-width:0}
-  .expanded.spatial :deep(.space-tools){margin-top:0}
-  .expanded.spatial :deep(.world){height:clamp(360px,calc(100dvh - 374px),700px)}
+  .overview-title{min-height:32px}
+  .overview-title+.summary p{margin:4px 0}
+  .scoreboard button{grid-template-columns:1fr auto;padding:8px 11px;gap:3px}
+  .scoreboard i{margin:2px 0}
+  .scoreboard small{font-size:13px}
+  .scoreboard .done-count{display:block}
+  .overview .work-filter{margin:8px 0}
+  .spatial-map :deep(.space-tools){margin:6px 0}
+  .spatial .scoreboard .done-count{display:none}
+
+  .spatial-map :deep(.shelves){padding:8px}
+  .spatial-map :deep(.legend){margin:6px 0}
+  .spatial-map :deep(svg.world){max-height:65dvh}
+  .spatial .priorities{margin-bottom:0}
+}
+@container(max-width:740px){
+  .scoreboard{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .scoreboard button{display:flex;flex-direction:column;align-items:center;padding:7px 1px;text-align:center}
+  .scoreboard b,.scoreboard strong,.expanded .scoreboard b,.expanded .scoreboard strong{font-size:15px}
+  .scoreboard strong span,.scoreboard small{display:none}
+  .scoreboard .mobile-delay{display:block;font-size:12px}
+  .scoreboard .urgent .mobile-delay{color:#a83d17;font-weight:650}
+  .scoreboard i{width:90%;height:4px}
+  .scoreboard i i{max-width:100%}
+  .work-filter{gap:5px}
+  .work-filter button,.expanded .work-filter button{padding:4px 7px;font-size:13px}
+  .summary p{margin:2px 0;font-size:13px}
+  .summary label{font-size:13px}
+  .priorities{gap:5px;padding:8px}
+  .priorities :is(a,span){flex:1 0 100%;padding:4px 8px}
+  .departments{grid-template-columns:1fr}
 }
 </style>

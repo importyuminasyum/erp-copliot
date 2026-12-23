@@ -1,13 +1,19 @@
 <script setup>
-import {computed,reactive,ref} from 'vue'
+import {computed,reactive,ref,watch} from 'vue'
+import ProcessSpace from './ProcessSpace.vue'
+import DepartmentSpace from './DepartmentSpace.vue'
 import {center} from '../../../frontend/src/spaceModel.ts'
 import {projector,home} from '../../../frontend/src/spaceProjection.ts'
 import {arrangeLabels,caption} from '../../../frontend/src/spaceLabels.ts'
 import {labelWires} from '../../../frontend/src/spaceWires.ts'
-const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String,linearPath:Boolean,presenting:Boolean})
+const props=defineProps({board:Boolean,process:Array,model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String,linearPath:Boolean,presenting:Boolean})
 const emit=defineEmits(['pick'])
 const view=reactive({...home})
 const search=ref(''), filter=ref(''), pan=ref(false)
+const aligned=ref(props.board||!!props.process)
+watch(()=>props.model.zones, zones=>{
+  if(filter.value&&!zones.some(zone=>zone.key===filter.value))filter.value=''
+})
 const W=1080,H=props.linearPath?510:720
 const framed=computed(()=>props.presenting && view.yaw===home.yaw && view.elevation===home.elevation && view.zoom===home.zoom && !view.dx && !view.dy)
 // In the default left-to-right projection, give incoming and outgoing
@@ -87,11 +93,17 @@ function move(e){
   <div class="space-tools">
     <input type="search" v-model="search" aria-label="3D 검색" :placeholder="searchHint||(legend?'부품·검사·파일 검색':'문서·품번·고객 검색')">
     <select aria-label="3D 영역" v-model="filter"><option value="">전체 영역</option><option v-for="z in model.zones" :key="z.key" :value="z.key">{{z.title}}{{linearPath?' · '+z.detail:''}}</option></select>
+    <button v-if="board||process" @click="aligned=!aligned">{{aligned?'자유 회전':board?'부서별 정렬':'순서대로 보기'}}</button>
+    <template v-if="!aligned">
     <button :aria-pressed="pan" @click="pan=!pan">{{pan?'이동 중':'회전 중'}}</button>
     <button aria-label="3D 확대" @click="zoom(1.2)">＋</button><button aria-label="3D 축소" @click="zoom(1/1.2)">－</button>
     <button @click="reset">시점 초기화</button>
+    </template>
+    <button v-else-if="search||filter" @click="reset">검색 초기화</button>
   </div>
-  <svg class="world" :viewBox="framed?'-18 60 1150 466':'0 0 '+W+' '+H" aria-label="3D 업무 흐름" @pointerdown="begin" @pointermove="move"
+  <ProcessSpace v-if="aligned&&process" :steps="process" :model="model" :active="active" :marks="marks" :visible="visible" @pick="emit('pick',$event)"/>
+  <DepartmentSpace v-else-if="aligned" :model="model" :visible="visible" @pick="emit('pick',$event)"/>
+  <svg v-else class="world" :viewBox="framed?'-18 60 1150 466':'0 0 '+W+' '+H" aria-label="3D 업무 흐름" @pointerdown="begin" @pointermove="move"
     @lostpointercapture="start=null" @wheel.prevent="zoom($event.deltaY>0?.91:1.1)">
     <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="48" height="24"><path d="M0 12L24 0 48 12 24 24Z" stroke="#213b53" stroke-width=".6" fill="none"/></pattern></defs>
     <rect x="-70" y="-50" width="1250" height="880" fill="url(#grid)"/>
@@ -121,8 +133,9 @@ function move(e){
       </g>
     </g>
   </svg>
-  <p class="muted">드래그로 회전 · Shift로 이동 · 휠로 확대</p>
-  <div v-if="legend" class="legend"><span v-for="label in legend" :key="label">{{label}}</span></div>
+  <p v-if="!aligned" class="muted">드래그로 회전 · Shift로 이동 · 휠로 확대</p>
+  <div v-if="process" class="legend"><span>확인</span><span hidden></span><span>추가 확인</span><span>검토 필요</span></div>
+  <div v-else-if="legend" class="legend"><span v-for="label in legend" :key="label">{{label}}</span></div>
   <div v-else class="legend"><span>문서</span><span>제품·거래처</span><span>검토</span><span>이상·지연</span></div>
 </template>
 <style>

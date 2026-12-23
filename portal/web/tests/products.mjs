@@ -294,6 +294,7 @@ try{
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await p.setViewportSize({width:1460,height:932})
     await button('검색 해제').click()
+    await button('문서 번호').click()
     await p.getByLabel('문서 검색',{exact:true}).waitFor()
     await button('로그아웃').click()
     await p.getByRole('button',{name:/구매 담당자/}).click()

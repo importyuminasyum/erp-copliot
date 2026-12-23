@@ -13,8 +13,8 @@ import LotPath from './LotPath.vue'
 import CaseJourney from './CaseJourney.vue'
 import FailureImpact from './FailureImpact.vue'
 
-defineProps({dim:String})
-const emit=defineEmits(['active','dimension'])
+defineProps({dim:String,otherSearch:Boolean})
+const emit=defineEmits(['active','dimension','example'])
 const spotlight=ref(false),stageRoot=ref(),expandButton=ref()
 function toggleStage(value){
   spotlight.value=value
@@ -53,7 +53,10 @@ const releaseView=ref(false),shipmentFocus=ref('')
 const batch=ref(null),batchNote=ref(''),showPath=ref(true)
 const origin=ref(''),part=ref('')
 const demoMode=session.mode==='showcase'&&!session.nist_only
+const examples=ref(false)
 function example(){
+  emit('example')
+  examples.value=false
   q.value='SIM-CASE-01'
   kind.value='auto'
   search()
@@ -325,22 +328,30 @@ async function open(d){
         <button @click="toggleStage(false)">발표 종료</button>
       </div>
     </div>
-    <form class="lookup" @submit.prevent="search">
-      <strong>제품 통합 검색</strong>
+    <div class="search-dock" :class="{'find-panel':$slots.modes}">
+      <slot name="modes" :reset="reset" v-if="!choice&&!busy"/>
+      <slot v-if="otherSearch" name="other"/>
+      <form v-else class="lookup" @submit.prevent="search">
+      <strong v-if="!$slots.modes||choice||busy">제품 통합 검색</strong>
       <select aria-label="검색 항목" v-model="kind" @change="reset(false)">
         <option v-for="(label,key) in labels" :key="key" :value="key">{{label}}</option>
       </select>
       <input type="search" aria-label="제품 통합 검색" v-model="q" maxlength="140" required @input="reset(false)"
-        placeholder="제품명, 품번, ECN No., ECR No., LOT, 시리얼 번호">
+        placeholder="제품명 일부 또는 품번, ECN, ECR, LOT, 시리얼 전체">
       <button class="primary" :disabled="!!busy">이력 검색</button>
       <button type="button" v-if="results||error||busy" @click="reset()">검색 해제</button>
-      <RouterLink v-if="demoMode&&!results" class="button" :to="{path:'/flow',query:{productSearch:'JM-3',release:'1',view:dim.toLowerCase()}}">JM-3 설계 변경 → 출하</RouterLink>
-      <button type="button" v-if="demoMode&&!results" class="case-start" @click="example">NIST 실측 + 가상 제품 보기</button>
-      <RouterLink v-if="demoMode&&!results" :to="{path:'/measurements',query:{characteristic_status:'FAIL'}}">NIST 불합격 보기 →</RouterLink>
       <small v-if="choice?.dataset==='nist-case'">시연용 제품 이력입니다. 실제 측정값과 가상 문서는 오른쪽에서 출처별로 볼 수 있습니다.</small>
       <small v-else-if="!isERP()">NIST 부품명, 시리얼, 검사표의 Part Number로 찾을 수 있습니다. 사내 번호는 확인된 대응표가 필요합니다.</small>
-      <small v-else-if="!history">제품명은 일부만 입력해도 됩니다. 번호는 전체를 입력하세요. 원본 열람은 ERP 권한을 따릅니다.</small>
-    </form>
+      <small v-else-if="!history&&!$slots.modes">제품명은 일부만 입력해도 됩니다. 번호는 전체를 입력하세요.</small>
+      </form>
+      <button type="button" v-if="demoMode&&!results&&!busy" :aria-expanded="examples" @click="examples=!examples" class="examples">시연 예시 {{examples?'접기':'보기'}}</button>
+      <div v-if="examples&&demoMode&&!results&&!busy" class="samples">
+        <RouterLink class="button" :to="{path:'/flow',query:{productSearch:'JM-3',release:'1',view:dim.toLowerCase()}}">JM-3 설계 변경 → 출하</RouterLink>
+        <button type="button" @click="example">NIST 실측 + 가상 제품 보기</button>
+        <RouterLink class="button" to="/measurements?characteristic_status=FAIL">NIST 불합격 보기 →</RouterLink>
+        <slot name="samples"/>
+      </div>
+    </div>
     <p v-if="busy" role="status">{{busy}}</p>
     <p v-if="error" role="alert">{{error}} <button @click="search">다시 검색</button></p>
     <p v-for="w in warnings" :key="w" class="muted">{{w}}</p>
@@ -564,12 +575,27 @@ summary{font-weight:bold;cursor:pointer;color:var(--teal)}
   .lookup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .lookup strong,.lookup input,.lookup small,.lookup>a:not(.button){grid-column:1/-1}
   .lookup select{grid-column:1/-1}
-  .lookup:has(.case-start) button.primary{grid-column:1/-1}
-  .lookup .case-start,.lookup a.button{font-size:13px;height:100%;text-align:center;padding:7px}
-  .lookup .case-start{background:white;color:var(--teal);border-color:var(--line)}
+
   .lookup:has(strong+select) strong{grid-column:1;grid-row:1}
   .lookup strong+select{grid-column:2;grid-row:1}
   .streams button{padding:8px}
   .product-root{font-size:15px}
+}
+.find-panel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.find-panel .lookup{flex:1;min-width:0;border:none;padding:0}
+.find-panel .lookup input{flex:1;min-width:120px}
+.samples{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;border-top:1px solid var(--line);padding-top:10px}
+.examples{color:var(--grey);border:none;background:#f4f6f9;font-size:13px}
+@media(max-width:920px){
+  .find-panel{gap:8px}
+  .find-panel .lookup{display:flex;order:2;flex:1 0 100%}
+  .find-panel .lookup :is(button,select){flex:none}
+  .samples{order:3}
+  .examples{margin-left:auto;padding:5px 8px}
+}
+@media(max-width:560px){
+  .find-panel .lookup input{flex-basis:100%;order:-1}
+  .find-panel .lookup select{flex:1;max-width:100%}
+  .find-panel .lookup strong{display:none}
 }
 </style>

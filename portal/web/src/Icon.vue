@@ -1,6 +1,9 @@
 <script setup>
 defineProps({name:String})
 const strokes={
+  inbox:'M3 13l3-9h12l3 9v7H3zM3 13h5l1 3h6l1-3h5',
+  check:'M17 3h3v18H4V3h3m1 0h8v4H8zM8 13l3 3 5-6',
+  left:'M20 12H4m6-6-6 6 6 6',
   clock:'M12 7v5l3 2 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
   flow:'M4 8h5V3H4zM15 21h5v-5h-5zM6.5 8v7q0 3.5 3.5 3.5h5M9 5.5h5q3.5 0 3.5 3.5v3m-3-3 3 3 3-3',
   cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10M8 5l9 5',

@@ -41,6 +41,7 @@ try{
   await btn('로그아웃').click()
   await login(/품질 승인자/)
   await p.getByRole('navigation').getByText('업무 흐름').click()
+  await btn('시연 예시 보기').click()
   await btn('시연 LOT 보기').click()
   await p.locator('.trace').waitFor()
   await switchDim('3D')
