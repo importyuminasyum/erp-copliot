@@ -31,6 +31,7 @@ try{
   await map.waitFor()
   assert.match(await map.innerText(),/4,229건/)
   assert.match(await map.innerText(),/154건/)
+  if(mode.nist_erp)assert.match(await map.innerText(),/ERPNext/)
   assert.equal(await map.locator('[data-step]').count(),6)
   await snapshot('journey2d')
   await map.locator('[data-step="설계 변경"]').click()
@@ -69,6 +70,12 @@ try{
   await p.getByRole('navigation').getByText('AI 에이전트').click()
   await btn('SIM-CASE-01 제품 이력').click()
   await p.locator('.exchange').getByText(/다온자동화/).waitFor()
+  if(mode.nist_erp){
+    const reply=await p.locator('.exchange').innerText()
+    assert.match(reply,/ERPNext/)
+    assert.match(reply,/4,229건/)
+    assert.match(reply,/FAIL 154건/)
+  }
   await p.locator('.exchange').getByRole('link').click()
   await map.waitFor()
   assert.deepEqual(issues,[])

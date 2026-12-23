@@ -24,6 +24,9 @@ if MODE == "erp" and os.getenv("PORTAL_DATA_ROOT"):
         raise ImproperlyConfigured("PORTAL_DATA_ROOT requires an absolute directory")
     STORE = root / PROFILE
 STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
+# Only the dedicated showcase import creates this activation marker.
+NIST_ERP = MODE == "showcase" and not NIST_ONLY and os.getenv(
+    "PORTAL_NIST_ERP", "1" if (STORE / "nist-erp-v1").is_file() else "0") == "1"
 SECRET_KEY = os.environ.get("PORTAL_SECRET")
 if not SECRET_KEY:
     key = STORE / "django.key"

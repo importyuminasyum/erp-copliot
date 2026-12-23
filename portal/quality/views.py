@@ -89,7 +89,7 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
         from workspace.nist_case import failure_path
         from workspace.handoffs import related
         row = self.get_object()
-        path = failure_path(row)
+        path = failure_path(row,request)
         record(request, "NIST 불합격 영향 경로", "가상 연결 조회", measurement=row.pk, part=row.part)
         response = Response({**path, "measurement": Row(row).data,
                              "handoffs": related(request, row), "agent": failure_agent.briefing(row, path)})
@@ -105,7 +105,7 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
             raise ValidationError("선택한 실측 기록에 대해 240자 이내로 질문하세요.")
         if request.data.get("scope") == "failure":
             from workspace.nist_case import failure_path
-            path = failure_path(row)
+            path = failure_path(row,request)
             reply = failure_agent.answer(row, path, text.strip())
             record(request, "불합격 후속 질문", reply["topic"], measurement=row.pk)
             return Response(reply, headers={"Cache-Control": "private, no-store"})
@@ -113,7 +113,10 @@ class Measurements(viewsets.ReadOnlyModelViewSet):
 
     def retrieve(self, request, *args, **kwargs):
         row = self.get_object()
-        return Response({**Row(row).data, "recommendations": recommended(row, request.user)})
+        data = {**Row(row).data, "recommendations": recommended(row, request.user)}
+        if hasattr(request,"_nist_snapshot"):
+            data["erp_group"] = request._nist_snapshot[0][row.group_id]["name"]
+        return Response(data)
 
     @action(detail=True, methods=["put", "delete"])
     def reviewed(self, request, pk=None):

@@ -60,6 +60,8 @@ function page(offset){
   <section class="overview" :class="{single,expanded,spatial:dim==='3D'}">
     <div class="line overview-title">
       <h2>{{single?data.groups[0].team+' · '+data.groups[0].title+' 목록':'전체 업무 흐름'}}</h2>
+      <RouterLink v-if="data.nist_erp && !compact && !single"
+        :to="{path:'/flow',query:{productSearch:'SIM-CASE-01',view:dim==='3D'?'3d':'2d'}}">NIST 실측 · 가상 제품 이력 →</RouterLink>
       <RouterLink v-if="compact" :to="page(0)">전체 화면에서 보기 →</RouterLink>
     </div>
     <div class="line summary">

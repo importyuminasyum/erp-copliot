@@ -13,7 +13,7 @@ onMounted(()=>run(()=>api('measurements/?'+new URLSearchParams(route.query))))
 </script>
 
 <template>
-  <div class="heading"><div><p class="eyebrow">NIST · 제조 실험 실측</p><h1>검사 기록 찾기</h1></div>
+  <div class="heading"><div><p class="eyebrow">{{session.nist_erp?'ERPNext · ':''}}NIST · 제조 실험 실측</p><h1>검사 기록 찾기</h1></div>
     <RouterLink to="/processes">생산 파일별 집계 →</RouterLink><RouterLink to="/measurements/5">Plate 117 원뿔 각도 →</RouterLink></div>
   <form class="card filters" @submit.prevent="search()">
     <button v-if="filters.group_id" type="button" @click="filters.group_id='';search()">선택한 검사 그룹 ×</button>

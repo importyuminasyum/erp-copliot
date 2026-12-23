@@ -199,6 +199,32 @@ $env:PORTAL_MODE="showcase"
 
 ### NIST 실측과 가상 제품의 통합 이력
 
+#### 전용 ERPNext에 NIST 자료 등록하기
+
+[시연 환경](#2-별도-시연-환경에서-erpnext와-연결) 설치와 Django 마이그레이션을 마친 뒤, `portal`에서 서버를 중지하고 아래 명령을 실행합니다. 등록 도구는 로컬 Docker의 `erp-copilot-showcase-backend-1` 컨테이너와 `frontend` 사이트 전용입니다. 메일 및 스케줄러가 중지된 환경을 확인합니다. 스키마 생성은 일반 데이터와 별도로 커밋될 수 있으므로 먼저 백업합니다.
+
+```sh
+export PORTAL_MODE=showcase PORTAL_NIST_ONLY=0 PORTAL_ERP_WRITE=0
+docker exec erp-copilot-showcase-backend-1 bench --site frontend backup
+.venv/bin/python tools/publish_nist.py
+.venv/bin/python tools/publish_nist.py --apply
+npm --prefix web run build
+.venv/bin/python manage.py runserver 127.0.0.1:18350 --noreload
+```
+
+첫 실행은 Django 검색 색인과 포함된 NIST 추출본을 대조하고 등록 예정 수량을 보여 줍니다. `--apply`를 붙이면 ERPNext에 등록하고 저장값을 다시 읽어 검증합니다. 동일한 자료를 다시 실행하면 추가 건수는 0입니다. 같은 번호의 다른 자료가 있으면 중단합니다. 기존 설계·구매·생산·품질·영업 역할에는 새 문서의 읽기만 허용합니다.
+
+| ERPNext 저장 위치 | 내용 | 출처 |
+|---|---|---|
+| `Copilot QIF Group` 및 하위 `Copilot QIF Reading` | 검사 그룹 118개, 측정 특성 4,229건, 원본 FAIL 154건 | NIST QIF 추출값 |
+| `Copilot Process File` | 파일 60개, 이벤트 합계 1,206,658건 | NIST MTConnect 파일별 집계. 개별 이벤트 원문은 미포함 |
+| `Item` | SIM-CASE-01, SIM-BOX, SIM-PLATE, SIM-COVER | 가상 품목 4개. 재고·구매·판매 비활성 |
+| `Copilot Demo Case` 및 하위 `Copilot Demo Step` | 시연 제품 1개와 설계 변경부터 고객까지 업무 기록 17개 | 가상. 실제 발주·입출고·회계 전표 생성 및 메일 발송 없음 |
+
+등록이 끝나면 `.state/showcase/nist-erp-v1` 표시 파일이 생성됩니다. 이후 통합 시연 모드에서 로그인한 직원의 ERPNext 권한으로 조회합니다. 실측 검색과 검토 기록은 ERPNext와 모든 원본 필드를 대조한 Django 색인을 사용합니다. ERP 접근 거부나 누락, 값 불일치가 발생하면 해당 조회를 중단합니다. 등록 전 로컬 예시와 실측 전용 모드는 별도로 유지됩니다.
+
+**확인 방법** — 전체 업무 흐름의 **NIST 실측 · 가상 제품 이력**을 열고 2D와 3D를 전환합니다. 두 화면의 전체 이력 195건에는 검사 그룹 118개, 가공 파일 60개, 가상 업무 17건이 포함됩니다. AI 에이전트에 `SIM-CASE-01 제품 이력`, `NIST 실측 불합격 현황`을 입력해 ERPNext 표시와 수치를 비교합니다. 제조 실측에서 불합격 항목을 선택하면 `NIST-QIF-0001`처럼 ERPNext 검사 문서 번호도 확인할 수 있습니다. 가상 품목 4개는 설계 업무 완료 건수에서 분리하며 제품 검색으로 조회할 수 있습니다.
+
 전용 ERP 시연 모드에서 [정밀 제어함 2D](http://127.0.0.1:18350/flow?productSearch=SIM-CASE-01) 또는 [3D](http://127.0.0.1:18350/flow?view=3d&productSearch=SIM-CASE-01)를 엽니다. 업무 흐름에서 **시연 예시 보기 → NIST 실측 + 가상 제품 보기**를 눌러도 됩니다. 이 사례는 `PORTAL_MODE=showcase`와 `PORTAL_NIST_ONLY=0`에서만 사용할 수 있습니다.
 
 | 출처 | 제품 이력에 사용한 자료 | 연결 기준 |

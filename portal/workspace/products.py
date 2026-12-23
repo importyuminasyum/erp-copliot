@@ -32,9 +32,13 @@ def candidates(request, query):
             items.append(candidate(code, history["name"], history["code"], {"ecr":[number]}, query))
     for item in items:
         item.update(dataset=dataset, origin=origin)
-    demo = nist_case.search(query)
+    demo = nist_case.search(query,request)
     if demo:
-        items.append(demo)
+        if settings.NIST_ERP:
+            # The native Item and the linked case describe one product.
+            item_codes = set(nist_case.aliases()["code"])
+            items = [row for row in items if row["id"] not in item_codes]
+        items.insert(0,demo)
     record(request, "제품 검색", f"{len(items)}건")
     return {"candidates": items, "warning": warning}
 
@@ -52,7 +56,7 @@ def history(request):
     if not valid_number(key):
         raise ValidationError("제품 식별자를 확인하세요.")
     if request.query_params.get("dataset") == nist_case.DATASET:
-        data = nist_case.history(key)
+        data = nist_case.history(key,request)
     else:
         dataset, origin, provider = source(request)
         if request.query_params.get("dataset", dataset) != dataset:

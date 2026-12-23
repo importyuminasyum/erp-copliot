@@ -1,7 +1,7 @@
 <script setup>
 import {onMounted,ref,computed} from 'vue'
 import {useRoute} from 'vue-router'
-import {api,useLoad,format} from './api'
+import {api,useLoad,format,session} from './api'
 const {run,data,pending,error}=useLoad()
 const filter=ref(useRoute().query.part||'')
 const shown=computed(()=>data.value?.files.filter(f=>!filter.value||f.part_type===filter.value)||[])
@@ -11,7 +11,7 @@ onMounted(()=>run(()=>api('processes/')))
 
 <template>
   <RouterLink to="/measurements">← 검사 기록으로</RouterLink>
-  <div class="heading"><div><p class="eyebrow">NIST · MTConnect 가공 기록</p><h1>생산 파일별 집계</h1></div></div>
+  <div class="heading"><div><p class="eyebrow">{{session.nist_erp?'ERPNext · ':''}}NIST · MTConnect 가공 기록</p><h1>생산 파일별 집계</h1></div></div>
   <p role="alert" v-if="error">{{error}}</p>
   <p v-if="pending">기록을 확인하는 중입니다…</p>
   <section class="card" v-if="data">

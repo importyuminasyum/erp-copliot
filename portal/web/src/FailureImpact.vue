@@ -69,7 +69,7 @@ const model=computed(()=>{
     <SplitPanel v-if="data">
       <section class="card map-card">
         <div class="origin">
-          <div><span class="fail">실측 FAIL</span> <strong>{{row.part}} · {{row.characteristic_name||row.characteristic_type}}</strong></div>
+          <div><small v-if="data.erp_group">ERPNext · {{data.erp_group}}</small><span class="fail">실측 FAIL</span> <strong>{{row.part}} · {{row.characteristic_name||row.characteristic_type}}</strong></div>
           <strong>{{row.measured_value||'미기재'}}</strong>
         </div>
         <div class="limit"><strong>가상 영향 시나리오</strong> {{data.basis}}</div>

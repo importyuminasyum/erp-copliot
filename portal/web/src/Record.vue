@@ -54,7 +54,7 @@ onMounted(load)
             <div>{{r.defined_as_limit==='false'?'최대 편차':'상한'}}<strong>{{r.maximum||'—'}}</strong></div>
           </div>
           <p :class="r.needs_check?'hint':'tip'">{{r.reason}}</p>
-          <dl><dt>원본 파일</dt><dd>{{r.source}}</dd><dt>그룹 판정</dt><dd>{{r.group_status}}</dd><dt>시리얼</dt><dd>{{r.serial||'미기재'}}</dd><dt>측정 식별자</dt><dd>{{r.measurement_key}}</dd></dl>
+          <dl><template v-if="r.erp_group"><dt>ERPNext</dt><dd>{{r.erp_group}}</dd></template><dt>원본 파일</dt><dd>{{r.source}}</dd><dt>그룹 판정</dt><dd>{{r.group_status}}</dd><dt>시리얼</dt><dd>{{r.serial||'미기재'}}</dd><dt>측정 식별자</dt><dd>{{r.measurement_key}}</dd></dl>
         </section>
         <section class="card">
           <h2>실측 기록에 질문하기</h2>

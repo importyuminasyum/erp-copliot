@@ -102,7 +102,14 @@ def department(erp, team, offset, size, query, today, shared, opened=None):
     skip = offset - start
     keys = []
     try:
-        keys = employee_list(erp, kind, query, start, skip+size+1)
+        filters = None
+        if team=="설계" and not query:
+            from . import nist_case, nist_erp
+            if nist_erp.active():
+                # Reference-only Items are a single showcase journey. Do not
+                # count four new design completions or displace delayed work.
+                filters = [["name", "not in", nist_case.aliases()["code"]]]
+        keys = employee_list(erp, kind, query, start, skip+size+1, filters=filters)
     except ERPSessionExpired:
         raise
     except ERPPermissionError:
@@ -144,6 +151,7 @@ def department(erp, team, offset, size, query, today, shared, opened=None):
 
 def listing(request, areas, offset, size, query, *, opened=None):
     today = timezone.localdate()
+    from . import nist_erp
     shared, published, warning = directory()
     groups = [department(request.erp,team,offset,size,query,today,shared,opened) for team in areas]
     rows = [row for group in groups for row in group["rows"]]
@@ -165,7 +173,7 @@ def listing(request, areas, offset, size, query, *, opened=None):
     for group in groups:
         group["metrics"] = summarize(group["rows"])
     metrics = summarize(rows)
-    return {"groups":groups, "tasks_limited":limited, "today":today.isoformat(), "offset":offset,
+    return {"groups":groups, "nist_erp":nist_erp.active(), "tasks_limited":limited, "today":today.isoformat(), "offset":offset,
             "size":size, "count":len(rows), "open_count":len(index), "late":metrics["late"], "metrics":metrics, "query":query,
             "published":published, "warning":warning, "partial":bool(limited or any(g["notice"] or g["more"] for g in groups))}
 

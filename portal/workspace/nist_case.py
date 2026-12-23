@@ -1,4 +1,4 @@
-"""Read-only demonstration projection. No changes to NIST measurements or ERPNext."""
+"""Product and failure projections shared by the agent and both flow views."""
 import re
 
 from django.conf import settings
@@ -6,6 +6,7 @@ from rest_framework.exceptions import NotFound
 
 from .product_keys import LABELS, candidate
 from .product_nist import evidence
+from . import nist_erp
 
 DATASET = "nist-case"
 CODE = "SIM-CASE-01"
@@ -32,17 +33,22 @@ def aliases():
             "ecn": [ECN], "ecr": [ECR], "lot": [lot(p) for p in PARTS], "serial": [SERIAL]}
 
 
-def search(query):
+def search(query, request=None):
     if not enabled():
         return None
-    item = candidate(CODE, NAME, CODE, aliases(), query)
+    if nist_erp.active():
+        if not candidate(CODE,NAME,CODE,aliases(),query):
+            return None
+        case = nist_erp.scenario(request)
+        item = candidate(CODE, case["name"], CODE, case["aliases"], query)
+    else:
+        item = candidate(CODE, NAME, CODE, aliases(), query)
     if item:
         return {**item, "dataset": DATASET, "origin": "simulated"}
 
 
-def history(code):
-    if not enabled() or code != CODE:
-        raise NotFound("시연 제품을 확인하세요.")
+def template():
+    """Seed only, also used for offline demonstrations without a published site."""
     docs, edges, components = [], [], []
 
     def link(start, end, relation, basis="simulated"):
@@ -89,39 +95,46 @@ def history(code):
         f"{CUSTOMER} · {NAME} 1대 인수.", [delivery])
     docs[-1]["title"] = CUSTOMER
 
-    # Real files are reference material by part family only. No serial, date or lot joins.
+    return {"id":CODE,"name":NAME,"code":CODE,"dataset":DATASET,"origin":"simulated",
+            "aliases":aliases(),"documents":docs,"provider":"local",
+            "chain":{"stages":STAGES,"components":components,"edges":edges,"work":work,
+                     "delivery":delivery,"customer_id":customer_id,"customer":CUSTOMER,
+                     "serial":SERIAL,"ecn":ECN,"ecr":ECR,"references":[QIF,MT]}}
+
+
+def history(code, request=None):
+    if not enabled() or code!=CODE:
+        raise NotFound("시연 제품을 확인하세요.")
+    from copy import deepcopy
+    live = nist_erp.active()
+    product = deepcopy(nist_erp.scenario(request)) if live else template()
+    chain = product["chain"]
     stats = []
-    for part in PARTS:
-        rows = evidence(part)
+    for component in chain["components"]:
+        part = component["part"]
+        rows = list(nist_erp.evidence(request,part)) if live else evidence(part)
         for row in rows:
             inspection = "group_id" in row
-            node = {**row, "source_stage": row["stage"], "stage": QIF if inspection else MT,
-                    "title": part + " · " + row["title"]}
-            docs.append(node)
-            link(row["id"], f"QI-SIM-{part.upper()}" if inspection else work,
-                 "같은 부품 종류의 참고 자료", "reference")
-        stats.append({"part": part, "measurements": sum(r.get("count", 0) for r in rows),
-                      "failed": sum(r.get("failed", 0) for r in rows),
-                      "flagged": sum(r.get("flagged", 0) for r in rows),
-                      "groups": sum("group_id" in r for r in rows),
-                      "files": sum("process" in r for r in rows),
-                      "events": sum(r.get("events", 0) for r in rows)})
+            product["documents"].append({**row,"source_stage":row["stage"],"stage":QIF if inspection else MT,
+                                         "title":part+" · "+row["title"]})
+            chain["edges"].append({"source":row["id"],"target":component["inspection"] if inspection else chain["work"],
+                                   "basis":"reference","relation":"같은 부품 종류의 참고 자료"})
+        stats.append({"part":part,"measurements":sum(r.get("count",0) for r in rows),
+                      "failed":sum(r.get("failed",0) for r in rows),"flagged":sum(r.get("flagged",0) for r in rows),
+                      "groups":sum("group_id" in r for r in rows),"files":sum("process" in r for r in rows),
+                      "events":sum(r.get("events",0) for r in rows)})
+    chain["stats"] = stats
     missing = [r["part"] for r in stats if not r["groups"] or not r["files"]]
-    return {"id": CODE, "name": NAME, "code": CODE, "dataset": DATASET,
-            "origin": "simulated", "aliases": aliases(), "documents": docs,
-            "chain": {"stages": STAGES, "components": components, "edges": edges, "stats": stats,
-                      "work": work, "delivery": delivery, "customer_id": customer_id,
-                      "customer": CUSTOMER, "serial": SERIAL, "ecn": ECN, "ecr": ECR,
-                      "references": [QIF, MT]},
-            "warning": ("일부 NIST 원본이 없습니다. 확인 필요 · " + ", ".join(missing)) if missing else ""}
+    product["warning"] = ("일부 NIST 원본이 없습니다. 확인 필요 · "+", ".join(missing)) if missing else ""
+    return product
 
 
-def failure_path(row):
+def failure_path(row, request=None):
     """Project only the selected QIF record and its explicitly linked demonstration branch."""
     unavailable = "이 측정값에 연결된 시연 경로가 없습니다."
     if not enabled() or row.characteristic_status != "FAIL" or row.part not in PARTS:
         raise NotFound(unavailable)
-    product = history(CODE)
+    product = history(CODE,request)
     chain = product["chain"]
     component = next((c for c in chain["components"] if c["part"] == row.part), None)
     docs = {d["id"]: d for d in product["documents"]}
@@ -154,20 +167,31 @@ def failure_path(row):
     ]
     edges = [{"source":a["id"], "target":b["id"], "basis":basis}
              for a, b, basis in zip(nodes, nodes[1:], ["nist", "reference", "simulated", "simulated"])]
-    return {"dataset": DATASET, "product": product["code"], "nodes":nodes, "edges":edges,
+    return {"dataset": DATASET, "provider":product["provider"], "erp_group":group.get("erp_id"), "product": product["code"], "nodes":nodes, "edges":edges,
             "group":group["id"], "basis":"부품 종류만 일치합니다. 실제 LOT 투입이나 고객 출하를 확인한 기록은 없습니다."}
 
 
-def answer(text):
+def answer(text, request=None):
     """Use the same product and source records in chat, never a model-generated transaction."""
     if not enabled():
         return None
-    keys = [NAME, CODE, ECN, ECR, SERIAL, *(lot(p) for p in PARTS), *(f"SIM-{p.upper()}" for p in PARTS)]
+    keys = [NAME,CODE,ECN,ECR,SERIAL,*(lot(p) for p in PARTS),*(f"SIM-{p.upper()}" for p in PARTS)]
+    text = re.sub(r"정밀\s+제어함",NAME,text)
     if not any(re.search(r"(?<![A-Z0-9-])"+re.escape(key)+r"(?![A-Z0-9-])", text, re.I) for key in keys):
         return None
-    product = history(CODE)
-    result = [f"[가상] {NAME} · {CODE} · {ECR} → {ECN} 승인 및 배포 → 구매·입고 → 가상 검사 승인 → "
-              f"{SERIAL} 생산 → {CUSTOMER} 1대 출하."]
+    product = history(CODE,request)
+    chain = product["chain"]
+    docs = {d["id"]:d for d in product["documents"] if d["origin"]=="simulated"}
+    result = [f"[가상] {product['name']} · {product['code']} · {chain['ecr']} → {chain['ecn']} "
+              f"{docs[chain['ecn']]['status']} → {chain['serial']} {docs[chain['serial']]['status']} → "
+              f"{chain['customer']} · {chain['delivery']} {docs[chain['delivery']]['status']}"]
+    if product["provider"]=="ERPNext":
+        stats = chain["stats"]
+        result.append(f"[NIST 실측] 측정 {sum(r['measurements'] for r in stats):,}건 · "
+                      f"원본 FAIL {sum(r['failed'] for r in stats):,}건 · 가공 파일 {sum(r['files'] for r in stats):,}개")
+    if re.search("구성|부품|bom|구매|발주|입고|lot",text,re.I):
+        result.extend(f"[가상] {c['code']} · {c['quantity']}개 · {c['receipt']} → {c['lot']} → {c['inspection']}"
+                      for c in chain["components"])
     for row in product["chain"]["stats"]:
         result.append(f"[NIST 실측] {row['part']} · 측정 {row['measurements']:,}건 · "
                       f"원본 FAIL {row['failed']:,}건 · 가공 파일 {row['files']}개")

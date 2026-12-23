@@ -209,6 +209,25 @@ def chat(request):
         return Response(guide(text))
     if re.search(r"(?:승인|반려|삭제|중지|차단|변경|수정|적용|발송|등록|배포|출도)(?:을|를)?(?:해|시켜|하자|부탁)|바꿔|지워줘", compact):
         return message("업무 안내", "채팅으로 변경을 실행하지 않습니다. 성적서 파일을 첨부해 검사한 뒤 변경 요청에서 승인 절차를 진행하세요.")
+    from . import nist_case, nist_erp
+    if nist_erp.active():
+        # Explicit NIST questions precede ERP's generic inspection and item routers.
+        live_case = re.search(r"SIM-CASE|SIM-(?:BOX|PLATE|COVER)|정밀제어함|(?:ECR|ECN|SN)-SIM-001",compact,re.I)
+        linked = re.search(r"연결|영향|고객|출하|업무흐름|가상|제품이력",compact)
+        if live_case or (linked and re.search(r"NIST|실측|QIF|MTConnect",compact,re.I)):
+            summary = nist_case.answer(text if live_case else nist_case.CODE+" "+text, request)
+            if summary:
+                record(request,"NIST 통합 시연","ERPNext 자료 확인")
+                return message("ERPNext · NIST 실측 · 가상 제품 이력", summary,
+                               related={"path":"/flow","query":{"productSearch":nist_case.CODE}})
+        if re.search(r"NIST|실측|QIF|MTConnect|(?:Box|Cover|Plate).*(?:검사|측정|불합격|FAIL|가공)",compact,re.I):
+            from quality.insights import answer
+            nist_erp.snapshot(request)
+            result = answer(re.sub(r"ERP(?:Next)?","",text,flags=re.I))
+            if result:
+                value,path,query=result
+                record(request,"실측 질문","ERPNext 자료 확인")
+                return message("ERPNext · NIST 제조 실측",value,related={"path":path,"query":query})
     if design_scope and field != "ecr" and not delivery.TERM.search(compact) and (not whole or design_scope == "release"):
         if not hasattr(request, "erp"):
             return message("ERP 연결 필요", "설계 자료와 도면 출도 확인은 ERP 로그인 후 이용하세요.")
@@ -224,11 +243,10 @@ def chat(request):
         plan = query_plan.parse(request,body)
         if plan:
             return document_answer(request,plan)
-    from . import nist_case
     request_query = re.search(r"재검사|출하보류요청|변경요청|요청현황|반려된요청|승인대기|접수대기|접수완료|인계요청", compact)
     if hasattr(request, "erp") and not progress_query and (request_query or ("출하보류" in compact and not shipment_progress)):
         return employee_answer(request, text, "requests")
-    summary = nist_case.answer(text)
+    summary = nist_case.answer(text,request)
     if summary:
         record(request, "NIST 통합 시연", "제품 이력 확인")
         return message("NIST 실측 · 가상 제품 이력", summary,

@@ -13,7 +13,7 @@ const totals=computed(()=>Object.fromEntries(['measurements','failed','flagged',
 const nodes=computed(()=>{
   const c=chain.value
   const area=['design','material','supply','quality','assembly','sales','service','product']
-  const titles=[c.ecn,'부품 '+c.components.length+'종','LOT '+c.components.length+'건','가상 투입 승인',c.serial,c.customer,
+  const titles=[c.ecn,'부품 '+c.components.length+'종','LOT '+c.components.length+'건',product.documents.find(d=>d.id===c.components[0]?.inspection)?.status,c.serial,c.customer,
     format(totals.value.measurements)+'건',totals.value.files+'개 파일']
   return [...c.stages,...c.references].map((id,i)=>{
     const docs=product.documents.filter(d=>d.stage===id)
@@ -41,8 +41,8 @@ function pick(id){emit('pick',id===stage?'':id)}
 </script>
 <template>
   <section class="journey" aria-label="실측과 가상 업무 연결">
-    <div class="intro-line"><strong>가상 제품 · 1대 출하</strong><span>{{chain.serial}} → {{chain.customer}}</span></div>
-    <p>Box 본체 · Plate 장착판 · Cover 덮개 각 1개로 구성한 시연용 제품입니다.</p>
+    <div class="intro-line"><strong>{{product.provider==='ERPNext'?'ERPNext · ':''}}가상 제품 · {{product.code}} · {{product.documents.find(d=>d.id===chain.delivery)?.status}}</strong><span>{{chain.serial}} → {{chain.customer}}</span></div>
+    <p>{{chain.components.map(c=>c.part+' '+c.quantity+'개').join(' · ')}}로 구성한 시연용 제품입니다.</p>
     <HandoffTrail/>
     <div class="keys"><span>가상 업무</span><span>NIST 실측</span><small>점선은 부품 종류별 참고 관계입니다.</small></div>
     <div v-if="dim==='2D'" class="route2d">

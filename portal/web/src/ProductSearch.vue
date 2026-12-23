@@ -423,7 +423,7 @@ async function open(d){
             <button v-if="stage||onlyHits||within||origin||part" @click="pick('')">전체 이력 보기</button></div>
           <template v-if="selected">
             <button @click="close">← 이력 목록</button>
-            <p v-if="journey"><span class="source" :class="selected.origin">{{selected.origin==='nist'?'NIST 실측':'가상 문서'}}</span> {{selected.part}} {{selected.source_stage}}</p>
+            <p v-if="journey"><span class="source" :class="selected.origin">{{selected.origin==='nist'?'NIST 실측':'가상 문서'}}</span> {{selected.part}} {{selected.source_stage}}<template v-if="selected.erp_id"> · ERPNext {{selected.erp_id}}</template></p>
             <p><strong>{{selected.stage}} · {{selected.title}}</strong></p>
             <small>{{selected.label}} {{selected.status}} {{selected.date?.slice(0,19)}}</small>
             <p v-if="selected.note">{{selected.note}}</p>

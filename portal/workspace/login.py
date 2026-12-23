@@ -21,7 +21,7 @@ class Session(APIView):
         if settings.NIST_ONLY:
             roles = [{"name":r["name"], "key":r["key"]} for r in roles]
         return Response({"csrf": get_token(request), "mode": settings.MODE, "nist_only": settings.NIST_ONLY,
-                         "roles": roles,
+                         "nist_erp": settings.NIST_ERP, "roles": roles,
                          "user": getattr(request, "employee", None)})
 
     def post(self, request):

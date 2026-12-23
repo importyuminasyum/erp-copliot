@@ -71,6 +71,12 @@ class EmployeeSession(SessionAuthentication):
             request.employee = employee
             if not settings.NIST_ONLY:
                 request.erp = client
+                # All quality endpoints share the ERP-verified index, including
+                # detail/recommendation, review, QIF and process aggregation.
+                if request.path.startswith(("/api/measurements/", "/api/reviews/", "/api/processes/",
+                                            "/api/summary/", "/api/inspection-flow/")):
+                    from .nist_erp import snapshot
+                    snapshot(request)
         return result
 
 

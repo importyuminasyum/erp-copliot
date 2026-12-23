@@ -113,8 +113,8 @@ def flow_items(request):
     return [flow_entry(row) for row in current]
 
 
-def evidence(measurement):
-    path = failure_path(measurement)
+def evidence(measurement, request):
+    path = failure_path(measurement,request)
     report = briefing(measurement, path)
     return {"key": measurement.measurement_key, "part": measurement.part,
             "group": measurement.group.inspection_group_id, "reason": report["finding"]["reason"],
@@ -153,7 +153,7 @@ def queue(request):
     else:
         body = parse(request, Proposal)
         measurement = get_object_or_404(InspectionMeasurement.objects.select_related("group"), pk=body["measurement"])
-        snapshot = evidence(measurement)
+        snapshot = evidence(measurement,request)
         target = {"measurement":measurement}
     kind = body["kind"]
     try:
@@ -181,7 +181,7 @@ def transition(request, run_id):
         record(request, "시연 인계 처리 차단", "담당 부서·승인자 또는 상태 확인 필요", row)
         raise PermissionDenied("본인 요청 승인, 승인 전 접수 또는 담당 권한 밖의 처리는 할 수 없습니다.")
     if action in ("approve", "receive"):
-        current = drawing_impact.source(row.drawing_run) if row.drawing_run else evidence(row.measurement)
+        current = drawing_impact.source(row.drawing_run) if row.drawing_run else evidence(row.measurement,request)
         if current != row.evidence:
             raise Conflict("시연 근거가 바뀌었습니다. 요청을 다시 검토하세요.")
 
