@@ -10,6 +10,8 @@
 
 **[팀원 공유자료 ZIP 바로 다운로드](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Team-GPT.zip)** · [저장소에서 파일 보기](docs/presentation/ERP-Copilot-Team-GPT.zip)
 
+다운로드 링크에서 404가 뜨면 저장소 접근 권한이 있는 GitHub 계정으로 로그인하세요. 전환 브랜치를 이미 받았다면 최신 버전으로 업데이트한 뒤 `docs/presentation/ERP-Copilot-Team-GPT.zip`을 열어도 됩니다.
+
 1. ZIP을 풀고 **01 프로젝트 브리프**와 **02 사이트 게시용 원고**를 GPT 새 대화에 첨부하세요.
 2. **03 팀 작업 가이드**에서 요청문을 복사해 입력하세요. 화면 구성도 맡았다면 `screens/` 폴더의 시연 이미지 5장을 함께 첨부하세요.
 3. 사이트에 게시할 때는 02번 원고를 기준으로 NIST 실측과 가상 사례를 구분하세요. 01번과 03번은 팀 내부 참고용입니다.
