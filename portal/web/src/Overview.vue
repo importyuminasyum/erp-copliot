@@ -134,7 +134,7 @@ function page(offset){
 <style scoped>
 .priorities{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#fff6ec;border:1px solid #ecd9c1;padding:9px 13px;border-radius:12px;margin:12px 0}
 .priorities b{color:#823e17;font-size:14px;margin-right:9px}
-.priorities :is(a,span){flex:1 1 200px;padding:2px 12px;border-left:2px solid #e6b786;overflow-wrap:anywhere;font-size:13px}
+.priorities :is(a,span){flex:1 1 200px;padding:3px 8px;overflow-wrap:anywhere;font-size:13px}
 .priorities strong{color:#963c16;margin-right:5px}
 .priorities small{font-size:12px}
 .overview.card{padding:16px}

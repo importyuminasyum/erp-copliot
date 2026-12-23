@@ -1,6 +1,7 @@
 <script setup>
 defineProps({name:String})
 const strokes={
+  clip:'M19 12 10.5 20.5a5.66 5.66 0 0 1-8-8l10-10a4.24 4.24 0 0 1 6 6l-10 10a2.12 2.12 0 0 1-3-3l9-9',
   inbox:'M3 13l3-9h12l3 9v7H3zM3 13h5l1 3h6l1-3h5',
   check:'M17 3h3v18H4V3h3m1 0h8v4H8zM8 13l3 3 5-6',
   left:'M20 12H4m6-6-6 6 6 6',

@@ -13,7 +13,7 @@ defineProps({info:Object})
 </template>
 
 <style scoped>
-.shipment-progress{border:1px solid #ebd4a4;border-left:4px solid #c58219;border-radius:9px;padding:10px 13px;background:#fff9ee;color:#493a27;font-size:14px;line-height:1.55;margin:9px 0;overflow-wrap:anywhere}
+.shipment-progress{border:1px solid #ebd4a4;border-radius:4px;padding:10px 13px;background:#fff9ee;color:#493a27;font-size:14px;line-height:1.55;margin:9px 0;overflow-wrap:anywhere}
 .shipment-progress strong{color:#814509;font-size:15px}
 .shipment-progress .facts{font-size:13px;color:#695d4a;margin:2px 0 6px}
 .shipment-progress p{margin:3px 0}

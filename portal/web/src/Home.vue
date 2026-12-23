@@ -143,6 +143,7 @@ onMounted(load)
 .home-title p{margin:4px 0 0}
 .desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,27%);gap:20px}
 .mail{padding:0;overflow:hidden}
+.mail .hint{border-radius:0;margin:0;padding:7px 20px;color:#7e511a;background:#fffaef;font-size:13px}
 .mail .inbox-top>.line,.mail .inbox-top+.kpis{margin-top:0}
 .inbox-top{padding:14px 20px 10px}
 .inbox-top button{min-height:32px;padding:5px;border:none}
@@ -168,6 +169,12 @@ onMounted(load)
 .product-jump input{flex:1;font-size:14px}
 .product-jump button{padding:8px 10px}
 .tools .card{padding:0 19px}
+@media(min-width:1081px){
+ .tools{background:white;align-self:start;margin-bottom:18px;border:1px solid var(--line);border-radius:5px}
+ .tools .card{margin:0;border:0;border-radius:0;background:none;padding-bottom:8px}
+ .tools .card+.card{border-top:1px solid var(--line)}
+ .tools .card h2{padding:14px 0 10px}
+}
 .tools h2{display:flex;justify-content:space-between;align-items:center;font-size:17px;padding:17px 0 12px;margin:0}
 .tools h2 small{font-size:13px}
 .tools a{margin:0;display:grid;grid-template-columns:21px 1fr 16px;gap:12px;padding:11px 0;border-top:1px solid var(--line);align-items:center;color:var(--navy)}

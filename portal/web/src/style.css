@@ -1,5 +1,12 @@
+/* Pretendard 1.3.9, SIL OFL 1.1. License is bundled under /assets/. */
+@font-face{
+ font-family:'Pretendard Variable';
+ font-weight:100 900;
+ font-display:swap;
+ src:url('pretendard/dist/web/variable/woff2/PretendardVariable.woff2') format('woff2');
+}
 *{box-sizing:border-box}
-:root{font:15px/1.52 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#192e43;background:#f4f6f9;--line:#dce3eb;--navy:#122c43;--teal:#006b63;--grey:#506478}
+:root{font:15px/1.52 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#192e43;background:#f7f8f9;--line:#dbe1e6;--navy:#122c43;--teal:#006b63;--grey:#506478}
 body{font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.2px}
 body,h1,h2,p{margin:0}
 a{color:#00696b;text-decoration:none;font-weight:650}
@@ -9,7 +16,7 @@ h2{font-size:19px;letter-spacing:-.5px}
 p{margin:.55rem 0}
 small,.muted,.line>span{font-size:14px;color:var(--grey)}
 small{display:block;line-height:1.55;font-weight:400}
-button,input,select,textarea,.button{font:inherit;border:1px solid #c5d4df;border-radius:6px;min-height:38px;padding:8px 13px;color:inherit;background:white;max-width:100%;min-width:0}
+button,input,select,textarea,.button{font:inherit;border:1px solid #c5d4df;border-radius:4px;min-height:38px;padding:8px 13px;color:inherit;background:white;max-width:100%;min-width:0}
 button,.button{display:inline-flex;gap:7px;align-items:center;justify-content:center;color:#21425b;font-weight:650;font-size:14px;cursor:pointer;line-height:1.4}
 button:hover,.button:hover,button.active{background:#edfafa;color:#075f5d;border-color:#138882;text-decoration:none}
 button.primary,.button.primary{background:var(--teal);color:white;border-color:transparent}
@@ -40,10 +47,10 @@ input::file-selector-button{padding:8px 14px;background:#e4eef3;color:#20455b;bo
 .roles .ui-icon{color:var(--grey)}
 .cols,.split,.doclist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .doclist button{min-height:82px;align-items:start;flex-direction:column;gap:6px;text-align:left;overflow-wrap:anywhere}
-.mast{background:var(--navy);padding:0 max(3%,calc((100% - 1320px)/2));display:flex;align-items:center;gap:clamp(20px,3vw,48px);color:white;min-height:60px}
+.mast{background:var(--navy);padding:0 max(3%,calc((100% - 1320px)/2));display:flex;align-items:center;gap:clamp(20px,3vw,48px);color:white;min-height:54px}
 nav,.account,.tabs,.filters,.line,.pager,.heading{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 nav{gap:clamp(16px,1.8vw,28px)}
-nav a{font-size:15px;font-weight:550;color:#d0deeb;line-height:57px;border-bottom:3px solid transparent;white-space:nowrap}
+nav a{font-size:15px;font-weight:550;color:#d0deeb;line-height:51px;border-bottom:3px solid transparent;white-space:nowrap}
 nav a{display:inline-flex;align-items:center;gap:6px;position:relative}
 nav a.on .ui-icon{color:#70e4cf}
 nav a.secondary:before{content:"";height:17px;position:absolute;left:clamp(-14px,-.9vw,-8px);border-left:1px solid #456078}
@@ -59,7 +66,7 @@ nav a.on{color:#fff;border-color:#51d7c7}
 .heading{margin-bottom:18px}
 .heading .eyebrow{margin-top:0}
 .eyebrow{color:var(--teal);font-weight:750;font-size:13px;letter-spacing:.2px;margin-bottom:6px}
-.card,.feature{border:1px solid var(--line);border-radius:9px;background:white;padding:20px;box-shadow:0 1px 2px #132d4204;margin-bottom:18px;min-width:0;overflow-wrap:anywhere}
+.card,.feature{border:1px solid var(--line);border-radius:5px;background:white;padding:20px;margin-bottom:18px;min-width:0;overflow-wrap:anywhere}
 .cols>.card{align-self:stretch}
 .card h2+*,.card>.line+*,.filters+.filters,.tabs+.filters,.card .stack,.answer,.card>h2{margin-top:14px}
 .card>h2:first-child{margin-top:0}

@@ -22,8 +22,8 @@ CODE = re.compile(r"^(?:품번\s*)?([A-Z0-9]+(?:[-_./][A-Z0-9]+)+|[A-Z]*\d[A-Z0-
 # Accept a source qualifier on either side of a BOM request. Never strip
 # ERP from item codes (e.g. ERP-42) or change the other product intents.
 BOM_SOURCE = re.compile(
-    r"(?<![A-Z0-9_./-])ERP(?:NEXT)?(?:\s*서버)?(?![A-Z0-9_./-])"
-    r"(?:에서|에\s*있는|에\s*등록된|의|기준)?", re.I)
+    r"(?<![A-Z0-9_./-])ERP(?:\s*NEXT)?(?:\s*서버)?(?![A-Z0-9_./-])"
+    r"(?:에\s*있는|에\s*등록된|에서|상의|의|기준)?", re.I)
 BOM_LIST = re.compile(r"(?:전체|모든|전부)?(?:BOM|자재명세서|부품구성)(?:전체|목록|리스트|일람)?"
                       r"(?:을|를)?(?:좀)?(?:확인|조회|검색|보여|알려|찾아)?(?:해)?(?:줘|주세요|줄래요?|요)?[?.!~]*", re.I)
 
@@ -189,6 +189,8 @@ def answer(request, field, key):
     if access.notice():
         lines.append(access.notice())
     result = {"source":"ERPNext · " + label, "text":"\n".join(lines), "product_item":key}
+    if field == "bom":
+        result["query_choices"] = ["전체 BOM 목록"]
     if demo and demo.get("ecr"):
         result["ecr_path"] = demo
         result["source"] += " · 가상 시연 포함"

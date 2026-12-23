@@ -52,6 +52,16 @@ class Message(serializers.Serializer):
 
 class Question(serializers.Serializer):
     question = serializers.CharField(max_length=600)
+
+    def validate_question(self, value):
+        # Pasted chat headings may include Markdown emphasis and invisible separators.
+        value = re.sub(r"[\u200b\ufeff]", "", value).strip()
+        if value.startswith("**") and value.endswith("**"):
+            value = value[2:-2].strip()
+        if not value:
+            raise serializers.ValidationError("질문을 입력하세요.")
+        return value
+
     query_context = serializers.CharField(max_length=8192, required=False)
     drawing_context = serializers.BooleanField(required=False, default=False)
     drawing_name = serializers.CharField(max_length=255, required=False)
@@ -88,7 +98,7 @@ def employee_answer(request, text, scope, previous_item='', drawing_name='', pre
     if scope in ("release", "drawings", "design", "ecn"):
         return Response(design_chat.answer(request, text, scope, previous_item, drawing_name, previous_drawing))
     if scope == "bom_list":
-        return Response(design_chat.bom_list(request))
+        return Response(query_records.answer(request, query_plan.Plan('BOM', limit=10)))
     if scope in product_chat.LABELS:
         return Response(product_chat.answer(request, scope, previous_item))
     if scope == "delivery":

@@ -24,7 +24,7 @@ function show(name,row){
 </script>
 <template>
   <div class="assistant" :class="{single:!side}">
-    <div class="heading"><div class="line"><h1>AI 에이전트</h1><small>{{session.nist_only?'NIST 제조 실측':isERP()?'ERPNext · 내 열람 범위':'로컬 실습'}}</small></div>
+    <div class="heading"><div class="line title"><h1>AI 에이전트</h1><small>{{session.nist_only?'NIST 제조 실측':isERP()?'ERPNext · 내 열람 범위':'로컬 실습'}}</small></div>
       <div class="line"><button @click="show('history')">확인 이력</button>
         <button :disabled="busy" @click="thread++;show('')">새 대화</button></div>
     </div>
@@ -52,7 +52,14 @@ function show(name,row){
   </div>
 </template>
 <style scoped>
-.single{max-width:1120px;margin:auto}
+.single{max-width:1140px;margin:auto}
+.title small{padding-left:12px;border-left:1px solid #bcc8d2}
+@media(max-width:600px){
+  .assistant .heading{display:flex;align-items:center;flex-wrap:nowrap}
+  .heading .title small{display:none}
+  .heading .line{gap:5px}
+  .heading button{font-size:13px;padding:6px 8px;min-height:34px}
+}
 .single:has(.reading){max-width:1320px}
 .single:has(.convert){max-width:1300px}
 .single :deep(.resizable){display:block;margin-top:14px}

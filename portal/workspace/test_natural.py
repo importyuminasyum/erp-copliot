@@ -100,6 +100,22 @@ class NaturalQueryTests(TestCase):
         post.side_effect=ValueError()
         self.assertIn("query_choices",self.ask(request))
 
+    def test_bom_catalog_pages_keep_read_checks(self):
+        for i in range(32):
+            self.erp.add("BOM",f"BOM-{i:02}",docstatus=1,item="AX-5")
+        self.erp.denied.add(("BOM","BOM-31"))
+        page=self.ask("**bom erp 서버**")
+        self.assertEqual(page["query_total"],32)
+        titles=[]
+        for _ in range(4):
+            titles.extend(r["title"] for r in page["catalog"])
+            if page["query_more"]:
+                page=self.ask("다음 페이지",query_context=page["query_context"])
+        self.assertEqual(len(set(titles)),32)
+        self.assertNotIn("BOM-31",titles)
+        self.erp.denied.add(("Item","AX-5"))
+        self.assertEqual(self.ask("전체 BOM 목록")["catalog"],[])
+
     def test_business_days_are_not_edit_dates(self):
         for kind, label, field, question in [
                 ("Purchase Order","발주일","transaction_date","발주한 건"),

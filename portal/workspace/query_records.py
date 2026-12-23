@@ -146,6 +146,11 @@ def summaries(access, plan, team, today):
                     continue
             if key and not exact and key not in codes:
                 continue
+            if kind=="BOM":
+                if doc.get("docstatus")==2 and plan.state!="cancel":
+                    continue
+                if not codes or not access.get("Item",codes[0]):
+                    continue
             stamp = verified_day(doc.get(field))
             detail = facts(kind,doc,codes)
             if plan.manufacture and valid_number(doc.get("work_order")):
@@ -280,6 +285,19 @@ def answer(request, plan):
     result={"source":source,"text":message,"query_filters":[f for f in filters if f],
             "erp_rows":visible,"query_context":remember(request,next_plan,visible),
             "date_label":day,"query_total":total,"query_more":min(plan.limit,more)}
+    if plan.kind=="BOM":
+        # The general query engine handles pagination and date constraints.
+        # Preserve the existing BOM links and item-specific follow-up contract.
+        catalog = [dict(kind="BOM", title=r["number"], item=r["item"], open=True,
+                        status=r["status"], document=r["document"], date=r["date"]) for r in visible]
+        result.pop("erp_rows")
+        result.update(source="ERPNext · BOM 목록", bom_list=True, catalog=catalog)
+        if not catalog and not plan.after:
+            result["text"] = "현재 계정과 조회 조건으로 열 수 있는 BOM이 없습니다."
+            if warning:
+                result["text"] += "\n" + warning
+            result["query_choices"] = ["품목 목록", "설계팀 자료 리스트"]
+        return result
     codes={row.get("item") for row in visible}
     if len(codes)==1 and None not in codes:
         result["product_item"]=codes.pop()

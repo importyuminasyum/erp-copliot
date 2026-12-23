@@ -2,6 +2,8 @@
 import {nextTick,onMounted,ref} from 'vue'
 import {api,isERP,link,session} from './api'
 import Icon from './Icon.vue'
+import QueryStart from './QueryStart.vue'
+import QueryResults from './QueryResults.vue'
 import DocumentResult from './DocumentResult.vue'
 import RequestAnswer from './RequestAnswer.vue'
 import Overview from './Overview.vue'
@@ -11,11 +13,10 @@ import ConvertPanel from './ConvertPanel.vue'
 import SheetEditor from './SheetEditor.vue'
 
 const {initial,tool}=defineProps({initial:String,tool:String})
-const converter=ref(null),more=ref(false)
+const converter=ref(null)
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['오늘 할 일','전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','ERP BOM 목록','최근 발주서 3건','이번 달 입고 내역','생산일 기준 최근 5건','출하일 기준 최근 5건','미처리 작업 지시서','불합격 검사 내역','창고별 재고','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 // Store only identifiers in this chat. Every follow-up is re-read under the ERP session.
 const focus=ref(null),choices=ref([]),queryContext=ref("")
 const followUps=['ECN 번호','ECR 번호','BOM','LOT','생산 이력','출하 고객']
@@ -175,35 +176,9 @@ onMounted(()=>{
       </button>
     </div>
     <div class="transcript" ref="log" role="log" aria-label="대화 내용">
-      <div v-if="!records.length" class="intro">
-        <section class="quick-work">
-          <h2>바로 실행</h2>
-          <div class="launch">
-            <button :disabled="busy||!!file" @click="convert()">
-              <Icon name="table"/><span><b>PDF ↔ 엑셀 변환</b><small>원본 대조와 검사표 저장</small></span><Icon name="right"/>
-            </button>
-            <template v-if="isERP()">
-              <button :disabled="busy||!!file" @click="send('부서별 지연 현황')">
-                <Icon name="clock"/><span><b>승인·인계 지연 조회</b><small>부서별 미처리 문서 확인</small></span><Icon name="right"/>
-              </button>
-              <button :disabled="busy||!!file" @click="send(session.mode==='showcase'?'JM-3 ECR부터 출하 고객까지':'최근 작업 도면')">
-                <Icon name="flow"/><span><b>{{session.mode==='showcase'?'설계 변경부터 출하까지':'최근 작업 도면'}}</b>
-                <small>{{session.mode==='showcase'?'JM-3 · 가상 변경 이력':'품번별 최신 첨부 파일 확인'}}</small></span><Icon name="right"/>
-              </button>
-            </template>
-            <RouterLink v-else to="/measurements"><Icon name="search"/><span><b>제조 실측 검색</b><small>검사 특성과 공차 확인</small></span><Icon name="right"/></RouterLink>
-          </div>
-        </section>
-        <section class="samples">
-          <div class="line"><h2>자주 묻는 질문</h2>
-            <button v-if="suggestions.length>6" :aria-expanded="more" @click="more=!more">{{more?'접기':'질문 더 보기'}}</button>
-          </div>
-          <div class="prompts"><button v-for="q in (more?suggestions:suggestions.slice(0,6))" :key="q" :disabled="busy||!!file" @click="send(q)">{{q}}<Icon name="arrow"/></button></div>
-          <RouterLink v-if="session.mode==='showcase'&&isERP()" class="aftercare-link" to="/measurements?characteristic_status=FAIL">불합격 항목 선택 후 재검사·출하 보류 요청 →</RouterLink>
-        </section>
-      </div>
+      <QueryStart v-if="!records.length" :disabled="busy||!!file||!!question.trim()" @ask="send" @convert="convert()"/>
       <article v-show="!reading||viewIndex===i" v-for="(m,i) in records" :key="i" class="exchange">
-        <p class="bubble">{{m.q}}</p>
+        <p class="bubble"><span>질문</span>{{m.q}}</p>
         <div class="answer">
           <div class="eyebrow">{{m.source}}</div>
           <template v-if="m.ecr_path">
@@ -232,26 +207,8 @@ onMounted(()=>{
           <div v-if="m.query_choices" class="query-choices">
             <button v-for="label in m.query_choices" :key="label" :disabled="busy||!!file||!!question.trim()" @click="send(label)">{{label}}</button>
           </div>
-          <section v-if="m.erp_rows" class="erp-results" aria-label="ERP 조회 결과">
-            <small>조회 조건　{{m.query_filters.join(' · ')}}</small>
-            <div v-for="r in m.erp_rows" :key="r.number" class="erp-record">
-              <div>
-                <b>{{r.stock?r.item:r.number}}</b>
-                <small v-if="r.detail">{{r.detail}}</small>
-                <small><template v-if="r.stock">ERP {{r.number}} · </template>{{m.date_label}} {{r.date || '미확인'}} {{r.due?' · 기한 '+r.due:''}}</small>
-              </div>
-              <div>
-                <b :class="{warn:r.days||r.status==='불합격'}">{{r.status}} {{r.days?' · '+r.days+'일 경과':''}}</b>
-                <small v-if="r.action">{{r.action}}</small>
-              </div>
-              <small v-if="r.locked">목록만</small>
-              <RouterLink v-else-if="r.team" :to="link(r)">업무 흐름 →</RouterLink>
-              <RouterLink v-else-if="r.item" :to="{path:'/flow',query:{productSearch:r.item,productId:r.item,dataset:'erp',documentId:r.document}}">제품 이력 →</RouterLink>
-            </div>
-            <div v-if="m.query_more && m.query_context===queryContext && m===records.at(-1)" class="query-choices">
-              <button :disabled="busy||!!file||!!question.trim()" @click="send('다음 페이지')">다음 {{m.query_more}}건 보기</button>
-            </div>
-          </section>
+          <QueryResults v-if="m.erp_rows||m.bom_list" :result="m" :latest="m.query_context===queryContext&&i===records.length-1"
+            :disabled="busy||!!file||!!question.trim()" @ask="send"/>
           <div class="line evidence-actions" v-if="m.ecr_path">
             <RouterLink v-for="view in ['2d','3d']" :key="view"
               :to="{path:'/flow',query:{productSearch:m.ecr_path.ecr.number,productId:m.product_item,dataset:'erp',release:'1',view}}">
@@ -289,12 +246,11 @@ onMounted(()=>{
               <button v-if="!row.release" :disabled="busy||!!file" @click="send(row.item+' 도면 출도 확인',row.title,row.item)">출도 확인</button>
               <RouterLink :to="link(row)">업무 흐름 →</RouterLink></div>
           </div>
-          <div v-if="m.catalog?.length" class="design-list">
-            <div v-for="(r,i) in m.catalog" :key="i" :class="{bom:m.bom_list}">
-              <b>{{m.bom_list&&r.status?r.status:r.kind}}</b>
+          <div v-if="m.catalog?.length&&!m.bom_list" class="design-list">
+            <div v-for="(r,i) in m.catalog" :key="i">
+              <b>{{r.kind}}</b>
               <RouterLink v-if="r.open" :to="{path:'/flow',query:{productSearch:r.item,productId:r.item,dataset:'erp',documentId:r.document}}">{{r.title}}{{r.title===r.item?'':' · '+r.item}} →</RouterLink>
               <span v-else>{{r.item}} · 공통 목록 · 원본 열람 제한</span>
-              <button v-if="m.bom_list&&r.open" :disabled="busy||!!file||!!question.trim()" @click="send('BOM','',r.item)">구성 보기</button>
             </div>
           </div>
           <RouterLink v-for="code in m.shared_codes" :key="code" class="task"
@@ -360,16 +316,19 @@ onMounted(()=>{
         <strong>이어서 질문할 품번 선택</strong>
         <button v-for="code in choices" :key="code" type="button" :disabled="busy" @click="selectItem(code)">{{code}}</button>
       </div>
-      <textarea v-model="question" aria-label="에이전트 질문" :disabled="busy" maxlength="600" rows="2" @keydown.enter.exact="enter"
-        :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':session.nist_only?'검사 결과나 가공 기록을 물어보세요. 예) Plate 초도 검사':'예) 최근 발주서 3건 보여줘, RD-80 재고가 얼마나 남았어?'"></textarea>
-      <div class="line">
+      <label v-if="!records.length&&!file" class="ask-label" for="agent-question">
+        {{session.nist_only?'제조 실측 조회':isERP()?'ERP 업무 조회':'문서 검사와 업무 안내'}}
+      </label>
+      <textarea id="agent-question" v-model="question" aria-label="에이전트 질문" :disabled="busy" maxlength="600" rows="2" @keydown.enter.exact="enter"
+        :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':session.nist_only?'검사 결과나 가공 기록을 물어보세요. 예) Plate 초도 검사':isERP()?'품번이나 업무를 입력하세요. 예) 지난달 입고된 자재 보여줘':'업무 절차를 질문하거나 검사할 파일을 첨부하세요.'"></textarea>
+      <div class="line tools">
         <input hidden ref="picker" aria-label="파일 첨부" type="file" :accept="isERP()?'.pdf,.png,.jpg,.jpeg,.csv,.tsv,.xlsx':'.pdf,.png,.jpg,.jpeg,.xlsx'" @change="attach($event.target.files[0])">
-        <button type="button" :disabled="busy" @click="picker.click()">＋ 파일 첨부</button>
-        <button type="button" :disabled="busy" @click="convert(file)">표 인식 · 변환</button>
-        <button type="button" v-if="!file" :disabled="busy" @click="sheet">엑셀 양식 채우기</button>
+        <button type="button" :disabled="busy" @click="picker.click()"><Icon name="clip"/>파일 첨부</button>
+        <button type="button" :disabled="busy" @click="convert(file)"><Icon name="table"/>표 인식 · 변환</button>
+        <button type="button" v-if="!file" :disabled="busy" @click="sheet"><Icon name="document"/>엑셀 양식 채우기</button>
         <RouterLink v-if="!file&&!busy&&(session.nist_only||session.mode!=='local')" class="button"
-          :to="{path:'/flow',state:{productSearch:question.length<=140?question.trim():''}}">제품 이력 찾기</RouterLink>
-        <button class="primary" :disabled="busy||(!question.trim()&&!file)">보내기</button>
+          :to="{path:'/flow',state:{productSearch:question.length<=140?question.trim():''}}"><Icon name="flow"/>제품 이력 찾기</RouterLink>
+        <button class="primary" :disabled="busy||(!question.trim()&&!file)">보내기<Icon name="arrow"/></button>
       </div>
     </form>
     <small v-show="!reading" class="privacy">첨부당 8MB · {{session.nist_only?'첨부는 실측 DB에 저장되지 않습니다':'ERP 변경은 별도 승인 필요'}} · 새 대화 시 이전 내용이 사라집니다.</small>
@@ -387,28 +346,18 @@ onMounted(()=>{
 .idle .composer{order:-2}
 .idle .privacy{order:-1}
 .privacy{font-size:13px}
-.intro{display:grid;grid-template-columns:2fr 3fr;gap:20px;margin-top:12px}
-.quick-work,.samples{padding:18px 22px 12px;border:1px solid var(--line);background:white;border-radius:9px}
-.intro h2{margin:0;font-size:17px}
-.samples>.line>button{margin-top:0}
-.samples>.line button{min-height:26px;font-size:13px;padding:2px 6px;border:0;color:var(--teal)}
-.launch,.prompts{margin-top:14px}
-.launch button,.launch a,.prompts button{padding:13px 2px;display:flex;gap:13px;width:100%;text-align:left;
-  border:none;border-top:1px solid var(--line);border-radius:0;justify-content:flex-start;align-items:center;color:var(--navy);font-size:15px}
-.launch svg:first-child{color:var(--teal);width:23px;height:23px}
-.launch svg:last-child,.prompts svg{margin-left:auto;color:#8293a2}
-.launch small{margin-top:2px;font-size:13px}
-.prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
-.prompts button{font-weight:500;min-height:51px}
-.intro :is(button,a):hover{color:var(--teal);background:#f3f8fa;text-decoration:none}
-.aftercare-link{display:block;font-size:14px;padding:15px 0 6px;border-top:1px solid var(--line)}
 .reading-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:9px;border-bottom:1px solid var(--line);font-size:14px;color:var(--grey)}
 .reading-bar button{min-height:32px;font-size:14px;padding:5px 10px}
 .exchange{padding:4px 10px 16px;overflow-wrap:anywhere}
 .exchange+.exchange{border-top:1px solid var(--line);padding-top:12px}
-.bubble{width:fit-content;margin:0 0 12px auto;border-radius:8px 8px 0 8px;background:#e8f0f9;color:#173958;font-weight:600;padding:9px 14px;max-width:90%;white-space:pre-wrap}
+.bubble{display:flex;align-items:baseline;gap:13px;margin:0 0 11px;font-size:18px;line-height:1.45;color:#192f42;font-weight:660;white-space:pre-wrap}
+.bubble span{flex:none;color:#596b7b;font-size:13px;font-weight:500}
 .answer{font-size:16px;line-height:1.65;margin-top:6px}
 .answer>.eyebrow{font-size:14px;margin:0 0 6px}
+@container(min-width:761px){
+ .answer:has(.erp-results table)>.eyebrow{display:inline;margin-right:14px}
+ .answer:has(.erp-results table)>.preserve{display:inline;font-size:15px}
+}
 .reading .exchange{font-size:18px;padding:5px clamp(0px,3vw,38px);border:0}
 .reading .bubble{margin-bottom:0}
 .reading .change-report{margin:3px 0}
@@ -427,19 +376,38 @@ onMounted(()=>{
 .evidence-actions{justify-content:start}
 .evidence-actions a{padding:7px 14px;border:1px solid #9bbaba;border-radius:5px;font-size:15px}
 .evidence-actions a:first-child{background:var(--teal);color:white}
-@container(max-width:760px){.intro{grid-template-columns:1fr;gap:12px}.quick-work,.samples{padding:14px 15px}
-.prompts{column-gap:12px}.prompts button{font-size:14px;gap:4px}.prompts svg{display:none}.exchange{padding:6px 0 12px}}
+@container(max-width:760px){.exchange{padding:6px 0 12px}}
 .drawing{border:1px solid var(--line);border-radius:11px;padding:13px;margin:12px 0;background:#f7fafc}
 .drawing .line{margin-top:8px;justify-content:start}
-.composer{padding:12px;border:1px solid #aabcca;border-radius:9px;background:#fff}
-.idle .composer{padding:17px 19px;box-shadow:0 2px 4px #192e4306}
-.composer:focus-within{border-color:var(--teal);box-shadow:0 0 0 2px #0074661c}
-.idle .composer textarea{font-size:17px;min-height:74px}
-.composer textarea::placeholder{color:#637488}
-.composer textarea{min-height:54px;border:0;padding:6px;max-height:140px;outline:none}
+.composer{padding:10px 16px 8px;border:1px solid #9eaebc;border-radius:4px;background:white}
+.idle .composer{padding:18px 22px 10px;border-color:#97a9b6}
+.composer:focus-within{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.ask-label{font-size:15px;color:var(--teal);font-weight:670}
+.idle .composer textarea{font-size:18px;min-height:68px}
+.composer textarea::placeholder{color:#657688}
+.composer textarea{display:block;min-height:54px;border:0;padding:8px 0;max-height:140px;outline:none}
 .composer .line{justify-content:start;gap:6px;overflow-wrap:anywhere}
 .composer button{padding:7px 11px;min-height:36px}
-.composer .primary{margin-left:auto;padding-inline:20px}
+.composer .tools{padding-top:8px;border-top:1px solid var(--line)}
+.tools button:not(.primary),.tools .button{font-size:14px;padding:6px 9px;border:none;color:#314b5e;font-weight:560}
+.tools :deep(svg){width:17px}
+.tools .primary{margin-left:auto;padding-inline:18px}
+.tools .primary:disabled{background:#e7ecef;opacity:1;color:#637481}
+@container(max-width:695px){
+ .composer .tools{gap:4px}
+ .composer .tools button,.composer .tools .button{font-size:13px;padding-inline:6px}
+ .tools :deep(svg){display:none}
+ .idle .composer textarea{font-size:16px}
+}
+@container(max-width:500px){
+ .composer .tools{display:grid;grid-template-columns:1fr 1.3fr 1.5fr;gap:4px 1px}
+ .tools .primary{grid-column:3;grid-row:2;justify-self:stretch;margin:0}
+ .tools .button{grid-column:1/3;justify-self:start}
+ .tools button:not(.primary)+button:not(.primary){border-left:1px solid var(--line);border-radius:0}
+ .composer .tools .button,.composer .tools button{min-height:39px}
+ .composer .tools button,.composer .tools .button{padding:5px 2px}
+}
+
 @media(max-width:600px){.composer button{font-size:12px;padding-inline:6px}.idle .composer,.composer{padding:9px}.conversation small{font-size:12px}}
 </style>
 
@@ -461,14 +429,8 @@ onMounted(()=>{
 .apply-line{display:flex;flex-wrap:wrap;gap:4px 15px;font-size:14px}
 .apply-line.miss{color:#9e2f22;background:#fff4ea;border-color:#e4b698;padding:7px;text-align:left;justify-content:start}
 .query-choices{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.erp-results{margin:12px 0;container-type:inline-size}
-.erp-results>small{padding:8px 10px;background:#eef4f8;color:#244760}
-.erp-record{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:14px}
-.erp-record small{font-size:13px}
-@container(max-width:530px){.erp-record{grid-template-columns:1fr auto}.erp-record>div:first-child{grid-column:1/-1}}
 .design-list{margin-top:10px;border-top:1px solid var(--line)}
 .design-list>div{display:grid;grid-template-columns:55px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.design-list>div.bom{grid-template-columns:48px minmax(0,1fr) auto;align-items:center}
 .design-list b{color:var(--grey);font-size:13px}
 .release-state{display:flex;gap:10px;flex-wrap:wrap;color:#80500a;background:#fff6df;padding:6px 10px;border-radius:6px}
 .release-state.verified{color:#066359;background:#e2f7ef}

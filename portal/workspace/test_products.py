@@ -328,7 +328,7 @@ class ProductTests(TestCase):
 
         self.manufacture()
         self.erp.add("BOM", "CANCELLED", item="AX-5", docstatus=2)
-        for term in ("bom erp 서버", "ERPNext 서버에서 BOM 조회해줘", "ERP BOM", "자재 명세서", "bom"):
+        for term in ("bom erp 서버", "**bom erp 서버**", "BOM\u200b ERP서버", "ERP Next 서버에 있는 BOM", "ERPNext 서버에서 BOM 조회해줘", "ERP BOM", "자재 명세서", "bom"):
             data = ask(term)
             self.assertEqual(data["source"], "ERPNext · BOM 목록", term)
             self.assertEqual([r["title"] for r in data["catalog"]], ["BOM-A", "BOM-P"])
