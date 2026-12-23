@@ -1,0 +1,36 @@
+name: Windows recording check
+on:
+  push:
+    branches: [feat/windows-approval-recording, feat/django-vue-p0]
+    paths:
+      - 'portal/record_approval.py'
+      - 'portal/tools/recording_case.py'
+      - 'portal/web/record_result.mjs'
+      - 'portal/web/src/Recording.vue'
+      - 'portal/workspace/*recording*.py'
+      - 'scripts/record_*.bat'
+      - '.github/workflows/windows-recording.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run the Windows launcher without ERP or credentials
+        shell: cmd
+        run: call scripts\record_approval.bat --check
+      - name: Check isolated routing, approval and Windows asset types
+        shell: cmd
+        run: |
+          node --check portal\web\record_result.mjs || exit /b 1
+          portal\.venv\Scripts\python.exe -X utf8 portal\manage.py test workspace.test_recording workspace.test_inspection_drafts workspace.test_portal_asset_mime
