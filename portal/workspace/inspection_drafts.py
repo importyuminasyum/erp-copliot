@@ -26,6 +26,9 @@ SPEC = "백래시 (arcmin)"
 
 
 def enabled(request):
+    if settings.MODE == "recording":
+        from .recording import participant
+        return participant(request)
     return writable(request) and settings.INSPECTION_TEAM in request.employee["teams"]
 
 
@@ -63,6 +66,9 @@ def prepare(request):
     if send and not enabled(request):
         raise PermissionDenied("품질 부서의 쓰기 허용 계정으로 요청하세요.")
     report, digest = extract_report(upload(request))
+    if settings.MODE == "recording":
+        from .recording import check_source
+        check_source(request, report, digest)
     if not send:
         check_batch(request.erp, report)
         record(request, "품질검사 등록 미리보기", "품번·LOT 대조")
@@ -71,6 +77,8 @@ def prepare(request):
     require(request.data.get("confirmed") == "1" and valid_number(ref)
             and size.isascii() and size.isdigit() and 0 < len(size) <= 6 and int(size) > 0,
             "원본 대조, 입고 초안 번호와 검사 표본 수를 확인하세요.")
+    if settings.MODE == "recording" and (ref != settings.TAKE["receipt"] or size != "1"):
+        raise PermissionDenied("이번 촬영의 입고 초안과 표본 수만 사용할 수 있습니다.")
     report.update(receipt=ref, size=int(size))
     report["stamps"] = check_receipt(request.erp, report)
     check_duplicate(request.erp, report)
@@ -94,6 +102,8 @@ def queue(request):
     result = []
     if enabled(request):
         rows = InspectionDraft.objects.order_by("-updated")
+        if settings.MODE == "recording":
+            rows = rows.filter(receipt=settings.TAKE["receipt"], fingerprint=settings.TAKE["digest"])
         if not request.employee.get("can_approve"):
             rows = rows.filter(owner=request.user)
         for row in rows[:30]:
@@ -159,6 +169,9 @@ def decide(request, pk):
     row = InspectionDraft.objects.filter(pk=pk).first()
     if not row:
         raise NotFound()
+    if settings.MODE == "recording":
+        from .recording import check_target
+        check_target(request, row)
     if not can_decide(request, row):
         raise PermissionDenied("작성자는 직접 승인할 수 없습니다.")
     if row.status != "pending":

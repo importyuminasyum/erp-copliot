@@ -18,6 +18,9 @@ class Session(APIView):
 
     def get(self, request):
         roles = profiles() if settings.MODE == "showcase" else []
+        if settings.MODE == "recording":
+            roles = [{"key":"quality","name":"품질 등록자","detail":"성적서 대조 및 승인 요청"},
+                     {"key":"manager","name":"품질 승인자","detail":"승인 후 ERPNext 초안 등록"}]
         if settings.NIST_ONLY:
             roles = [{"name":r["name"], "key":r["key"]} for r in roles]
         return Response({"csrf": get_token(request), "mode": settings.MODE, "nist_only": settings.NIST_ONLY,
@@ -30,7 +33,10 @@ class Session(APIView):
         if request.user.is_authenticated:
             raise PermissionDenied("먼저 로그아웃하세요.")
         usr, pwd = request.data.get("username"), request.data.get("password")
-        if settings.MODE == "showcase":
+        if settings.MODE == "recording":
+            from .recording import login_account
+            usr, pwd = login_account(request)
+        elif settings.MODE == "showcase":
             usr, pwd = showcase_account(request)
         if not all(isinstance(v, str) and 0 < len(v) <= 512 for v in [usr, pwd]):
             raise ValidationError("아이디와 비밀번호를 확인하세요.")
@@ -44,7 +50,7 @@ class Session(APIView):
                 raise PermissionDenied("ERP 쓰기 권한 설정을 확인하세요.")
             result = auth.production_login(usr, pwd)
             token, employee = result["token"], result["user"]
-            if settings.MODE == "showcase" and employee["usr"] != usr:
+            if settings.MODE in ("showcase", "recording") and employee["usr"] != usr:
                 auth.expire_sessions(token)
                 raise PermissionDenied("시연 계정을 확인하세요.")
             user, _ = accounts.get_user_model().objects.get_or_create(

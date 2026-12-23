@@ -17,6 +17,8 @@ NIST_ONLY = os.getenv("PORTAL_NIST_ONLY") == "1"
 if NIST_ONLY and MODE == "erp":
     raise ImproperlyConfigured("Use local or showcase login for the NIST workspace.")
 PROFILE = ("nist-" if NIST_ONLY else "") + MODE
+if os.getenv("DJANGO_SETTINGS_MODULE") == "config.recording":
+    PROFILE = "recording"
 STORE = BASE_DIR / ".state" / PROFILE
 if MODE == "erp" and os.getenv("PORTAL_DATA_ROOT"):
     root = Path(os.environ["PORTAL_DATA_ROOT"])

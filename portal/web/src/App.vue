@@ -1,10 +1,12 @@
 <script setup>
-import { ref, onMounted, computed, watchPostEffect } from 'vue'
+import { ref, onMounted, computed, watchPostEffect, defineAsyncComponent } from 'vue'
 import Icon from './Icon.vue'
 import NistFlow from './NistFlow.vue'
 import { useRouter } from 'vue-router'
 import { api, session, refresh, isERP } from './api'
 
+const Recording=defineAsyncComponent(()=>import('./Recording.vue'))
+const recording=computed(()=>session.mode==='recording')
 const menus=computed(()=>[
   ['home','내 업무','inbox'],['flow','업무 흐름','flow'],['agent','AI 에이전트','chat'],
   ...(isERP() ? [['changes','요청·승인','check']] : []),
@@ -59,11 +61,13 @@ onMounted(()=>start())
             <path d="M0-9v18L18 0v-18Z" fill="#11325c" opacity=".32"/>
           </g>
         </svg>
-        <small>{{session.mode==='showcase'?'전용 시연 환경 · ERP 읽기 전용':session.mode==='erp'?'ERPNext · 직원 계정':'로컬 작업 환경'}}</small>
+        <small>{{recording?'전용 시연 ERPNext · 초안 저장':session.mode==='showcase'?'전용 시연 환경 · ERP 읽기 전용':session.mode==='erp'?'ERPNext · 직원 계정':'로컬 작업 환경'}}</small>
       </div>
       <section class="login">
-      <h1>{{session.mode==='showcase'?'시연 계정 선택':'로그인'}}</h1>
-      <p class="muted">{{session.nist_only&&session.mode==='showcase'?'부서별 계정으로 실측 자료와 검토 기록을 확인합니다.':session.mode==='showcase'?'선택한 담당자의 ERP 권한으로 접속합니다.':isERP()?'기존 ERP 계정으로 로그인하세요.':'이 컴퓨터에 등록한 계정으로 로그인하세요.'}}</p>
+      <h1 v-if="recording">품질검사 등록 시연</h1>
+      <h1 v-else>{{session.mode==='showcase'?'시연 계정 선택':'로그인'}}</h1>
+      <p v-if="recording" class="muted">이 PC의 전용 ERPNext에 촬영용 초안과 원본을 저장합니다. 등록 요청 후 계정을 바꿔 승인하세요.</p>
+      <p v-else class="muted">{{session.nist_only&&session.mode==='showcase'?'부서별 계정으로 실측 자료와 검토 기록을 확인합니다.':session.mode==='showcase'?'선택한 담당자의 ERP 권한으로 접속합니다.':isERP()?'기존 ERP 계정으로 로그인하세요.':'이 컴퓨터에 등록한 계정으로 로그인하세요.'}}</p>
       <div v-if="session.roles.length" class="roles">
         <button v-for="r in session.roles" :key="r.key" :disabled="busy" @click="start('login',r.key)">
           <strong>{{r.name}}</strong><small>{{r.detail}}</small><Icon name="right"/>
@@ -79,6 +83,7 @@ onMounted(()=>start())
       </section>
     </div>
   </main>
+  <Recording v-else-if="recording" :error="error" @logout="start('logout')"/>
   <template v-else>
     <header class="mast">
       <div class="brand"><i class="mark"></i>ERP Copilot</div>

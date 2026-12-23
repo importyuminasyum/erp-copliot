@@ -1,7 +1,8 @@
 <script setup>
 import {ref,computed} from 'vue'
 import {api} from './api'
-const props=defineProps({file:File,edits:Number})
+const props=defineProps({file:File,edits:Number,take:Object})
+const emit=defineEmits(['requested'])
 const panel=ref(null), data=ref(), stage=ref(0), error=ref(''), busy=ref(false)
 const reviewed=ref(false), receipt=ref(''), size=ref(''), result=ref()
 const report=computed(()=>data.value?.report)
@@ -9,7 +10,7 @@ const steps=computed(()=>['자료 변환','ERP 대조','승인 검토',data.valu
 async function prepare(send=false){
   if(busy.value)return
   if(!send){
-    reviewed.value=false;data.value=result.value=null;stage.value=0;receipt.value=size.value=''
+    reviewed.value=false;data.value=result.value=null;stage.value=0;receipt.value=props.take?.receipt||'';size.value=props.take?1:''
     panel.value.showModal()
   }
   busy.value=true;error.value=''
@@ -22,7 +23,10 @@ async function prepare(send=false){
       body.set('receipt',receipt.value);body.set('size',size.value)
     }
     const response=await api('inspection-drafts/prepare/','POST',body)
-    if(send){result.value=response;stage.value=3}
+    if(send){
+      result.value=response;stage.value=3
+      if(props.take){panel.value.close();emit('requested')}
+    }
     else{data.value=response;stage.value=1}
   }catch(e){error.value=e.message}
   finally{busy.value=false}
@@ -64,8 +68,8 @@ async function prepare(send=false){
       <p v-if="edits" role="alert">화면에서 수정한 {{edits}}개 셀은 제외됩니다. 변경하려면 저장한 사본을 다시 여세요.</p>
       <template v-if="stage===1&&(data.writable||data.demo)">
         <div v-if="data.writable" class="inputs">
-          <label>입고 초안 번호<input v-model.trim="receipt" maxlength="140" placeholder="Purchase Receipt"></label>
-          <label>검사 표본 수<input v-model="size" type="number" step="1" min="1" max="999999" placeholder="실제 검사한 수량"></label>
+          <label>입고 초안 번호<input :readonly="!!take" v-model.trim="receipt" maxlength="140" placeholder="Purchase Receipt"></label>
+          <label>검사 표본 수<input :readonly="!!take" v-model="size" type="number" step="1" min="1" max="999999" placeholder="실제 검사한 수량"></label>
         </div>
         <label class="confirm"><input type="checkbox" v-model="reviewed">원본의 품번, LOT, 측정값과 단위를 확인했습니다.</label>
       </template>

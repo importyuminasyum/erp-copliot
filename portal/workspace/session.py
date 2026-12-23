@@ -98,6 +98,13 @@ def showcase_account(request):
     keys = {item["key"] for item in profiles()}
     if set(request.data) != {"key"} or not isinstance(key, str) or key not in keys:
         raise ValidationError("시연 부서를 선택하세요.")
+    return demo_account(key)
+
+
+def demo_account(key):
+    keys = {item["key"] for item in profiles()}
+    if key not in keys:
+        raise PermissionDenied("시연 계정을 확인하세요.")
     # Use exactly the existing local showcase account store, never a request-supplied path.
     store = Path.home() / ".erp-copilot-showcase"
     path = store / "credentials-showcase.json"
