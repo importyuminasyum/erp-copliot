@@ -27,11 +27,22 @@ def ready(request):
     return JsonResponse({"ready": ok}, status=200 if ok else 503)
 
 
+def asset(request, path):
+    response = serve(request, path, document_root=settings.DIST / "assets")
+    # Windows registry associations can map module scripts to text/plain.
+    if response.status_code == 200:
+        if path.endswith((".js", ".mjs")):
+            response["Content-Type"] = "application/javascript"
+        elif path.endswith(".css"):
+            response["Content-Type"] = "text/css"
+    return response
+
+
 urlpatterns = [
     path("ready/", ready),
     path("api/session/", Session.as_view()),
     path("api/", include("quality.urls")),
     path("api/", include("workspace.urls")),
-    path("assets/<str:path>", serve, {"document_root": settings.DIST / "assets"}),
+    path("assets/<str:path>", asset),
     re_path(r"^(?!api(?:/|$)|assets/).*", shell),
 ]
