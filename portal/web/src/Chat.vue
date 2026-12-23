@@ -15,11 +15,12 @@ const converter=ref(null),more=ref(false)
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['오늘 할 일','전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','ERP BOM 목록','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['오늘 할 일','전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','ERP BOM 목록','최근 발주서 3건','미처리 작업 지시서','불합격 검사 내역','창고별 재고','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 // Store only identifiers in this chat. Every follow-up is re-read under the ERP session.
-const focus=ref(null),choices=ref([])
+const focus=ref(null),choices=ref([]),queryContext=ref("")
 const followUps=['ECN 번호','ECR 번호','BOM','LOT','생산 이력','출하 고객']
 function selectItem(item,drawing=''){
+  queryContext.value=''
   choices.value=[]
   focus.value=item?{item,drawing}:null
 }
@@ -35,7 +36,7 @@ function updateFocus(result){
     const drawing=rows.length===1&&rows[0].item===next?rows[0].title:
       (!rows.length&&!products&&next===focus.value?.item?focus.value.drawing:'')
     selectItem(next,drawing)
-  }else if(result.bom_list||products||result.drawings||result.deliveries||result.related||result.overview||result.inbox_refs){
+  }else if(result.query_choices||result.erp_rows||result.bom_list||products||result.drawings||result.deliveries||result.related||result.overview||result.inbox_refs){
     selectItem(null)
     choices.value=options
   }
@@ -137,9 +138,11 @@ async function send(example,drawingName='',drawingItem=''){
       const drawing=item===focus.value?.item?focus.value?.drawing:''
       const result=await api('agent/chat/','POST',{question:q,history,mode:'auto',
         ...(drawing||records.value.at(-1)?.drawings?.length?{drawing_context:true}:{}),
+        ...(queryContext.value?{query_context:queryContext.value}:{}),
         ...(item?{previous_item:item}:{}),...(drawing?{previous_drawing:drawing}:{}),
         ...(drawingName?{drawing_name:drawingName}:{})})
       updateFocus(result)
+      queryContext.value=result.query_context||""
       await append({...result,q})
     }
   }catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}
@@ -226,6 +229,26 @@ onMounted(()=>{
             </section>
           </template>
           <p v-else-if="m.text" class="preserve">{{m.text}}</p>
+          <div v-if="m.query_choices" class="query-choices">
+            <button v-for="label in m.query_choices" :key="label" :disabled="busy||!!file||!!question.trim()" @click="send(label)">{{label}}</button>
+          </div>
+          <section v-if="m.erp_rows" class="erp-results" aria-label="ERP 조회 결과">
+            <small>조회 조건　{{m.query_filters.join(' · ')}}</small>
+            <div v-for="r in m.erp_rows" :key="r.number" class="erp-record">
+              <div>
+                <b>{{r.stock?r.item:r.number}}</b>
+                <small v-if="r.detail">{{r.detail}}</small>
+                <small v-if="r.modified"><template v-if="r.stock">ERP {{r.number}} · </template>수정 {{r.modified}} {{r.due?' · 기한 '+r.due:''}}</small>
+              </div>
+              <div>
+                <b :class="{warn:r.days||r.status==='불합격'}">{{r.status}} {{r.days?' · '+r.days+'일 경과':''}}</b>
+                <small v-if="r.action">{{r.action}}</small>
+              </div>
+              <small v-if="r.locked">목록만</small>
+              <RouterLink v-else-if="r.team" :to="link(r)">업무 흐름 →</RouterLink>
+              <RouterLink v-else-if="r.item" :to="{path:'/flow',query:{productSearch:r.item,productId:r.item,dataset:'erp',documentId:r.document}}">제품 이력 →</RouterLink>
+            </div>
+          </section>
           <div class="line evidence-actions" v-if="m.ecr_path">
             <RouterLink v-for="view in ['2d','3d']" :key="view"
               :to="{path:'/flow',query:{productSearch:m.ecr_path.ecr.number,productId:m.product_item,dataset:'erp',release:'1',view}}">
@@ -335,7 +358,7 @@ onMounted(()=>{
         <button v-for="code in choices" :key="code" type="button" :disabled="busy" @click="selectItem(code)">{{code}}</button>
       </div>
       <textarea v-model="question" aria-label="에이전트 질문" :disabled="busy" maxlength="600" rows="2" @keydown.enter.exact="enter"
-        :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':session.nist_only?'검사 결과나 가공 기록을 물어보세요. 예) Plate 초도 검사':'품번이나 궁금한 업무를 입력하세요. 예) 최근 작업 도면'"></textarea>
+        :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':session.nist_only?'검사 결과나 가공 기록을 물어보세요. 예) Plate 초도 검사':'예) 최근 발주서 3건 보여줘, RD-80 재고가 얼마나 남았어?'"></textarea>
       <div class="line">
         <input hidden ref="picker" aria-label="파일 첨부" type="file" :accept="isERP()?'.pdf,.png,.jpg,.jpeg,.csv,.tsv,.xlsx':'.pdf,.png,.jpg,.jpeg,.xlsx'" @change="attach($event.target.files[0])">
         <button type="button" :disabled="busy" @click="picker.click()">＋ 파일 첨부</button>
@@ -434,6 +457,12 @@ onMounted(()=>{
 .demo-release{padding:10px 0;display:grid;gap:6px;color:#116257}
 .apply-line{display:flex;flex-wrap:wrap;gap:4px 15px;font-size:14px}
 .apply-line.miss{color:#9e2f22;background:#fff4ea;border-color:#e4b698;padding:7px;text-align:left;justify-content:start}
+.query-choices{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.erp-results{margin:12px 0;container-type:inline-size}
+.erp-results>small{padding:8px 10px;background:#eef4f8;color:#244760}
+.erp-record{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:14px}
+.erp-record small{font-size:13px}
+@container(max-width:530px){.erp-record{grid-template-columns:1fr auto}.erp-record>div:first-child{grid-column:1/-1}}
 .design-list{margin-top:10px;border-top:1px solid var(--line)}
 .design-list>div{display:grid;grid-template-columns:55px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .design-list>div.bom{grid-template-columns:48px minmax(0,1fr) auto;align-items:center}

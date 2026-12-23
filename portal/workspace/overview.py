@@ -87,7 +87,7 @@ def employee_list(erp, kind, query, start, limit):
         return erp.get_list(kind, fields=["name"], filters=filters, limit=limit, start=start, recent=True)
 
 
-def department(erp, team, offset, size, query, today, shared):
+def department(erp, team, offset, size, query, today, shared, opened=None):
     kind = ROOTS[team]
     group = {"team":team, "title":GUIDE[team][0], "rows":[], "notice":""}
     catalog = {name:entry for (area,name),entry in shared.items()
@@ -121,6 +121,9 @@ def department(erp, team, offset, size, query, today, shared):
             except (ERPError, httpx.HTTPError):
                 group["notice"] = "일부 문서의 열기 권한을 확인하지 못했습니다."
         if doc:
+            # Optional per-request cache. Never serialize the full documents.
+            if opened is not None:
+                opened[kind,name] = doc
             row = describe(team, doc, today)
         else:
             brief = catalog.get(name,merged[name])
@@ -134,10 +137,10 @@ def department(erp, team, offset, size, query, today, shared):
     return group
 
 
-def listing(request, areas, offset, size, query):
+def listing(request, areas, offset, size, query, *, opened=None):
     today = timezone.localdate()
     shared, published, warning = directory()
-    groups = [department(request.erp,team,offset,size,query,today,shared) for team in areas]
+    groups = [department(request.erp,team,offset,size,query,today,shared,opened) for team in areas]
     rows = [row for group in groups for row in group["rows"]]
     index = {(ROOTS[r["team"]],r["number"]):r for r in rows if r["can_open"]}
     try:

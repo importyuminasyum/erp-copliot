@@ -15,7 +15,7 @@ from app.agent import guidance, inbox_chat, scans
 from app.agent.business_document import DocumentError
 from app.agent.compare import compare_document
 from .events import record
-from . import delivery, design_chat, drawings, product_chat
+from . import delivery, design_chat, drawings, product_chat, query_plan, query_records
 from .overview import overview
 from .progress import explain as explain_progress
 from .views import compare_upload, employee_view, inspect_pages, inspection_result, pdf_pages, upload
@@ -52,6 +52,7 @@ class Message(serializers.Serializer):
 
 class Question(serializers.Serializer):
     question = serializers.CharField(max_length=600)
+    query_context = serializers.CharField(max_length=8192, required=False)
     drawing_context = serializers.BooleanField(required=False, default=False)
     drawing_name = serializers.CharField(max_length=255, required=False)
     previous_drawing = serializers.CharField(max_length=255, required=False)
@@ -142,6 +143,13 @@ def message(source, text, **kwargs):
     return Response({"source": source, "text": text, **kwargs})
 
 
+@employee_view
+def document_answer(request, plan):
+    if isinstance(plan, query_plan.Plan):
+        return Response(query_records.answer(request, plan))
+    return Response(plan)
+
+
 def product_term(text):
     """Parse a single identifier only. Resolve actual matches using the flow's provider."""
     query = re.sub(r"\s*(?:전체\s*이력|제품\s*이력|제품\s*검색|이력|영향\s*경로|관련\s*문서|조회|검색|찾아|보여|알려)(?:해)?\s*(?:줘|주세요)?[?.!]*$", "", text.strip(), flags=re.I)
@@ -196,6 +204,16 @@ def chat(request):
             return message("ERP 연결 필요", "설계 자료와 도면 출도 확인은 ERP 로그인 후 이용하세요.")
         return employee_answer(request, text, design_scope, body.get("previous_item", ""),
                                body.get("drawing_name", ""), body.get("previous_drawing", ""))
+    list_query = bool(re.search("목록|리스트|명단|전체",compact))
+    document_query = not field or (field=="production" and "지시" in compact) or (
+        field in ("customer","lot") and list_query and not explicit and not delivery.TERM.search(compact)
+        and (not body.get("previous_item") or "전체" in compact or "고객사" in compact))
+    if (hasattr(request, "erp") and document_query and not design_scope and not drawings.lookup(text)
+            and not inbox_chat.intent(text) and not delivery.ASSEMBLY.search(compact)
+            and not re.search("출하보류|재검사|변경요청|전체업무흐름|도면|가상제품|SIM-CASE", compact, re.I)):
+        plan = query_plan.parse(request,body)
+        if plan:
+            return document_answer(request,plan)
     from . import nist_case
     request_query = re.search(r"재검사|출하보류요청|변경요청|요청현황|반려된요청|승인대기|접수대기|접수완료|인계요청", compact)
     if hasattr(request, "erp") and not progress_query and (request_query or ("출하보류" in compact and not shipment_progress)):
@@ -233,6 +251,10 @@ def chat(request):
         return Response(guide(text))
     if re.search(r"성적서|스캔|문서대조|발주서대조|거래명세|OCR|PDF|엑셀", compact, re.I):
         return message("파일 첨부", "아래 파일 첨부에서 문서를 선택하세요. 성적서는 규칙으로 검사하고 구매 문서는 ERP 전표와 대조합니다.")
+    if hasattr(request, "erp") and not delivery.FOLLOW.fullmatch(compact):
+        plan = query_plan.fallback(request,body)
+        if plan:
+            return document_answer(request,plan)
     if re.search(r"발주|입고|고객|LOT|재고|생산|출하|매출|승인|결재|인계|ERP|문서|미처리|할일|도면|품번|설계|ECN|ECR|BOM|작업지시|원본", compact, re.I):
         return message("업무 안내", "‘전체 업무 흐름’을 조회하거나 내 업무 질문은 ‘오늘 할 일’, ‘미처리 문서’, ‘최근 작업 도면’처럼 입력하세요. 특정 문서나 LOT는 업무 흐름에서 선택해 질문할 수 있습니다.")
     if delivery.FOLLOW.fullmatch(compact) or delivery.TERM.search(compact):
