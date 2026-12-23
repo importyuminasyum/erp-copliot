@@ -2,7 +2,7 @@
 
 기존 ERPNext 계정으로 업무 인계, 승인 지연, 문서와 출하 고객을 추적합니다. AI 에이전트가 문서와 실측 기록에 근거해 답하고 검사 결과를 설명합니다. 기본값은 **ERP 읽기 전용**입니다. 기존 시연본과 전환본은 코드 실행 경로, 세션, 감사 DB를 분리했습니다. 전환본은 기존 시연 서버 없이 실행할 수 있습니다.
 
-[빠른 시작](#start) · [수동 설치](#manual) · [부서별 시연](#showcase) · [P2 검증 기록](P2-verification.md) · [회귀 테스트](#tests)
+[빠른 시작](#start) · [수동 설치](#manual) · [부서별 시연](#showcase) · [NIST ERPNext 등록](#nist-erp) · [P2 검증 기록](P2-verification.md) · [회귀 테스트](#tests)
 
 ## 발표 리허설
 
@@ -199,18 +199,47 @@ $env:PORTAL_MODE="showcase"
 
 ### NIST 실측과 가상 제품의 통합 이력
 
+<a id="nist-erp"></a>
+
 #### 전용 ERPNext에 NIST 자료 등록하기
 
-[시연 환경](#2-별도-시연-환경에서-erpnext와-연결) 설치와 Django 마이그레이션을 마친 뒤, `portal`에서 서버를 중지하고 아래 명령을 실행합니다. 등록 도구는 로컬 Docker의 `erp-copilot-showcase-backend-1` 컨테이너와 `frontend` 사이트 전용입니다. 메일 및 스케줄러가 중지된 환경을 확인합니다. 스키마 생성은 일반 데이터와 별도로 커밋될 수 있으므로 먼저 백업합니다.
+[로컬 설치](#start) 후 Django 서버를 종료하고 [전용 시연 ERPNext](../docs/showcase.md)를 실행해 둡니다. 기존 시연 환경이 있으면 재사용하세요. `portal` 폴더에서 아래 명령을 순서대로 실행합니다. `start_local.py --showcase-login`은 실측 전용 모드이므로 통합 시연은 아래의 `runserver` 명령을 사용합니다.
+
+이 도구는 로컬 Docker의 `erp-copilot-showcase-backend-1` 컨테이너와 `frontend` 사이트 전용입니다. 메일과 스케줄러가 중지된 상태를 검사합니다. 스키마 생성은 데이터와 별도로 커밋될 수 있으므로 백업 성공과 미리보기 수량을 확인한 뒤 등록하세요.
+
+**macOS · Linux**
 
 ```sh
 export PORTAL_MODE=showcase PORTAL_NIST_ONLY=0 PORTAL_ERP_WRITE=0
+.venv/bin/python manage.py migrate
 docker exec erp-copilot-showcase-backend-1 bench --site frontend backup
 .venv/bin/python tools/publish_nist.py
+```
+
+```sh
 .venv/bin/python tools/publish_nist.py --apply
 npm --prefix web run build
 .venv/bin/python manage.py runserver 127.0.0.1:18350 --noreload
 ```
+
+**Windows PowerShell** · Docker Desktop에서 Linux 컨테이너를 사용합니다.
+
+```powershell
+$env:PORTAL_MODE="showcase"
+$env:PORTAL_NIST_ONLY="0"
+$env:PORTAL_ERP_WRITE="0"
+.\.venv\Scripts\python.exe manage.py migrate
+docker exec erp-copilot-showcase-backend-1 bench --site frontend backup
+.\.venv\Scripts\python.exe tools\publish_nist.py
+```
+
+```powershell
+.\.venv\Scripts\python.exe tools\publish_nist.py --apply
+npm.cmd --prefix web run build
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:18350 --noreload
+```
+
+**다시 실행할 때**는 같은 PC에서 전용 ERPNext를 켜고 해당 운영체제의 환경 변수 설정과 마지막 `runserver` 명령만 실행하세요. 새 복제본에서는 같은 ERPNext를 사용해도 `--apply`까지 진행해야 해당 폴더에서 연동이 활성화됩니다.
 
 첫 실행은 Django 검색 색인과 포함된 NIST 추출본을 대조하고 등록 예정 수량을 보여 줍니다. `--apply`를 붙이면 ERPNext에 등록하고 저장값을 다시 읽어 검증합니다. 동일한 자료를 다시 실행하면 추가 건수는 0입니다. 같은 번호의 다른 자료가 있으면 중단합니다. 기존 설계·구매·생산·품질·영업 역할에는 새 문서의 읽기만 허용합니다.
 

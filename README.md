@@ -6,6 +6,21 @@
 
 **[최신 발표본 다운로드 · ZIP](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Workflow.zip)** · [화면 10장과 예시 파일이 담긴 HTML](docs/presentation/ERP-Copilot-Workflow.html) · [직원 시연 순서](portal/DEMO.md#직원의-업무-흐름-따라가기)
 
+## NIST 제조 실측과 ERPNext 업무 이력 함께 보기
+
+**[전용 시연 ERPNext에 등록하고 실행하기](portal/README.md#nist-erp)** · [NIST 자료 출처](portal/quality/fixtures/NIST_ORIGINAL_README.md) · [기존 전환본 업데이트](#전환본을-업데이트할-때)
+
+1. 처음 받는 팀원은 [저장소 전체와 개발 환경](#start-local)을 준비하고 [전용 시연 ERPNext](docs/showcase.md)를 실행합니다. 이미 전용 ERP가 있으면 그대로 사용합니다.
+2. [등록 안내](portal/README.md#nist-erp)에 따라 백업, 등록 수량 확인, `--apply`, 서버 시작을 진행합니다. Git에는 실측 추출본과 등록 코드가 포함됩니다. ERPNext 데이터베이스와 직원 계정은 각 PC에서 관리합니다.
+3. [품질 승인자로 로그인](http://127.0.0.1:18350/)한 뒤 **업무 흐름 → NIST 실측 · 가상 제품 이력**을 엽니다. [2D](http://127.0.0.1:18350/flow?productSearch=SIM-CASE-01)와 [3D](http://127.0.0.1:18350/flow?view=3d&productSearch=SIM-CASE-01)를 전환하고 [AI 에이전트](http://127.0.0.1:18350/agent)에 `SIM-CASE-01 제품 이력`을 질문합니다.
+
+| 화면에서 확인할 자료 | 출처와 범위 |
+| --- | --- |
+| NIST 실측 | QIF 검사 그룹 118개, 측정 특성 4,229건 중 원본 FAIL 154건, MTConnect 가공 파일 집계 60개 |
+| 가상 업무 | 정밀 제어함과 부품 3종, 설계 변경부터 출하 고객까지 업무 이력 17건 |
+
+ERPNext 연동 화면에는 **ERPNext**가 표시됩니다. 실측과 가상 업무를 잇는 점선은 부품 종류가 같다는 뜻입니다. 실제 불합격 부품의 투입 LOT나 출하 고객은 확인되지 않았습니다.
+
 ## AI 에이전트에서 BOM과 ERP 전표 조회하기
 
 [처음 설치](#start-local) · [기존 전환본 업데이트](#전환본을-업데이트할-때) · [ERPNext 연결](portal/README.md#showcase) · [조회 조건과 날짜 기준](portal/README.md#erp-자료를-자연어로-조회하기)
@@ -185,7 +200,7 @@ git pull --ff-only origin feat/django-vue-p0
 
 아래 내용은 기존 `dev` 시연본 전용입니다. Django + Vue 3 팀원은 위 실행 절차를 사용하세요.
 
-회사의 ERP를 그대로 쓰면서 **업무 흐름도**로 문서·제품·고객의 연결을 추적하고, **AI 에이전트**로 문서를 검사하거나 근거를 확인하는 사내 도구입니다. 현재 ERPNext에 연결합니다. 기존 ERP 시연의 회사, 고객, 문서와 수치는 가상입니다. 전환본의 NIST 실험 자료는 별도로 관리합니다.
+회사의 ERP를 그대로 쓰면서 **업무 흐름도**로 문서·제품·고객의 연결을 추적하고, **AI 에이전트**로 문서를 검사하거나 근거를 확인하는 사내 도구입니다. 현재 ERPNext에 연결합니다. 기존 ERP 시연의 회사, 고객, 문서와 수치는 가상입니다. 전환본은 NIST 실험 자료를 구분해서 관리하며 [전용 ERPNext에도 등록](portal/README.md#nist-erp)할 수 있습니다.
 
 **팀 공유** · [업데이트와 첫 실습](docs/team-guide.md) · [팀 채팅용 공지](docs/team-message.md) · [업무 분담표](docs/tasks.csv) · [팀 공유 ZIP](docs/presentation/ERP-Copilot-Team.zip) · [설치와 분담 안내서 2쪽](docs/presentation/ERP-Copilot-Team-Guide.pdf) · [발표자료 10장](docs/presentation/ERP-Copilot-Team.pptx) · [시범 도입 안내서 PDF](docs/presentation/ERP-Copilot-Pilot-Guide.pdf)
 

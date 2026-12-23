@@ -17,17 +17,22 @@ from workspace import nist_schema as ns
 from workspace.nist_export import payload
 
 if __name__=="__main__":
-    if not subprocess.check_output(["docker","context","inspect","--format","{{.Endpoints.docker.Host}}"],
-                               text=True).strip().startswith("unix://"):
-        raise SystemExit("Local Docker required")
-    project=subprocess.check_output(["docker","inspect","-f",'{{index .Config.Labels "com.docker.compose.project"}}',CONTAINER],text=True)
-    if project.strip()!="erp-copilot-showcase":
+    sys.path.insert(0, str(ROOT.parent / "scripts"))
+    from showcase import environment, local_docker, PROJECT
+
+    local_docker()
+    env = environment()
+    project = subprocess.check_output(
+        ["docker", "inspect", "-f", '{{index .Config.Labels "com.docker.compose.project"}}', CONTAINER],
+        env=env, text=True,
+    )
+    if project.strip() != PROJECT:
         raise SystemExit("Only the dedicated ERPNext showcase is supported")
     data=payload()
     if sys.argv[1:]==["--apply"]:
-        script=(ROOT/"tools"/"publish_nist_bench.py").read_text()
+        script=(ROOT/"tools"/"publish_nist_bench.py").read_text(encoding="utf-8")
         subprocess.run(["docker","exec","-i",CONTAINER,"env/bin/python","-c",script],
-                       input=json.dumps(data,ensure_ascii=False).encode(), check=True)
+                       input=json.dumps(data,ensure_ascii=False).encode(), env=env, check=True)
         (settings.STORE/"nist-erp-v1").write_text(ns.VERSION)
     else:
         print("Preview only. Run with --apply to register:",data["counts"])

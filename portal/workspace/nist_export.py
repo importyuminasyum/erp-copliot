@@ -14,7 +14,7 @@ def payload():
     import gzip
     call_command("load_nist")
     # Reject any locally edited snapshot, including changes that preserve totals.
-    fixture = json.loads(gzip.decompress(FIXTURE.read_bytes())) + json.loads(FIXTURE.with_name("processes.json").read_text())
+    fixture = json.loads(gzip.decompress(FIXTURE.read_bytes())) + json.loads(FIXTURE.with_name("processes.json").read_text(encoding="utf-8"))
     for model in (InspectionGroup,InspectionMeasurement,ProcessFile):
         actual = {r.pop("id"):r for r in model.objects.values()}
         for entry in fixture:
