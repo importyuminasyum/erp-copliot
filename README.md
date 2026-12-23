@@ -6,6 +6,28 @@
 
 **[최신 발표본 다운로드 · ZIP](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Workflow.zip)** · [화면 10장과 예시 파일이 담긴 HTML](docs/presentation/ERP-Copilot-Workflow.html) · [직원 시연 순서](portal/DEMO.md#직원의-업무-흐름-따라가기)
 
+## AI 에이전트에서 BOM과 ERP 전표 조회하기
+
+[처음 설치](#start-local) · [기존 전환본 업데이트](#전환본을-업데이트할-때) · [ERPNext 연결](portal/README.md#showcase) · [조회 조건과 날짜 기준](portal/README.md#erp-자료를-자연어로-조회하기)
+
+**기본 실행은 NIST 실측 전용입니다.** 아래 예시를 따라 하려면 [전용 시연 ERP](portal/README.md#showcase)에 연결하고 **구매 담당자**로 로그인한 뒤 [AI 에이전트](http://127.0.0.1:18350/agent)를 여세요. 시연 ERP의 품번과 전표는 가상 자료입니다.
+
+| 업무별 질문과 바로 실행 | BOM 목록과 품번별 구성 보기 |
+| --- | --- |
+| [![주요 조회와 설계·구매, 생산·품질, 영업·인계 탭이 있는 첫 화면](docs/screens/vue-agent/start.png)](docs/screens/vue-agent/start.png) | [![구매 담당자가 열 수 있는 JM-3와 RA-6의 BOM 번호, 상태, 수정일](docs/screens/vue-agent/bom.png)](docs/screens/vue-agent/bom.png) |
+
+1. **주요 조회 → ERP BOM 목록**을 누르거나 `bom erp 서버`를 입력합니다. BOM 번호를 누르면 업무 흐름에서 해당 문서를 확인할 수 있습니다.
+2. **JM-3 → 구성 보기**에서 구성품 `RD-80`, `SV-400`, `EN-17`과 상위 품목 `RA-6`을 확인합니다. 실제 투입 여부는 **생산 이력**에서 대조합니다. 다른 품번을 보려면 **전체 BOM 목록**을 누르세요.
+3. **새 대화**에서 `최근 입고 전표 3건`을 입력합니다. [입고일순 조회 화면](docs/screens/vue-agent/receipts.png)에서 전표 번호, 상태, 다음 업무를 비교하세요. [모바일 화면](docs/screens/vue-agent/mobile-bom.png)에서는 번호 옆에 상세 작업이 표시됩니다.
+
+| 확인할 내용 | 질문 예시 |
+| --- | --- |
+| 발주일과 인계 지연 | `최근 발주서 3건` → `그중 인계 지연만` |
+| 제조 전표 기준 생산일 | `2026년 12월 1일부터 15일까지 생산한 제품` |
+| 출하일과 열람 가능한 고객 정보 | `2026-12-12 출하한 제품과 고객` |
+
+공통 조회는 **후보 24건 제한을 없애고** ERP가 반환하는 마지막 페이지까지 확인합니다. **다음 페이지**는 같은 조건으로 이어서 조회하고, **그중**은 직전 화면에 표시한 문서만 좁혀 봅니다. 매번 로그인한 ERP 계정의 권한을 다시 확인하므로 같은 질문도 계정에 따라 결과가 달라집니다.
+
 ## 직원 화면에서 지연 업무 찾기
 
 **내 업무**에서 기한과 다음 조치를 확인합니다. 품번을 안다면 **제품 이력 찾기**에 바로 입력하세요. 부서 간 인계가 늦어진 문서를 찾으려면 **업무 흐름 → 인계 지연**을 선택합니다.
