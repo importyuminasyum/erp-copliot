@@ -32,6 +32,7 @@ __MACOSX/
 # 압축 파일
 *.zip
 !docs/presentation/ERP-Copilot-Team.zip
+!docs/presentation/ERP-Copilot-1223.zip
 
 # Redis 덤프
 dump.rdb

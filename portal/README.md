@@ -6,6 +6,10 @@
 
 ## 발표 리허설
 
+**[시연 자료 ZIP](../docs/presentation/ERP-Copilot-1223.zip)** · [00 발표 진행표](../docs/presentation/demo-1223/00_발표_진행표.pdf) · [01 성적서 PDF](../docs/presentation/demo-1223/01_QC-2412-003.pdf) · [02 검사 결과 엑셀](../docs/presentation/demo-1223/02_QC-2412-003.xlsx)
+
+[4분 시연 순서](../README.md#demo-1223)에 따라 01 PDF와 02 엑셀을 차례로 엽니다. 저장소를 복제했다면 `docs/presentation/demo-1223/`에서 두 파일을 찾을 수 있습니다.
+
 [오프라인 자료](../docs/presentation/ERP-Copilot.html)는 내려받은 후 브라우저에서 여세요. 화면 8개와 원본 PDF, 변환한 XLSX, 다시 출력한 PDF가 포함되어 있습니다. 설치 없이 사용할 수 있습니다.
 
 전용 시연 ERP에서 **품질 승인자**로 로그인합니다. 운영 ERP에 쓰거나 외부 메일을 보내지 않습니다. [진행 순서와 예비 경로](DEMO.md)에서 화면별 동작을 확인하세요.
