@@ -1,5 +1,7 @@
 # ERPNext에 품질검사 초안과 원본 등록하기
 
+**[Windows에서 실제 ERP 승인·등록 녹화하기](RECORDING.md)** · Docker Desktop 실행 → `scripts\record_approval.bat` → N → 품질 등록자 요청 → 품질 승인자 승인 → `scripts\record_result.bat`으로 ERPNext와 첨부 확인. [촬영 전용 화면](http://127.0.0.1:18351/)은 전용 ERP에 테스트 초안을 저장합니다. 일반 시연(18350)은 읽기 전용입니다.
+
 ERP Copilot에서 RD-80 성적서를 불러와 품번과 LOT를 ERPNext 기록과 대조합니다. 다른 품질 담당자가 승인하면 승인자의 ERP 계정으로 **입고 품질검사 초안 1건과 비공개 원본 1개**를 저장합니다. 검사 결과가 불합격이어도 그 결과를 기록하는 요청은 승인할 수 있습니다.
 
 ## 어떤 모드로 실행할까요?

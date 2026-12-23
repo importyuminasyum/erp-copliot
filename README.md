@@ -1,5 +1,7 @@
 # ERP Copilot · Django + Vue 3
 
+**[Windows에서 실제 ERP 승인·등록 녹화하기](portal/RECORDING.md)** · Docker Desktop 실행 → `scripts\record_approval.bat` → N → 품질 등록자 요청 → 품질 승인자 승인 → `scripts\record_result.bat`으로 ERPNext와 첨부 확인. [촬영 전용 화면](http://127.0.0.1:18351/)은 전용 ERP에 테스트 초안을 저장합니다. 일반 시연(18350)은 읽기 전용입니다.
+
 기존 ERP를 쓰면서 **업무 흐름**에서 문서와 부서 간 인계를 따라가고, **AI 에이전트**로 근거 문서를 확인하거나 성적서를 검사합니다. 이 브랜치의 웹 앱은 Django · Django REST Framework · Vue 3로 구성했습니다.
 
 **[전환본 설치·실습](portal/README.md)** · [P2 전용 ERP 검증 결과](portal/P2-verification.md) · [팀 개발 방법](CONTRIBUTING.md) · [기존 시연본 `dev`](https://github.com/importyuminasyum/erp-copliot/tree/dev)

@@ -1,5 +1,7 @@
 # ERP Copilot · Django + DRF + Vue 3 전환본 P2
 
+**[Windows에서 실제 ERP 승인·등록 녹화하기](RECORDING.md)** · Docker Desktop 실행 → `scripts\record_approval.bat` → N → 품질 등록자 요청 → 품질 승인자 승인 → `scripts\record_result.bat`으로 ERPNext와 첨부 확인. [촬영 전용 화면](http://127.0.0.1:18351/)은 전용 ERP에 테스트 초안을 저장합니다. 일반 시연(18350)은 읽기 전용입니다.
+
 기존 ERPNext 계정으로 업무 인계, 승인 지연, 문서와 출하 고객을 추적합니다. AI 에이전트가 문서와 실측 기록에 근거해 답하고 검사 결과를 설명합니다. 기본값은 **ERP 읽기 전용**입니다. 기존 시연본과 전환본은 코드 실행 경로, 세션, 감사 DB를 분리했습니다. 전환본은 기존 시연 서버 없이 실행할 수 있습니다.
 
 [빠른 시작](#start) · [수동 설치](#manual) · [부서별 시연](#showcase) · [NIST ERPNext 등록](#nist-erp) · [P2 검증 기록](P2-verification.md) · [회귀 테스트](#tests)
