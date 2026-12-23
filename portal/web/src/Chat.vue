@@ -15,7 +15,7 @@ const converter=ref(null),more=ref(false)
 const emit=defineEmits(['preview','updated','busy'])
 const records=ref([]),busy=ref(false),error=ref(''),question=ref(''),file=ref(null)
 const mode=ref('auto'),kind=ref(''),number=ref(''),log=ref(),picker=ref()
-const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['오늘 할 일','전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','ERP BOM 목록','최근 발주서 3건','미처리 작업 지시서','불합격 검사 내역','창고별 재고','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
+const suggestions=session.nist_only?['전체 측정 결과','원본 FAIL','공차 검토 대상','Plate 초도 검사','가공 파일 집계']:isERP()?['오늘 할 일','전체 업무 흐름','부서별 지연 현황','변경 요청 현황',...(session.mode==='showcase'?['재검사·출하 보류 요청','SIM-CASE-01 제품 이력']:[]),'최근 작업 도면','설계팀 자료 리스트','ERP BOM 목록','최근 발주서 3건','이번 달 입고 내역','생산일 기준 최근 5건','출하일 기준 최근 5건','미처리 작업 지시서','불합격 검사 내역','창고별 재고','도면 리스트','도면 출도 했나?','최근 납품한 제품 품번','출하 미확인 제품 진행 상황',...(session.mode==='showcase'?['JM-3 ECR부터 출하 고객까지','JM-3 최신 도면 적용 여부','JM-3가 들어간 완제품 출하 고객']:[]),'인계받은 업무','미처리 문서','기한이 지난 업무','발주서 대조 방법']:['발주서 대조 방법','승인 절차','성적서 검사 방법']
 // Store only identifiers in this chat. Every follow-up is re-read under the ERP session.
 const focus=ref(null),choices=ref([]),queryContext=ref("")
 const followUps=['ECN 번호','ECR 번호','BOM','LOT','생산 이력','출하 고객']
@@ -238,7 +238,7 @@ onMounted(()=>{
               <div>
                 <b>{{r.stock?r.item:r.number}}</b>
                 <small v-if="r.detail">{{r.detail}}</small>
-                <small v-if="r.modified"><template v-if="r.stock">ERP {{r.number}} · </template>수정 {{r.modified}} {{r.due?' · 기한 '+r.due:''}}</small>
+                <small><template v-if="r.stock">ERP {{r.number}} · </template>{{m.date_label}} {{r.date || '미확인'}} {{r.due?' · 기한 '+r.due:''}}</small>
               </div>
               <div>
                 <b :class="{warn:r.days||r.status==='불합격'}">{{r.status}} {{r.days?' · '+r.days+'일 경과':''}}</b>
@@ -247,6 +247,9 @@ onMounted(()=>{
               <small v-if="r.locked">목록만</small>
               <RouterLink v-else-if="r.team" :to="link(r)">업무 흐름 →</RouterLink>
               <RouterLink v-else-if="r.item" :to="{path:'/flow',query:{productSearch:r.item,productId:r.item,dataset:'erp',documentId:r.document}}">제품 이력 →</RouterLink>
+            </div>
+            <div v-if="m.query_more && m.query_context===queryContext && m===records.at(-1)" class="query-choices">
+              <button :disabled="busy||!!file||!!question.trim()" @click="send('다음 페이지')">다음 {{m.query_more}}건 보기</button>
             </div>
           </section>
           <div class="line evidence-actions" v-if="m.ecr_path">

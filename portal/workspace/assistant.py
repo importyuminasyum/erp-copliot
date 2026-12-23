@@ -205,7 +205,7 @@ def chat(request):
         return employee_answer(request, text, design_scope, body.get("previous_item", ""),
                                body.get("drawing_name", ""), body.get("previous_drawing", ""))
     list_query = bool(re.search("목록|리스트|명단|전체",compact))
-    document_query = not field or (field=="production" and "지시" in compact) or (
+    document_query = query_plan.dated_event(compact) or not field or (field=="production" and "지시" in compact) or (
         field in ("customer","lot") and list_query and not explicit and not delivery.TERM.search(compact)
         and (not body.get("previous_item") or "전체" in compact or "고객사" in compact))
     if (hasattr(request, "erp") and document_query and not design_scope and not drawings.lookup(text)

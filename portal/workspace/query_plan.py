@@ -1,12 +1,12 @@
 """Compose constrained ERP reads. No model-generated field, filter, ID or answer."""
 import re
 from dataclasses import dataclass, asdict, replace
-from datetime import timedelta, date
 
 import httpx
 from django.conf import settings
 from django.core import signing
-from django.utils import timezone
+
+from .query_dates import DATE, DATED, period
 
 
 # One catalog for recognition, model choices and document links.
@@ -51,9 +51,7 @@ STATES = {
     "cancel": ("취소", "취소된|취소건|취소내역"),
     "active": ("진행 중", "진행중|진행하고있"),
 }
-PERIODS = {"오늘":"오늘|금일", "어제":"어제|전일", "이번 주":"이번주|금주", "지난주":"지난주|저번주|전주",
-           "이번 달":"이번달|이달|금월", "지난달":"지난달|저번달|전월"}
-SALT = "workspace.erp.read.v1"
+SALT = "workspace.erp.read.v2"
 CODE = re.compile(r"(?<![A-Z0-9_.-])(?=[A-Z0-9_.-]*\d)[A-Z0-9]+(?:[-_.][A-Z0-9]+)+(?![A-Z0-9_.-])", re.I)
 FOLLOW = re.compile(r"그중|그럼|거기서|그것|거기에서|이번엔|그품번|같은품번|그제품|그거|이중|그가운데")
 
@@ -71,11 +69,15 @@ class Plan:
     term: str = ""
     subset: tuple | None = None
     inferred: bool = False
+    manufacture: bool = False
+    event: bool = False
+    after: tuple | None = None
+    shown: tuple = ()
 
 
 def remember(request, plan, rows):
     # Store identifiers only, never previously returned detail or permissions.
-    shown = replace(plan, subset=tuple(row["number"] for row in rows))
+    shown = replace(plan, shown=tuple(row["number"] for row in rows))
     return signing.dumps([request.user.pk, asdict(shown)], salt=SALT, compress=True)
 
 
@@ -91,31 +93,15 @@ def previous(request, token):
     return None
 
 
-DATE = re.compile(r"(?<![a-z0-9-])(\d{4})[-./년](\d{1,2})[-./월](\d{1,2})일?(?![\d-])")
+PRODUCTION = re.compile(r"(?:생산|제조)(?:일|실적|량|수량|한|했|된|완료|전표)|만든제품|"
+                        r"(?:최근|최신|전체)(?:생산|제조)(?:기록|내역|이력)")
+SHIPPING = re.compile(r"출하|출고|납품(?!받|업체)|배송")
+PAGE = re.compile(r"(?:그럼)?(?:다음(?:페이지|결과|목록|건|자료)?|더)(?:(\d{1,3})건)?(?:더)?(?:보여|조회|찾아)?(?:해)?(?:줘|주세요)?[.?!]*")
 
 
-def period(q):
-    days = DATE.findall(q)
-    if days:
-        start,end = (date(*map(int, d)).isoformat() for d in (days[0],days[-1]))
-        if end < start or len(days)>2:
-            raise ValueError
-        return start,end
-    today = timezone.localdate()
-    week = today - timedelta(days=today.weekday())
-    month = today.replace(day=1)
-    yesterday = today - timedelta(days=1)
-    last = month - timedelta(days=1)
-    dates = {"오늘":(today,today), "어제":(yesterday,yesterday), "이번 주":(week,today),
-             "지난주":(week-timedelta(days=7),week-timedelta(days=1)), "이번 달":(month,today),
-             "지난달":(last.replace(day=1),last)}
-    for title, pattern in PERIODS.items():
-        if re.search(pattern,q):
-            return tuple(d.isoformat() for d in dates[title])
-    days = re.search(r"최근(\d{1,3})일",q)
-    if days:
-        return (today-timedelta(days=max(0,int(days[1])-1))).isoformat(), today.isoformat()
-    return "", ""
+def dated_event(q):
+    return bool(PRODUCTION.search(q) or re.search("발주일|입고일|출하일|납품일|출고일", q)
+                or (DATED.search(q) and (SHIPPING.search(q) or re.search("발주|입고|생산|제조|작업지시", q))))
 
 
 def infer(text):
@@ -149,6 +135,10 @@ def identify(q):
         return ["Bin"]
     if "입고검사" in q or "출하검사" in q:
         return ["Quality Inspection"]
+    if PRODUCTION.search(q) or (DATED.search(q) and re.search("생산|제조",q) and not re.search("지시|오더|명령|생산팀|생산부|제조팀",q)):
+        return ["Stock Entry"]
+    if SHIPPING.search(q) and dated_event(q) and not re.search("입고|발주|수주",q):
+        return ["Delivery Note"]
     hits = [k for k,s in SOURCES.items() if re.search(s.aliases.lower(), q) or k.lower().replace(" ","") in q]
     documents = [k for k in hits if k not in ("Supplier","Customer","Warehouse","Item","Batch","Serial No")]
     return documents or hits
@@ -160,6 +150,10 @@ def parse(request, body):
     if SKIP.search(q) or re.search("도면|재검사|출하보류|변경요청|인계받은업무|오늘할일|내업무|전체흐름|부서별|실측|nist|출하미확인", q):
         return None
     old = previous(request, body.get("query_context"))
+    if match := PAGE.fullmatch(q):
+        if not old or not old.after:
+            return {"source":"ERP 조회","text":"이어 볼 조회 결과가 없습니다. 문서 종류와 기간을 다시 입력해 주세요."}
+        return replace(old, limit=page_size(match) if match[1] else old.limit, shown=())
     quoted = re.search(r"""["'‘“]([^"'’”]{1,60})["'’”]""", text)
     term = quoted[1].strip() if quoted else ""
     keyset = list(dict.fromkeys(i.upper() for i in CODE.findall(DATE.sub(" ",text.lower()))))
@@ -171,9 +165,9 @@ def parse(request, body):
             break
     state = next((k for k,(_,pattern) in STATES.items() if re.search(pattern,q)), "")
     try:
-        since, until = period(q)
+        since, until = period(text)
     except ValueError:
-        return {"source":"조회 기간 확인","text":"수정일을 YYYY-MM-DD 형식으로 시작일, 종료일 순서로 입력하세요."}
+        return {"source":"조회 기간 확인","text":"조회 기간을 YYYY-MM-DD 형식으로 시작일, 종료일 순서로 입력하세요."}
     count = re.search(r"(\d{1,3})(?:개|건)", q)
     follow = bool(FOLLOW.search(q) or (not kinds and (state or since or count)
                   and not re.search("물건|주문|품번|자재|거래처|업체|납품|영업|생산|검사|구매|설계|고객",q)))
@@ -200,11 +194,16 @@ def parse(request, body):
     return assemble(kind,body,old,q,follow,key,state,since,until,count,term)
 
 
+def page_size(count):
+    # Bound only the response and signed follow-up token, never the ERP search.
+    return min(10,max(1,int(count[1]))) if count else 8
+
+
 def assemble(kind,body,old,q,follow,key,state,since,until,count,term):
     subset = None
     if old and follow and old.kind==kind and not re.search("전체|모두|전부",q):
         if re.search("그중|이중|그가운데|거기서|거기에서",q):
-            subset=old.subset
+            subset=old.shown
         if not since:
             since,until=old.since,old.until
         state=state or old.state
@@ -212,12 +211,24 @@ def assemble(kind,body,old,q,follow,key,state,since,until,count,term):
         term=term or old.term
     scoped = re.search("같은품번|이품번|해당품번|그품번|이제품|그제품|해당제품|같은제품|이부품|그부품",q)
     if not key and kind not in ("Customer","Supplier","Warehouse") and (
-            scoped or (not old and not re.search("전체|목록|리스트|최근|전부|모든|모두|이번|지난|기록|내역",q))):
+            scoped or (not old and not since and not re.search("전체|목록|리스트|최근|전부|모든|모두|이번|지난|기록|내역",q))):
         key=body.get("previous_item","")
         if scoped and not key:
             return {"source":"조회 대상 확인","text":"연결할 품번 하나를 지정해 주세요."}
-    limit=min(10,max(1,int(count[1]))) if count else 8
-    return Plan(kind,key,state,since,until,limit,term,subset)
+    manufacture = kind=="Stock Entry" and (PRODUCTION.search(q) is not None or
+                    bool(DATED.search(q) and re.search("생산|제조",q)))
+    event = kind in ("Purchase Order","Purchase Receipt","Delivery Note","Sales Order") and bool(
+        re.search(r"(?:발주|입고|출고|출하|납품|배송|수주)(?:일|된|한|했|받|완료|실적|내역)|납품받",q)
+        or (since and not re.search("발주서|전표|수주서|문서|입고증|납품서",q)))
+    if old and follow and old.kind==kind:
+        manufacture |= old.manufacture
+        event |= old.event
+    if state and state!="done":
+        event = False
+    if (event or manufacture) and state=="done":
+        state = ""
+    return Plan(kind,key,state,since,until,page_size(count),term,subset,
+                manufacture=manufacture, event=event or manufacture)
 
 
 def clarify(kinds=()):
@@ -240,6 +251,6 @@ def fallback(request, body):
     if len(keys)>1:
         return clarify([kind])
     plan=assemble(kind,body,previous(request, body.get("query_context")),q,False,keys[0].upper() if keys else "",
-                    next((k for k,(_,p) in STATES.items() if re.search(p,q)), ""),*period(q),
+                    next((k for k,(_,p) in STATES.items() if re.search(p,q)), ""),*period(text),
                     re.search(r"(\d{1,3})(?:개|건)",q),"")
     return replace(plan,inferred=True) if isinstance(plan,Plan) else plan

@@ -51,7 +51,7 @@ def describe(team, doc, today):
             "tasks":[], "modified":str(doc.get("modified") or "")[:10]}
 
 
-def attach_tasks(erp, index, today):
+def attach_tasks(erp, index, today, *, listing=None):
     # Filter by the readable roots. Check both the ToDo and its exact reference type.
     names = sorted({name for _, name in index})
     if not names:
@@ -59,9 +59,13 @@ def attach_tasks(erp, index, today):
     limited = False
     for start in range(0, len(names), 5):
         filters = [["status","=","Open"], ["reference_name","in",names[start:start+5]]]
-        keys = erp.get_list("ToDo", fields=["name"], filters=filters, limit=9, recent=True)
-        limited |= len(keys) > 8
-        for entry in keys[:8]:
+        if listing:
+            keys = listing("ToDo", filters)
+        else:
+            page = erp.get_list("ToDo", fields=["name"], filters=filters, limit=9, recent=True)
+            limited |= len(page) > 8
+            keys = page[:8]
+        for entry in keys:
             task, denied = read(erp, "ToDo", entry.get("name"))
             limited |= denied or not task
             if not task or task.get("status") != "Open":
@@ -77,14 +81,15 @@ def attach_tasks(erp, index, today):
     return limited
 
 
-def employee_list(erp, kind, query, start, limit):
-    filters = [["name","like","%"+query+"%"]] if query else []
+def employee_list(erp, kind, query, start, limit, *, filters=None, recent=True):
+    if filters is None:
+        filters = [["name","like","%"+query+"%"]] if query else []
     try:
         return erp.get_list(kind, fields=["name","modified","docstatus"], filters=filters,
-                            limit=limit, start=start, recent=True)
+                            limit=limit, start=start, recent=recent)
     except ERPPermissionError:
         # Some roles can list names but cannot request additional columns.
-        return erp.get_list(kind, fields=["name"], filters=filters, limit=limit, start=start, recent=True)
+        return erp.get_list(kind, fields=["name"], filters=filters, limit=limit, start=start, recent=recent)
 
 
 def department(erp, team, offset, size, query, today, shared, opened=None):

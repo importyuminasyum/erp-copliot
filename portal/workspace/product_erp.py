@@ -80,15 +80,18 @@ class Access:
         note = "일부 목록은 ERP 권한이나 조회 범위 제한으로 제외됐을 수 있습니다." if self.limited else ""
         return (self.warning + " " + note).strip()
 
-    def listing(self, dt, filters, parent=None):
+    def listing(self, dt, filters, parent=None, *, fetch=None):
         # The adapter orders by the unique name whenever start is set. Continue even
         # after a short page (the ERP can impose its own smaller page size).
         seen = set()
         offset = 0
         try:
             while True:
-                rows = self.erp.get_list(dt, filters=filters, fields=["name", "parent"] if parent else ["name"],
-                                         parent=parent, limit=100, start=offset)
+                if fetch:
+                    rows = fetch(offset, 100)
+                else:
+                    rows = self.erp.get_list(dt, filters=filters, fields=["name", "parent"] if parent else ["name"],
+                                             parent=parent, limit=100, start=offset)
                 if not rows:
                     return
                 before = len(seen)
