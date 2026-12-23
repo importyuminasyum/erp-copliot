@@ -5,7 +5,7 @@ import Space from './Space.vue'
 import {useRoute} from 'vue-router'
 import DrawingImpact from './DrawingImpact.vue'
 
-const props=defineProps({demo:Object,dim:String,focusRun:String})
+const props=defineProps({demo:Object,dim:String,focusRun:String,presenting:Boolean})
 const emit=defineEmits(['drawing','shipment','request'])
 const initial=props.demo.runs.findIndex(r=>r.id===props.focusRun)
 const index=ref(initial>=0?initial:Math.max(0,props.demo.runs.findIndex(r=>r.status==='미적용')))
@@ -50,22 +50,17 @@ const model=computed(()=>{
   return graph
 })
 watchPostEffect(()=>{
-  const world=props.dim==='3D'&&panel.value?.querySelector('.world')
+  const world=!props.presenting&&props.dim==='3D'&&panel.value?.querySelector('.world')
   if(world&&world.getBoundingClientRect().bottom>window.innerHeight)world.scrollIntoView({block:'nearest'})
 })
 </script>
 
 <template>
-  <section ref="panel" class="release-path" aria-label="ECR 요청부터 도면 출도와 생산 적용, 출하 고객까지">
-    <div class="line">
+  <section ref="panel" class="release-path" :class="{theatre:presenting}" aria-label="ECR 요청부터 도면 출도와 생산 적용, 출하 고객까지">
+    <div v-if="!presenting" class="line release-info">
       <strong>{{demo.drawing}} {{demo.target.revision}} · {{demo.released?'출도 완료':'출도 미확인'}}</strong>
       <small>가상 시연 · {{demo.as_of}} 기준 · 한국 시간</small>
     </div>
-    <p v-if="demo.ecr" class="request">
-      <strong>가상 ECR · {{demo.ecr.number}}</strong> · {{demo.ecr.from_team}} → {{demo.ecr.to_team}} · {{demo.ecr.requested_at}}
-      <br>{{demo.ecr.reason}}
-    </p>
-    <p class="summary">{{demo.target.ecn}} · 승인 {{demo.target.approved_at}} → 배포 메일 {{demo.target.sent_at||'미발송'}} · {{demo.target.mail}}</p>
     <div class="standard">
       <b>최신 출도본 {{demo.latest}}</b>
       <span v-for="p in demo.pending" :key="p.ecn">{{p.revision}} 승인 {{p.approved_at}} · 메일 발송 대기 · 적용 대상 제외</span>
@@ -74,19 +69,24 @@ watchPostEffect(()=>{
       <button v-for="(r,i) in demo.runs" :key="r.id" :aria-pressed="i===index" :class="{miss:r.status!=='적용'}"
               @click="selectRun(i)">
         <strong>{{r.id}} · {{r.status}}</strong>
-        <span>기준 {{r.expected_revision}} → 사용 {{r.applied_revision}}</span>
+        <span class="revision">기준 {{r.expected_revision}} → 사용 {{r.applied_revision}}</span>
         <span>{{r.output||'완제품 미확인'}} → {{r.delivery?r.delivery.customer||'고객 미기재':'출하 미확인'}}</span>
       </button>
     </div>
+    <div v-if="presenting" class="explain" aria-live="polite">
+      <b :class="{warn:run.status==='미적용'}">{{run.id}} · {{run.status==='미적용'?'최신 도면 미적용':run.status==='적용'?'최신 도면 적용':'도면 확인 필요'}}</b>
+      <span>기준 {{run.expected_revision}} / 사용 {{run.applied_revision}}</span>
+      <span>{{run.delivery?'출하 고객 '+(run.delivery.customer||'미기재'):'출하 전표 미확인'}}</span>
+    </div>
     <div v-if="dim==='2D'" class="path">
-      <button v-for="(n,i) in nodes" :key="n.id" :data-node="n.id" :class="{miss:n.status==='issue'}"
+      <button v-for="(n,i) in nodes" :key="n.id" :data-node="n.id" :class="{miss:n.status==='issue',uncertain:n.status==='attention'}"
               :aria-pressed="active===n.id" @click="selectNode(n.id)">
         <small>{{i+1}} · {{n.dept}}</small>
         <strong>{{n.title}}</strong>
         <small>{{n.detail}}</small>
       </button>
     </div>
-    <Space v-else linear-path :model="model" :active="active" search-hint="ECR·ECN·도면·생산·고객 검색" @pick="selectNode($event.id)"/>
+    <Space v-else linear-path :presenting="presenting" :model="model" :active="active" search-hint="ECR·ECN·도면·생산·고객 검색" @pick="selectNode($event.id)"/>
     <div class="proof">
       <strong>{{run.id}} · {{run.started_at}} 착수</strong>
       <span v-if="run.output">{{run.entry}} → {{run.product}} · {{run.output}}</span>
@@ -106,6 +106,14 @@ watchPostEffect(()=>{
       <button @click="$emit('drawing')">도면 원본 보기</button>
       <button v-if="run.output" @click="$emit('shipment',run.output)">{{run.output}} 출하 경로 →</button>
     </div>
+    <details class="source-record">
+      <summary>ECR 요청과 배포 메일 근거 · {{demo.target.ecn}}</summary>
+      <p v-if="demo.ecr" class="request">
+        <strong>가상 ECR · {{demo.ecr.number}}</strong> · {{demo.ecr.from_team}} → {{demo.ecr.to_team}} · {{demo.ecr.requested_at}}
+        <br>{{demo.ecr.reason}}
+      </p>
+      <p>{{demo.target.ecn}} · 승인 {{demo.target.approved_at}} → 배포 메일 {{demo.target.sent_at||'미발송'}} · {{demo.target.mail}}</p>
+    </details>
     <small>ECR·승인·메일·생산 적용은 가상 기록입니다. 도면과 제조·출하 전표는 시연 ERP의 열람 범위에서 확인합니다.</small>
   </section>
 </template>
@@ -118,7 +126,40 @@ watchPostEffect(()=>{
 .request{margin:8px 0}
 .proof{display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
 .proof strong,.request strong{color:#075f66}
-.summary{margin:6px 0 12px;line-height:1.5}
+.source-record{padding:9px 0}
+.source-record summary{cursor:pointer;color:var(--teal);font-weight:600}
+.explain{display:flex;flex-wrap:wrap;gap:3px 20px;font-size:17px;align-items:center;padding:6px 0}
+.explain b{font-size:19px;color:var(--teal)}.explain .warn{color:#ae3621}
+.explain span+span{margin-left:auto}
+.release-path button.uncertain{background:#fff9ec;color:#885115;border-color:#d5aa5b}
+.release-path .path button[aria-pressed=true],.release-path .runs button[aria-pressed=true]{box-shadow:inset 0 -4px currentColor;border-color:currentColor}
+.runs button{justify-items:start;justify-content:stretch;grid-template-columns:minmax(0,1fr)}
+.runs button span{min-width:0;white-space:normal}
+.path button strong{font-weight:720}
+.path button.uncertain[aria-pressed=true]{color:#774800;background:#fff7dc;border-color:currentColor}
+.runs button[aria-pressed=true] strong:before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin:0 7px 2px 0}
+.theatre{font-size:16px}
+.theatre .standard{padding:6px 12px}
+.theatre .standard span,.theatre .runs span,.theatre .proof{font-size:15px}
+.theatre .path button{font-size:clamp(15px,1.4vw,20px);padding:18px 12px}
+.theatre .path small{font-size:16px}
+.theatre .runs{margin:10px 0 2px}
+.theatre .runs .revision{display:none}
+.theatre .standard span{color:#6b4a13}
+.theatre .runs button{font-size:16px;gap:3px;padding:10px 14px 12px}
+.theatre :deep(.space-tools){margin:4px 0 8px}
+.theatre :deep(.world){height:clamp(325px,calc(100dvh - 388px),660px)}
+.theatre :deep(.world+.muted){float:right;margin:6px 0;font-size:13px}
+.theatre :deep(.legend){margin:6px 0}
+.theatre .proof{clear:both}
+@media(max-width:760px){
+ .theatre :deep(.world){height:auto}.theatre :deep(.world+.muted){float:none}
+ .theatre .path button{padding:10px}.explain span+span{margin:0}
+}
+@container (max-width:880px){
+ .runs button{padding:9px}
+ .theatre .runs button{padding:9px 8px 12px}
+}
 .standard,.review{border-radius:9px;background:#edf7f5;padding:10px 12px;color:#095c52}
 .standard{display:flex;gap:5px 14px;flex-wrap:wrap;align-items:center}
 .standard span{font-size:13px;color:#754610}

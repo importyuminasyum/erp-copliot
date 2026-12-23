@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
 import { api,session,useLoad,teams } from './api'
 import { assignmentStatus } from '../../../frontend/src/progressModel.ts'
+import Icon from './Icon.vue'
 import SplitPanel from './SplitPanel.vue'
 import Space from './Space.vue'
 import {caseSpace} from './caseSpace'
@@ -53,11 +54,28 @@ async function ask() {
   try {answer.value=await api('agent/ask/','POST',{question:question.value,team:team.value,number})}
   catch(e){answer.value={text:e.message}}finally{asking.value=false}
 }
+const expanded=ref(false), expandControl=ref()
+function escapeBoard(event){
+  if(event.key==='Escape' && expanded.value)toggleBoard()
+}
+function toggleBoard(){
+  expanded.value=!expanded.value
+  if(expanded.value)window.addEventListener('keydown',escapeBoard)
+  else window.removeEventListener('keydown',escapeBoard)
+  nextTick(()=>{
+    window.scrollTo(0,0)
+    expandControl.value?.focus({preventScroll:true})
+  })
+}
+onUnmounted(()=>window.removeEventListener('keydown',escapeBoard))
 onMounted(load)
 </script>
 <template>
-  <div class="heading flow-heading"><div><p class="eyebrow">{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 부서별 문서 진행 상황'}}</p><h1>업무 흐름</h1></div>
-    <div class="line" v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn">
+  <div class="heading flow-heading" :class="{expanded}"><div class="line"><h1>업무 흐름</h1><small>{{session.mode==='local'?'연습용 문서 · 가상 데이터':'ERPNext · 부서별 문서 진행 상황'}}</small></div>
+    <div class="line view-switch" v-if="session.mode!=='local'&&!number&&!route.query.lot&&!route.query.ecn">
+      <button v-if="data?.groups&&!productActive" class="expand-board" ref="expandControl" :aria-pressed="expanded" @click="toggleBoard">
+        <Icon name="zoom"/>{{expanded?'확대 종료':'흐름도 확대'}}
+      </button>
       <button v-for="m in ['2D','3D']" :key="m" :class="{primary:dim===m}" :aria-pressed="dim===m" @click="dim=m">{{m}} 보기</button>
     </div>
     <RouterLink v-if="session.mode!=='local'&&!all&&(number||route.query.lot)" to="/flow?all=1">전체 업무 흐름</RouterLink>
@@ -80,7 +98,7 @@ onMounted(load)
   <p v-if="error" role="alert">{{error}} <button @click="load">다시 확인</button></p>
   <p v-if="pending">ERP 문서와 연결 관계를 확인하고 있습니다…</p>
   <ERPReviewStrip v-if="session.mode==='erp'&&(data?.docs||data?.groups&&(all||team==='품질'))" :lot="route.query.lot"/>
-  <Overview v-if="data?.groups" class="card" :data="data" :dim="dim"/>
+  <Overview v-if="data?.groups" class="card" :data="data" :dim="dim" :expanded="expanded"/>
   <Trace v-if="data?.docs" :flow="data" :initial-dimension="dim"/>
   <template v-if="data?.steps">
     <div class="line"><h2>{{team}} · {{number}}</h2><span>단계를 선택하면 근거가 열립니다.</span></div>
@@ -134,4 +152,18 @@ onMounted(load)
   .find-panel :is(input,button,.button){padding:7px 12px;min-height:35px}
   .find-panel .filters>input{flex:1 1 155px}
 }
+.view-switch{gap:0}
+.view-switch .expand-board{margin-right:12px}
+.view-switch button:nth-last-child(2){border-radius:6px 0 0 6px}
+.view-switch button:last-child{border-radius:0 6px 6px 0}
+.find-panel .tabs{gap:4px}
+.find-panel .tabs :is(button,.button){border:none;background:none;color:var(--grey);border-radius:0;padding:5px 13px;border-bottom:2px solid transparent}
+.find-panel .tabs .primary,.find-panel .tabs :is(button,.button):hover{border-color:var(--teal);color:var(--teal);background:#f1f7f7;text-decoration:none}
+.find-panel .tabs{border-bottom:1px solid var(--line)}
+@media(max-width:600px){.find-panel .tabs :is(button,.button){padding:6px 7px}}
+.flow-heading.expanded~.find-panel{display:none}
+:global(.flow-heading.expanded~.product-search){display:none}
+:global(.mast:has(+ .page .flow-heading.expanded)){display:none}
+.flow-heading.expanded{background:#f4f6f9;position:sticky;top:0;z-index:2;padding-block:7px}
+@media(max-width:540px){.flow-heading.expanded{position:static}.view-switch button{font-size:13px;padding:7px 10px}}
 </style>

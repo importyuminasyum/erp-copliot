@@ -1,6 +1,7 @@
 <script setup>
 import {nextTick,onMounted,ref} from 'vue'
 import {api,isERP,link,session} from './api'
+import Icon from './Icon.vue'
 import DocumentResult from './DocumentResult.vue'
 import RequestAnswer from './RequestAnswer.vue'
 import Overview from './Overview.vue'
@@ -39,12 +40,22 @@ function updateFocus(result){
     choices.value=options
   }
 }
+const reading=ref(false), viewIndex=ref(0), readingButton=ref()
+async function showAnswer(index){
+  reading.value=index>=0
+  viewIndex.value=index
+  await nextTick()
+  if(log.value)log.value.scrollTop=reading.value?0:log.value.lastElementChild?.offsetTop||0
+  readingButton.value?.focus({preventScroll:true})
+  readingButton.value?.closest(".conversation")?.scrollIntoView({block:"nearest"})
+}
 function attach(value){
   file.value=value
   mode.value='auto';kind.value=number.value=error.value=''
   picker.value.value=''
 }
 async function append(record){
+  reading.value=false
   records.value.push(record)
   question.value=''
   attach(null)
@@ -55,6 +66,7 @@ async function append(record){
 }
 function convert(input=null,example=false){
   if(busy.value)return
+  reading.value=false
   converter.value={file:input,example}
   if(input===file.value&&input)attach(null)
 }
@@ -147,27 +159,47 @@ onMounted(()=>{
   <ConvertPanel v-if="converter" :initial="converter.file" :example="converter.example" :notice="converter.notice"
     @busy="emit('busy',$event)" @updated="emit('updated')" @close="converter=null"
     @inspect="checkSource" @transfer="importTable" @ask="askTable"/>
-  <section v-show="!converter" class="card conversation" @dragover.prevent @drop.prevent="!busy&&attach($event.dataTransfer.files[0])">
+  <section v-show="!converter" class="card conversation" :class="{idle:!records.length,reading}" @keydown.esc="reading&&showAnswer(-1)" @dragover.prevent @drop.prevent="!busy&&attach($event.dataTransfer.files[0])">
+    <div v-if="records.length" class="reading-bar">
+      <span v-if="!reading">대화 내역 · {{records.length}}건</span>
+      <div v-else class="line">
+        <button :disabled="viewIndex===0" @click="showAnswer(viewIndex-1)">이전 답변</button>
+        <strong aria-live="polite">{{viewIndex+1}} / {{records.length}}</strong>
+        <button :disabled="viewIndex===records.length-1" @click="showAnswer(viewIndex+1)">다음 답변</button>
+      </div>
+      <button ref="readingButton" :aria-pressed="reading" :disabled="busy" @click="showAnswer(reading?-1:records.length-1)">
+        <Icon name="zoom"/>{{reading?'대화로 돌아가기':'답변 크게 보기'}}
+      </button>
+    </div>
     <div class="transcript" ref="log" role="log" aria-label="대화 내용">
       <div v-if="!records.length" class="intro">
-        <div class="eyebrow">ERP COPILOT</div><h2>어떤 업무를 도와드릴까요?</h2>
-        <p v-if="session.nist_only" class="muted">NIST 검사 결과와 가공 기록을 물어보세요. 첨부한 문서는 별도로 처리합니다.</p>
-        <p v-else class="muted">{{isERP()?'부서별 진행 상황과 도면을 조회하거나 ':''}}문서를 첨부해 검사하고 엑셀 양식도 채울 수 있어요.</p>
-        <div class="launch" v-if="isERP()">
-          <button :disabled="busy||!!file" @click="convert()"><small>문서 처리</small><b>PDF ↔ 엑셀 변환</b><span>표 인식과 원본 대조 →</span></button>
-          <button :disabled="busy||!!file" @click="send('부서별 지연 현황')"><small>업무 진행</small><b>어디서 지연됐나요?</b><span>부서별 승인과 인계 →</span></button>
-          <button :disabled="busy||!!file" @click="send(session.mode==='showcase'?'JM-3 ECR부터 출하 고객까지':'최근 작업 도면')">
-            <small>{{session.mode==='showcase'?'시연 · JM-3':'설계 자료'}}</small>
-            <b>{{session.mode==='showcase'?'설계 변경부터 출하까지':'최근 작업 도면'}}</b><span>도면과 제품 이력 →</span></button>
-        </div>
-        <div class="prompts"><button v-for="q in (more?suggestions:suggestions.slice(0,6))" :key="q" :disabled="busy||!!file" @click="send(q)">{{q}}</button>
-          <button v-if="suggestions.length>6" @click="more=!more">{{more?'접기':'질문 더 보기'}}</button>
-        </div>
-        <p v-if="session.mode==='showcase'&&isERP()">
-          <RouterLink to="/measurements?characteristic_status=FAIL">불합격 항목 선택 후 재검사·출하 보류 요청 →</RouterLink>
-        </p>
+        <section class="quick-work">
+          <h2>바로 실행</h2>
+          <div class="launch">
+            <button :disabled="busy||!!file" @click="convert()">
+              <Icon name="table"/><span><b>PDF ↔ 엑셀 변환</b><small>원본 대조와 검사표 저장</small></span><Icon name="right"/>
+            </button>
+            <template v-if="isERP()">
+              <button :disabled="busy||!!file" @click="send('부서별 지연 현황')">
+                <Icon name="clock"/><span><b>승인·인계 지연 조회</b><small>부서별 미처리 문서 확인</small></span><Icon name="right"/>
+              </button>
+              <button :disabled="busy||!!file" @click="send(session.mode==='showcase'?'JM-3 ECR부터 출하 고객까지':'최근 작업 도면')">
+                <Icon name="flow"/><span><b>{{session.mode==='showcase'?'설계 변경부터 출하까지':'최근 작업 도면'}}</b>
+                <small>{{session.mode==='showcase'?'JM-3 · 가상 변경 이력':'품번별 최신 첨부 파일 확인'}}</small></span><Icon name="right"/>
+              </button>
+            </template>
+            <RouterLink v-else to="/measurements"><Icon name="search"/><span><b>제조 실측 검색</b><small>검사 특성과 공차 확인</small></span><Icon name="right"/></RouterLink>
+          </div>
+        </section>
+        <section class="samples">
+          <div class="line"><h2>자주 묻는 질문</h2>
+            <button v-if="suggestions.length>6" :aria-expanded="more" @click="more=!more">{{more?'접기':'질문 더 보기'}}</button>
+          </div>
+          <div class="prompts"><button v-for="q in (more?suggestions:suggestions.slice(0,6))" :key="q" :disabled="busy||!!file" @click="send(q)">{{q}}<Icon name="arrow"/></button></div>
+          <RouterLink v-if="session.mode==='showcase'&&isERP()" class="aftercare-link" to="/measurements?characteristic_status=FAIL">불합격 항목 선택 후 재검사·출하 보류 요청 →</RouterLink>
+        </section>
       </div>
-      <article v-for="(m,i) in records" :key="i" class="exchange">
+      <article v-show="!reading||viewIndex===i" v-for="(m,i) in records" :key="i" class="exchange">
         <p class="bubble">{{m.q}}</p>
         <div class="answer">
           <div class="eyebrow">{{m.source}}</div>
@@ -183,7 +215,7 @@ onMounted(()=>{
                 <div><small>배포 메일</small><b>{{m.ecr_path.released?m.ecr_path.target.revision+' 출도 완료':'출도 미확인'}}</b><small>{{m.ecr_path.target.sent_at||'미확인'}}</small></div>
                 <div><small>생산 적용</small><b>{{m.ecr_path.counts['적용']}}건 적용</b><small class="warn">미적용 {{m.ecr_path.counts['미적용']}}건</small></div>
               </div>
-              <div v-for="r in m.ecr_path.runs" :key="r.id" class="run-evidence">
+              <div v-for="r in m.ecr_path.runs" :key="r.id" class="run-evidence" :class="{exception:r.status==='미적용'}">
                 <b :class="{warn:r.status==='미적용'}">{{r.id}} · {{r.applied_revision}} {{r.status==='미적용'?'사용 (최신 미적용)':r.status}}</b>
                 <span>{{r.output||'완제품 미확인'}} → {{r.delivery?r.delivery.customer||'고객 미기재':'출하 고객 미확인'}}</span>
                 <RouterLink v-if="r.status==='미적용'" :to="{path:'/flow',query:{productSearch:m.product_item,release:'1',run:r.id,impact:'1'}}">영향 확인 및 인계 →</RouterLink>
@@ -194,7 +226,7 @@ onMounted(()=>{
             </section>
           </template>
           <p v-else-if="m.text" class="preserve">{{m.text}}</p>
-          <div class="line" v-if="m.ecr_path">
+          <div class="line evidence-actions" v-if="m.ecr_path">
             <RouterLink v-for="view in ['2d','3d']" :key="view"
               :to="{path:'/flow',query:{productSearch:m.ecr_path.ecr.number,productId:m.product_item,dataset:'erp',release:'1',view}}">
               {{view.toUpperCase()}} ECR → 출하 고객
@@ -277,7 +309,7 @@ onMounted(()=>{
         </div>
       </article>
     </div>
-    <form class="composer" @submit.prevent="send()">
+    <form v-show="!reading" class="composer" @submit.prevent="send()">
       <p v-if="error" role="alert">{{error}}</p>
       <p v-if="busy" role="status">확인하고 있습니다…</p>
       <div v-if="file" class="line">
@@ -302,7 +334,7 @@ onMounted(()=>{
         <button v-for="code in choices" :key="code" type="button" :disabled="busy" @click="selectItem(code)">{{code}}</button>
       </div>
       <textarea v-model="question" aria-label="에이전트 질문" :disabled="busy" maxlength="600" rows="2" @keydown.enter.exact="enter"
-        :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':'업무나 사용법을 물어보세요. 일반 대화도 가능합니다.'"></textarea>
+        :placeholder="file?'보내기를 누르면 선택한 방식으로 파일을 처리합니다.':session.nist_only?'검사 결과나 가공 기록을 물어보세요. 예) Plate 초도 검사':'품번이나 궁금한 업무를 입력하세요. 예) 최근 작업 도면'"></textarea>
       <div class="line">
         <input hidden ref="picker" aria-label="파일 첨부" type="file" :accept="isERP()?'.pdf,.png,.jpg,.jpeg,.csv,.tsv,.xlsx':'.pdf,.png,.jpg,.jpeg,.xlsx'" @change="attach($event.target.files[0])">
         <button type="button" :disabled="busy" @click="picker.click()">＋ 파일 첨부</button>
@@ -313,47 +345,88 @@ onMounted(()=>{
         <button class="primary" :disabled="busy||(!question.trim()&&!file)">보내기</button>
       </div>
     </form>
-    <small>첨부당 8MB · {{session.nist_only?'첨부는 실측 DB에 저장되지 않습니다':'ERP 변경은 별도 승인 필요'}} · 새 대화 시 이전 내용이 사라집니다.</small>
+    <small v-show="!reading" class="privacy">첨부당 8MB · {{session.nist_only?'첨부는 실측 DB에 저장되지 않습니다':'ERP 변경은 별도 승인 필요'}} · 새 대화 시 이전 내용이 사라집니다.</small>
   </section>
 </template>
 <style scoped>
 .follow-ups{display:flex;align-items:center;flex-wrap:wrap;gap:5px;grid-column:1/-1}
 .follow-ups strong{font-size:14px;color:#095c52;overflow-wrap:anywhere;margin-right:5px}
-.composer .follow-ups button{min-height:32px;padding:4px 9px;border-radius:16px;background:#f2f8f9;color:#155958;border-color:#d5e7e8;font-size:13px}
+.composer .follow-ups button{min-height:32px;padding:4px 9px;border-radius:5px;background:#f2f8f9;color:#155958;border-color:#d5e7e8;font-size:13px}
 .follow-ups button:hover{background:#def5ef}
-.conversation{display:flex;flex-direction:column;gap:12px}
-.transcript{overflow:auto;overflow-anchor:none;position:relative;max-height:max(44vh,calc(100dvh - 415px));scrollbar-gutter:stable}
-.launch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px auto 12px}
-.launch button{display:grid;text-align:left;justify-content:stretch;gap:6px;background:#f6fafb;border-radius:14px;padding:16px}
-.launch button:first-child{background:#eaf6f3;border-color:#acd7cd}
-.launch b{font-size:17px;color:#102b42}
-.launch small,.launch span{font-size:13px;color:#11645e}
-.launch span{font-weight:500;color:#526a80}
-.launch button:hover{border-color:#087771}
-@media(max-width:690px){.launch{grid-template-columns:1fr;gap:7px}.launch button{display:flex;justify-content:space-between;align-items:center;padding:10px}.launch b{font-size:14px}.launch span{display:none}}
-.intro{padding:clamp(14px,2vh,28px) 3%;text-align:center}
-.intro h2{font-size:clamp(22px,3vw,30px);margin-top:6px}
-.prompts{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:25px auto 0;max-width:650px}
-.prompts button{background:#f2f8f9;border-color:#d5e7e8;color:#155958;border-radius:20px}
-.prompts button:hover{background:#def5ef}
-.exchange{padding:8px clamp(4px,2vw,26px) 16px}
-.bubble{border-radius:16px 16px 2px;background:var(--navy);color:white;padding:10px 16px;margin-left:auto;max-width:84%;width:fit-content;white-space:pre-wrap}
+.conversation{display:flex;flex-direction:column;gap:10px;container-type:inline-size}
+.transcript{overflow:auto;overflow-anchor:none;position:relative;max-height:max(360px,calc(100dvh - 413px));scrollbar-gutter:stable}
+.idle .transcript,.reading .transcript{max-height:none;overflow:visible;scrollbar-gutter:auto}
+.conversation.idle{padding:0;background:none;border:0;box-shadow:none}
+.idle .composer{order:-2}
+.idle .privacy{order:-1}
+.privacy{font-size:13px}
+.intro{display:grid;grid-template-columns:2fr 3fr;gap:20px;margin-top:12px}
+.quick-work,.samples{padding:18px 22px 12px;border:1px solid var(--line);background:white;border-radius:9px}
+.intro h2{margin:0;font-size:17px}
+.samples>.line>button{margin-top:0}
+.samples>.line button{min-height:26px;font-size:13px;padding:2px 6px;border:0;color:var(--teal)}
+.launch,.prompts{margin-top:14px}
+.launch button,.launch a,.prompts button{padding:13px 2px;display:flex;gap:13px;width:100%;text-align:left;
+  border:none;border-top:1px solid var(--line);border-radius:0;justify-content:flex-start;align-items:center;color:var(--navy);font-size:15px}
+.launch svg:first-child{color:var(--teal);width:23px;height:23px}
+.launch svg:last-child,.prompts svg{margin-left:auto;color:#8293a2}
+.launch small{margin-top:2px;font-size:13px}
+.prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
+.prompts button{font-weight:500;min-height:51px}
+.intro :is(button,a):hover{color:var(--teal);background:#f3f8fa;text-decoration:none}
+.aftercare-link{display:block;font-size:14px;padding:15px 0 6px;border-top:1px solid var(--line)}
+.reading-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:9px;border-bottom:1px solid var(--line);font-size:14px;color:var(--grey)}
+.reading-bar button{min-height:32px;font-size:14px;padding:5px 10px}
+.exchange{padding:4px 10px 16px;overflow-wrap:anywhere}
+.exchange+.exchange{border-top:1px solid var(--line);padding-top:12px}
+.bubble{width:fit-content;margin:0 0 12px auto;border-radius:8px 8px 0 8px;background:#e8f0f9;color:#173958;font-weight:600;padding:9px 14px;max-width:90%;white-space:pre-wrap}
+.answer{font-size:16px;line-height:1.65;margin-top:6px}
+.answer>.eyebrow{font-size:14px;margin:0 0 6px}
+.reading .exchange{font-size:18px;padding:5px clamp(0px,3vw,38px);border:0}
+.reading .bubble{margin-bottom:0}
+.reading .change-report{margin:3px 0}
+.exchange:has(.change-report) .answer>.eyebrow{margin-top:0}
+@container(min-width:800px){
+  .exchange:has(.change-report) .bubble{float:right;padding-block:5px;margin-bottom:0}
+  .change-report{clear:both}
+}
+.transcript:has(>.exchange:only-child .change-report){overflow:visible;max-height:none;scrollbar-gutter:auto}
+.exchange:has(.change-report){padding-bottom:2px}
+.exchange:has(.change-report) .answer{margin-top:4px}
+.run-evidence strong{font-weight:650}
+.reading .answer{font-size:clamp(17px,1.55vw,22px)}
+.reading .answer :is(small,.eyebrow,summary,.run-evidence){font-size:clamp(15px,1.2vw,18px)}
+.reading .answer .preserve{line-height:1.9}
+.evidence-actions{justify-content:start}
+.evidence-actions a{padding:7px 14px;border:1px solid #9bbaba;border-radius:5px;font-size:15px}
+.evidence-actions a:first-child{background:var(--teal);color:white}
+@container(max-width:760px){.intro{grid-template-columns:1fr;gap:12px}.quick-work,.samples{padding:14px 15px}
+.prompts{column-gap:12px}.prompts button{font-size:14px;gap:4px}.prompts svg{display:none}.exchange{padding:6px 0 12px}}
 .drawing{border:1px solid var(--line);border-radius:11px;padding:13px;margin:12px 0;background:#f7fafc}
 .drawing .line{margin-top:8px;justify-content:start}
-.composer{padding:12px;border:1px solid #b7cbd8;border-radius:14px;background:#fff;box-shadow:0 4px 12px #1838570a}
-.composer:focus-within{border-color:var(--teal)}
+.composer{padding:12px;border:1px solid #aabcca;border-radius:9px;background:#fff}
+.idle .composer{padding:17px 19px;box-shadow:0 2px 4px #192e4306}
+.composer:focus-within{border-color:var(--teal);box-shadow:0 0 0 2px #0074661c}
+.idle .composer textarea{font-size:17px;min-height:74px}
+.composer textarea::placeholder{color:#637488}
 .composer textarea{min-height:54px;border:0;padding:6px;max-height:140px;outline:none}
 .composer .line{justify-content:start;gap:6px;overflow-wrap:anywhere}
 .composer button{padding:7px 11px;min-height:36px}
 .composer .primary{margin-left:auto;padding-inline:20px}
-@media(max-width:600px){.composer button{font-size:12px;padding-inline:6px}.intro{padding:15px 0}.composer{padding:8px}.conversation small{font-size:12px}}
+@media(max-width:600px){.composer button{font-size:12px;padding-inline:6px}.idle .composer,.composer{padding:9px}.conversation small{font-size:12px}}
 </style>
 
 <style scoped>
-.change-report{border:1px solid var(--line);border-radius:12px;padding:15px;margin:8px auto 12px}
-.milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.milestones>div{padding:10px 14px;background:#eef6f6;border-radius:10px}
-.run-evidence{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.change-report{padding:6px 0;margin:5px 0 8px}
+.change-report>.line strong{font-size:1.08em}
+.milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f0f5f9;border-radius:6px;margin:12px 0}
+.milestones>div{padding:10px 16px}
+.milestones>div+div{border-left:2px solid white}
+.run-evidence{display:grid;align-items:center;gap:8px;grid-template-columns:1.1fr 1.45fr .85fr;padding:10px 12px;border-bottom:1px solid var(--line);font-size:15px}
+.run-evidence.exception{background:#fff4eb;border-left:3px solid #c55329;padding-left:9px}
+.run-evidence>:last-child{text-align:right}
+@container(max-width:830px){.run-evidence{display:flex;flex-wrap:wrap;justify-content:space-between}.milestones>div{padding:8px}}
+@container(max-width:575px){.milestones{display:block}.milestones>div+div{border-left:none;border-top:1px solid white}}
 .change-report>small{margin:9px 0}
 .change-report summary{font-size:13px;font-weight:600;color:#325970}
 @media(max-width:560px){.milestones{grid-template-columns:1fr}.milestones>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}}

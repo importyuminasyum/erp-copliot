@@ -54,7 +54,7 @@ function destination(row,extra={}){
 
 <template>
   <div class="heading nist-title">
-    <div><p class="eyebrow">NIST · 공개 제조 실측</p><h1>전체 흐름</h1></div>
+    <div class="line"><h1>전체 흐름</h1><small>NIST · 공개 제조 실측</small></div>
     <div class="line" aria-label="보기 방식">
       <RouterLink class="button" :class="{primary:dim==='2D'}" to="/flow">2D 보기</RouterLink>
       <RouterLink class="button" :class="{primary:dim==='3D'}" to="/flow?view=3d">3D 보기</RouterLink>
@@ -121,7 +121,7 @@ function destination(row,extra={}){
 
 <style scoped>
 .nist-title{margin-bottom:18px}
-.strip{display:grid;grid-template-columns:repeat(4,1fr);background:var(--navy);border-radius:14px;margin-bottom:18px;padding:15px 0}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);background:var(--navy);border-radius:8px;margin-bottom:18px;padding:15px 0}
 .strip a{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#d5e7f5;padding:0 24px;border-right:1px solid #385166;flex-wrap:wrap}
 .strip a:last-child{border:0}
 .strip b{font-size:26px;color:white}

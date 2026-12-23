@@ -108,7 +108,7 @@ onMounted(()=>{if(props.initial||props.example)read(props.initial,'',props.examp
 <template>
   <section class="card convert" aria-label="문서 인식과 변환">
     <div class="line">
-      <div><p class="eyebrow">문서 도구 · ERP 미반영</p><h2>표 인식과 파일 변환</h2></div>
+      <div><p class="eyebrow">원본 유지 · ERP 미반영</p><h2>표 인식과 파일 변환</h2></div>
       <button :disabled="!!busy" @click="emit('close')">대화로 돌아가기</button>
     </div>
     <input hidden type="file" ref="input" aria-label="변환할 파일" accept=".pdf,.xlsx,.csv,.tsv,.png,.jpg,.jpeg" @change="pick($event.target.files)">
@@ -156,7 +156,7 @@ onMounted(()=>{if(props.initial||props.example)read(props.initial,'',props.examp
             <table>
               <tbody><tr v-for="(row,i) in visibleRows" :key="active+'-'+page+'-'+i" :class="{flag:group.review?.some(r=>r.index===page*12+i)}">
                 <th scope="row">{{page*12+i+1}}</th>
-                <td v-for="(v,j) in row" :key="j" :class="{changed:v!==original[active].rows[page*12+i][j]}">
+                <td v-for="(v,j) in row" :key="j" :class="{changed:v!==original[active].rows[page*12+i][j],failed:v.trim()==='불합격'||v.trim().toUpperCase()==='FAIL'}">
                   <textarea :aria-label="(page*12+i+1)+'행 '+(j+1)+'열'" :rows="Math.min(6,Math.max(1,Math.ceil(v.length/16),v.split('\n').length))"
                     maxlength="4000" v-model="row[j]" @input="changed"></textarea>
                 </td>
@@ -215,11 +215,14 @@ fieldset{border:0;min-width:0;margin:0;padding:0}
 .types b{display:inline-block;background:#fff;padding:9px 16px;border:1px solid #dbe6ed;border-radius:10px;font-size:16px}
 .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .drop .actions{justify-content:center;margin-top:23px}
-.actions button,.mobile button{font-size:13px;min-height:36px;padding:6px 11px}
-.head{margin:16px 0;padding:12px 14px;border-radius:10px;background:#f0f6f8}
+.actions button,.mobile button{font-size:14px;min-height:36px;padding:6px 11px}
+.head{margin:12px 0;padding:9px 14px;border-radius:6px;background:#f0f6f8}
 .inspect{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .split{grid-template-columns:minmax(0,38fr) minmax(0,62fr)}
-.paper{max-height:495px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.convert .line .eyebrow{margin:0}
+.convert .line:has(.eyebrow){align-items:center}
+.convert .line .eyebrow+h2{margin:0}
+.paper{max-height:clamp(300px,calc(100dvh - 410px),520px);overflow:auto;border:1px solid var(--line);border-radius:10px}
 .review{min-width:0;display:flex;flex-direction:column;gap:10px}
 .data{border:1px solid var(--line);border-radius:10px;max-height:325px;overflow:auto}
 .data table{border-collapse:collapse;width:100%;min-width:0}
@@ -229,12 +232,14 @@ fieldset{border:0;min-width:0;margin:0;padding:0}
 .flagged .actions{margin-top:5px;max-height:90px;overflow:auto}
 .flagged button{font-size:12px;min-height:27px;padding:3px 6px}
 .data .flag th{background:#ffe3b0;color:#743f11}
-.data textarea{width:100%;min-height:42px;min-width:102px;border:0;border-radius:0;font-size:14px;line-height:20px;padding:10px 8px;resize:vertical;display:block;field-sizing:content}
+ .data textarea{width:100%;min-height:42px;min-width:92px;border:0;border-radius:0;font-size:14px;line-height:20px;padding:10px 8px;resize:vertical;display:block;field-sizing:content}
 .data textarea:focus{outline-offset:-2px}
 .data tr:first-child textarea{font-weight:650;color:#115b60;background:#e8f4f3}
+.data td.failed textarea{color:#ab321f;background:#fff1eb;font-weight:700}
 .data td.changed textarea{background:#fff3d8}
 .related{color:#165857;background:#edf8f6;padding:8px 12px;border-radius:9px;font-size:14px;gap:12px}
-.foot{border-top:1px solid var(--line);margin:17px 0 7px;padding-top:14px}
+.foot .actions button{font-size:14px}
+.foot{border-top:1px solid var(--line);margin:11px 0 0;padding-top:11px}
 .sheet-check{background:#f4f8fa;border-radius:9px;padding:12px;font-size:14px}
 .actions label{display:flex;align-items:center;gap:6px;font-size:14px}
 .actions input{width:17px;min-height:17px;margin:0}

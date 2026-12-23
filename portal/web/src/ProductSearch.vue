@@ -2,6 +2,7 @@
 import {computed, onMounted, onScopeDispose, ref, nextTick} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {api, format, isERP, session} from './api'
+import Icon from './Icon.vue'
 import {makeSpace} from './caseSpace'
 import Space from './Space.vue'
 import SplitPanel from './SplitPanel.vue'
@@ -313,12 +314,14 @@ async function open(d){
 
 <template>
   <FailureImpact v-if="failure" :inline="!!history" :measurement="failure" :dim="dim" @close="closeImpact"/>
-  <section ref="stageRoot" v-show="!failure" class="product-search" :class="{spotlight}" aria-label="제품 이력 검색"
+  <section ref="stageRoot" v-show="!failure" class="product-search" :class="{spotlight}" :role="spotlight?'dialog':undefined" :aria-modal="spotlight||undefined" aria-label="제품 이력 검색"
     tabindex="-1" @keydown.esc="spotlight&&toggleStage(false)">
     <div class="present-bar" v-if="spotlight">
-      <div><small>ERP COPILOT · 변경 이력</small><h2>{{history.name}} · 설계 변경부터 출하까지</h2></div>
+      <div><h2>{{history.name}} · 설계 변경부터 출하까지</h2>
+        <small>가상 시연 · {{history.drawing_demo.as_of}} 기준　/　적용 {{history.drawing_demo.counts['적용']}}건　·　미적용 {{history.drawing_demo.counts['미적용']}}건</small>
+      </div>
       <div class="line">
-        <button v-for="view in ['2D','3D']" :key="view" :class="{active:dim===view}" @click="emit('dimension',view)">{{view}}</button>
+        <button v-for="view in ['2D','3D']" :key="view" :class="{active:dim===view}" :aria-pressed="dim===view" @click="emit('dimension',view)">{{view}}</button>
         <button @click="toggleStage(false)">발표 종료</button>
       </div>
     </div>
@@ -336,7 +339,7 @@ async function open(d){
       <RouterLink v-if="demoMode&&!results" :to="{path:'/measurements',query:{characteristic_status:'FAIL'}}">NIST 불합격 보기 →</RouterLink>
       <small v-if="choice?.dataset==='nist-case'">시연용 제품 이력입니다. 실제 측정값과 가상 문서는 오른쪽에서 출처별로 볼 수 있습니다.</small>
       <small v-else-if="!isERP()">NIST 부품명, 시리얼, 검사표의 Part Number로 찾을 수 있습니다. 사내 번호는 확인된 대응표가 필요합니다.</small>
-      <small v-else>제품명은 일부만 입력해도 됩니다. 번호는 전체를 입력하세요. 원본 열람은 ERP 권한을 따릅니다.</small>
+      <small v-else-if="!history">제품명은 일부만 입력해도 됩니다. 번호는 전체를 입력하세요. 원본 열람은 ERP 권한을 따릅니다.</small>
     </form>
     <p v-if="busy" role="status">{{busy}}</p>
     <p v-if="error" role="alert">{{error}} <button @click="search">다시 검색</button></p>
@@ -352,12 +355,15 @@ async function open(d){
     <SplitPanel v-if="history">
       <section class="card product-map">
         <div class="line"><h2>{{history.name}} <span v-if="history.code&&!history.name.includes(history.code)">· {{history.code}}</span></h2>
-          <span class="badge">{{reason(choice)}}</span></div>
-        <div v-if="isERP()&&keys.length" class="product-keys" aria-label="연결 번호로 다시 추적">
+          <button v-if="isERP()&&keys.length&&releaseView" class="alternate-keys" :aria-expanded="aliasesExpanded" @click="aliasesExpanded=!aliasesExpanded">
+            {{reason(choice)}} · 연결 번호 {{keys.length}}개 {{aliasesExpanded?'접기':'보기'}}
+          </button>
+          <span v-else class="badge">{{reason(choice)}}</span></div>
+        <div v-if="isERP()&&keys.length&&(!releaseView||aliasesExpanded)" class="product-keys" aria-label="연결 번호로 다시 추적">
           <button v-for="k in keys.slice(0,aliasesExpanded?undefined:7)" :key="k.field+k.value"
             :aria-pressed="choice.matches.some(m=>m.kind===k.field&&m.value===k.value)"
             @click="followKey(k)">{{k.value===history.drawing_demo?.ecr?.number?'가상 ':''}}{{fieldLabels[k.field]}} {{k.value}}</button>
-          <button v-if="keys.length>7" @click="aliasesExpanded=!aliasesExpanded">{{aliasesExpanded?'접기':'+ '+(keys.length-7)+'개'}}</button>
+          <button v-if="!releaseView&&keys.length>7" @click="aliasesExpanded=!aliasesExpanded">{{aliasesExpanded?'접기':'+ '+(keys.length-7)+'개'}}</button>
         </div>
         <CaseJourney v-if="journey" :product="history" :stage="stage" :dim="dim" @pick="pick"/>
         <small v-if="batch&&showPath" class="source-label">{{session.mode==='showcase'?'전용 ERPNext · 가상 시연 데이터':'ERPNext · 현재 계정의 생산·출하 기록'}}</small>
@@ -370,10 +376,10 @@ async function open(d){
           <button :class="{primary:!showPath&&!releaseView}" :aria-pressed="!showPath&&!releaseView" @click="switchPath(false)">부서별 이력 {{docs.length}}건</button>
         </div>
         <div class="release-tools" v-if="history.drawing_demo&&releaseView&&!spotlight">
-          <button ref="expandButton" class="primary" @click="toggleStage(true)">발표 보기</button>
+          <button ref="expandButton" class="primary" @click="toggleStage(true)"><Icon name="zoom"/>발표 보기</button>
           <RouterLink to="/agent?work=ecr">AI 에이전트로 설명 보기 →</RouterLink>
         </div>
-        <DrawingRelease v-if="history.drawing_demo&&releaseView" :demo="history.drawing_demo" :dim="dim" :focus-run="String(route.query.run||'')" @request="showRequest" @drawing="showDrawing" @shipment="shipmentFor"/>
+        <DrawingRelease v-if="history.drawing_demo&&releaseView" :demo="history.drawing_demo" :presenting="spotlight" :dim="dim" :focus-run="String(route.query.run||'')" @request="showRequest" @drawing="showDrawing" @shipment="shipmentFor"/>
         <LotPath v-if="batch" v-show="showPath" :flow="batch" :dim="dim" @evidence="openEvidence"/>
         <AssemblyPath v-if="!batch&&paths.length&&showPath" :code="history.code" :paths="paths" :dim="dim" :focus-serial="shipmentFocus" @entry="showEntry"/>
         <template v-if="!journey&&!releaseView&&(!(batch||paths.length)||!showPath)">
@@ -482,6 +488,7 @@ async function open(d){
 </template>
 
 <style scoped>
+.alternate-keys{font-size:13px;min-height:30px;padding:4px 10px;color:var(--teal)}
 .product-keys{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
 .product-keys button{padding:5px 9px;font-size:12px;min-height:30px;overflow-wrap:anywhere}
 .product-keys button[aria-pressed=true]{border-color:#288982;color:#00635d;background:#e5f6f3}
@@ -496,27 +503,31 @@ async function open(d){
 
 .release-tools{display:flex;align-items:center;gap:14px;margin:12px 0;flex-wrap:wrap}
 .release-tools button{min-height:34px;padding:6px 12px}
-.product-search.spotlight{position:fixed;inset:0;z-index:90;overflow:auto;background:#0b2135;padding:0 clamp(12px,4vw,72px) 24px;outline:none;margin:0}
+.product-search.spotlight{position:fixed;inset:0;z-index:90;overflow:auto;background:#10293e;padding:0 clamp(12px,3vw,55px) 18px;outline:none;margin:0;overscroll-behavior:contain}
 :global(body:has(.spotlight)){overflow:hidden}
-.present-bar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;color:white;max-width:1420px;margin:0 auto;padding:17px 0}
-.present-bar small{color:#8de2d3;font-size:12px;letter-spacing:1px}
-.present-bar button{background:#173b52;border-color:#376078;color:white}
+:global(body:has(.spotlight) .mast),:global(body:has(.spotlight) .flow-heading){visibility:hidden}
+.present-bar{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;color:white;max-width:1510px;margin:0 auto;padding:12px 0;background:#10293e;position:sticky;top:0;z-index:2}
+.present-bar h2{font-size:clamp(18px,1.8vw,25px)}
+.present-bar small{color:#bbd6e4;font-size:14px}
+.present-bar button{background:#173b52;border-color:#527285;color:white;font-size:16px}
 .present-bar button.active{background:#a2e9da;color:#102b42}
 .spotlight>:not(.present-bar,.resizable),.spotlight .product-map>:not(.release-path){display:none}
-.spotlight :deep(.resizable){display:block;max-width:1420px;margin:0 auto}
+.spotlight :deep(.resizable){display:block;max-width:1510px;margin:0 auto}
 .spotlight :deep(.primary-pane){position:static;max-height:none;overflow:visible}
 .spotlight :deep(.side-pane),.spotlight :deep(.divider){display:none}
-.spotlight :deep(.release-path){font-size:16px}
-.spotlight :deep(.release-path .world){max-height:49vh}
-.spotlight :deep(.release-path .path button){padding:20px 14px;font-size:17px}
-.spotlight :deep(.release-path .runs span),.spotlight :deep(.release-path .path small){font-size:15px}
-@media(min-width:1000px){.spotlight :deep(.release-path .request){float:right;width:45%;margin:0 0 8px 15px}
-.spotlight :deep(.runs){clear:both}}
-.product-search{margin-bottom:15px;overflow-wrap:anywhere}
-.lookup,.matches{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.spotlight .product-map{padding:12px 18px}
+@media(max-width:720px){.present-bar{position:static}.spotlight .product-map{padding:10px}}
+.product-search{margin-bottom:12px;overflow-wrap:anywhere}
+.lookup,.matches{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:8px;padding:12px 16px}
 .lookup strong{margin-right:6px}
 .lookup input{flex:1 1 230px}
 .lookup small{width:100%;font-size:13px}
+.product-map .tabs{gap:5px}
+.product-map .tabs button{min-height:35px;font-size:14px;padding:6px 12px}
+@media(min-width:1200px){.product-map:has(.release-tools) .tabs{display:inline-flex;margin-bottom:4px}
+.release-tools{float:right;margin:12px 0 4px}
+.release-tools a{font-size:14px}
+.release-tools+.release-path{clear:both}}
 .matches{margin-top:10px;background:#f3fbfa;border-color:#b8dddb}
 .matches button,.history-list button,.streams button,.product-root{display:block;text-align:left}
 .product-map>.line>.badge{margin-top:0}
@@ -550,6 +561,14 @@ summary{font-weight:bold;cursor:pointer;color:var(--teal)}
   .lookup strong{flex:1}
   .lookup input{flex-basis:100%;font-size:14px}
   .lookup button{flex:1}
+  .lookup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .lookup strong,.lookup input,.lookup small,.lookup>a:not(.button){grid-column:1/-1}
+  .lookup select{grid-column:1/-1}
+  .lookup:has(.case-start) button.primary{grid-column:1/-1}
+  .lookup .case-start,.lookup a.button{font-size:13px;height:100%;text-align:center;padding:7px}
+  .lookup .case-start{background:white;color:var(--teal);border-color:var(--line)}
+  .lookup:has(strong+select) strong{grid-column:1;grid-row:1}
+  .lookup strong+select{grid-column:2;grid-row:1}
   .streams button{padding:8px}
   .product-root{font-size:15px}
 }

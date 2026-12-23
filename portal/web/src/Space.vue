@@ -4,11 +4,12 @@ import {center} from '../../../frontend/src/spaceModel.ts'
 import {projector,home} from '../../../frontend/src/spaceProjection.ts'
 import {arrangeLabels,caption} from '../../../frontend/src/spaceLabels.ts'
 import {labelWires} from '../../../frontend/src/spaceWires.ts'
-const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String,linearPath:Boolean})
+const props=defineProps({model:Object,active:String,pinned:String,highlight:Function,edgeLit:Function,marks:Array,legend:Array,showContext:Boolean,searchHint:String,linearPath:Boolean,presenting:Boolean})
 const emit=defineEmits(['pick'])
 const view=reactive({...home})
 const search=ref(''), filter=ref(''), pan=ref(false)
 const W=1080,H=props.linearPath?510:720
+const framed=computed(()=>props.presenting && view.yaw===home.yaw && view.elevation===home.elevation && view.zoom===home.zoom && !view.dx && !view.dy)
 // In the default left-to-right projection, give incoming and outgoing
 // paths different sides of each cube. After rotation use the label router.
 function chainWire(a,b,side){
@@ -85,15 +86,15 @@ function move(e){
 <template>
   <div class="space-tools">
     <input type="search" v-model="search" aria-label="3D 검색" :placeholder="searchHint||(legend?'부품·검사·파일 검색':'문서·품번·고객 검색')">
-    <select aria-label="3D 영역" v-model="filter"><option value="">전체 영역</option><option v-for="z in model.zones" :key="z.key" :value="z.key">{{z.title}}</option></select>
+    <select aria-label="3D 영역" v-model="filter"><option value="">전체 영역</option><option v-for="z in model.zones" :key="z.key" :value="z.key">{{z.title}}{{linearPath?' · '+z.detail:''}}</option></select>
     <button :aria-pressed="pan" @click="pan=!pan">{{pan?'이동 중':'회전 중'}}</button>
     <button aria-label="3D 확대" @click="zoom(1.2)">＋</button><button aria-label="3D 축소" @click="zoom(1/1.2)">－</button>
     <button @click="reset">시점 초기화</button>
   </div>
-  <svg class="world" :viewBox="'0 0 '+W+' '+H" aria-label="3D 업무 흐름" @pointerdown="begin" @pointermove="move"
+  <svg class="world" :viewBox="framed?'-18 60 1150 466':'0 0 '+W+' '+H" aria-label="3D 업무 흐름" @pointerdown="begin" @pointermove="move"
     @lostpointercapture="start=null" @wheel.prevent="zoom($event.deltaY>0?.91:1.1)">
     <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="48" height="24"><path d="M0 12L24 0 48 12 24 24Z" stroke="#213b53" stroke-width=".6" fill="none"/></pattern></defs>
-    <rect width="100%" height="100%" fill="url(#grid)"/>
+    <rect x="-70" y="-50" width="1250" height="880" fill="url(#grid)"/>
     <g v-for="z in scene.floors" :key="z.key" :fill="z.color" :stroke="z.color" fill-opacity=".11">
       <polygon :points="z.poly.left"/><polygon :points="z.poly.right"/><polygon :points="z.poly.top"/>
     </g>
@@ -105,7 +106,7 @@ function move(e){
     <g v-for="{z,x,y} in scene.heads" :key="z.key" :transform="'translate('+x+' '+y+')'">
       <rect x="-74" :y="z.handoff?-22:-14" width="148" :height="z.handoff?44:27" rx="7" fill="#0d2137" :stroke="z.handoff?.color||z.color"/>
       <text v-if="z.handoff" text-anchor="middle" y="15" font-size="14" font-weight="700" :fill="z.handoff.color">{{z.handoff.text}}</text>
-      <text text-anchor="middle" :y="z.handoff?-3:5" font-size="14" font-weight="700" :fill="z.color">{{z.title}} · {{z.detail}}</text>
+      <text text-anchor="middle" :y="z.handoff?-3:5" :font-size="framed?17:14" font-weight="700" :fill="z.color">{{z.title}} · {{z.detail}}</text>
     </g>
     <g v-for="n in scene.nodes" :key="n.id" :data-node="n.id" :opacity="visible(n)?1:.19" :aria-label="n.title+' '+n.detail"
       :role="n.locked?'img':'button'" :tabindex="n.locked?null:0" :aria-disabled="!!n.locked"
@@ -114,9 +115,9 @@ function move(e){
       <title>{{n.dept}} · {{n.title}} · {{n.detail}}</title>
       <g :fill="n.fill"><polygon :points="n.box.left" opacity=".8"/><polygon :points="n.box.right" opacity=".62"/><polygon :points="n.box.top"/></g>
       <g :transform="'translate('+(n.p.x+n.side*.72)+' '+n.p.y+')'">
-        <rect y="-12" height="24" rx="4" :width="n.width+4" fill="#0a1a2d"
+        <rect y="-12" height="24" rx="4" :width="n.width*(framed?1.21:1)+4" fill="#0a1a2d"
           :stroke="n.id===active||n.id===pinned||marks?.includes(n.id)?'#ffdf8c':'transparent'"/>
-        <text x="4" y="5" font-size="14" fill="white">{{n.text.includes(' ECN-')?n.text.split(' ').at(-1):n.text.length>19?n.text.slice(0,18)+'…':n.text}}</text>
+        <text x="4" y="5" :font-size="framed?17:14" :font-weight="framed?600:500" fill="white">{{n.text.includes(' ECN-')?n.text.split(' ').at(-1):n.text.length>19?n.text.slice(0,18)+'…':n.text}}</text>
       </g>
     </g>
   </svg>
