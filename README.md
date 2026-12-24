@@ -1,12 +1,31 @@
-# ERP Copilot · Django + Vue 3
+# ERP Copilot
 
-**[Windows에서 실제 ERP 승인·등록 녹화하기](portal/RECORDING.md)** · Docker Desktop 실행 → `scripts\record_approval.bat` → N → 품질 등록자 요청 → 품질 승인자 승인 → `scripts\record_result.bat`으로 ERPNext와 첨부 확인. [촬영 전용 화면](http://127.0.0.1:18351/)은 전용 ERP에 테스트 초안을 저장합니다. 일반 시연(18350)은 읽기 전용입니다.
+**“새 도면을 보냈는데, 어제 만든 제품에도 적용됐나요?”**
 
-기존 ERP를 쓰면서 **업무 흐름**에서 문서와 부서 간 인계를 따라가고, **AI 에이전트**로 근거 문서를 확인하거나 성적서를 검사합니다. 이 브랜치의 웹 앱은 Django · Django REST Framework · Vue 3로 구성했습니다.
+ERP는 회사가 주문·구매·생산·검사·출하 기록을 함께 관리하는 시스템입니다. ERP Copilot은 직원이 **기존 ERP를 계속 쓰면서** 부서별 기록을 한 제품 기준으로 확인하도록 돕는 제조업 사내 웹 앱입니다. ERPNext에 연결해 검증했습니다.
 
-**[전환본 설치·실습](portal/README.md)** · [P2 전용 ERP 검증 결과](portal/P2-verification.md) · [팀 개발 방법](CONTRIBUTING.md) · [기존 시연본 `dev`](https://github.com/importyuminasyum/erp-copliot/tree/dev)
+[회사에 설명하는 2쪽 소개서](docs/portfolio/ERP-Copilot.pdf) · [프로젝트 사례](docs/portfolio/README.md) · [팀 기여와 구현 근거](docs/portfolio/TEAM.md) · [성능 비교와 한계](docs/portfolio/RESULTS.md) · [설치·실행](#start-local)
 
-**[최신 발표본 다운로드 · ZIP](https://github.com/importyuminasyum/erp-copliot/raw/refs/heads/feat/django-vue-p0/docs/presentation/ERP-Copilot-Workflow.zip)** · [화면 10장과 예시 파일이 담긴 HTML](docs/presentation/ERP-Copilot-Workflow.html) · [직원 시연 순서](portal/DEMO.md#직원의-업무-흐름-따라가기)
+| 직원이 하려는 일 | 코파일럿에서 하는 일 |
+| --- | --- |
+| 메뉴 이름을 몰라도 도면 찾기 | AI 에이전트에 품번으로 질문하고 내 계정으로 열 수 있는 원본을 확인합니다. |
+| 배포한 도면과 실제 생산 기록 대조 | 2D로 인계가 멈춘 부서를 보고 3D로 연결된 완제품과 출하 전표를 따라갑니다. |
+| 협력사 자료를 사내 양식으로 옮기기 | PDF 표, 다른 엑셀 또는 붙여넣은 텍스트를 대조한 뒤 사본으로 저장합니다. 지정 성적서의 ERP 등록에는 별도 승인이 필요합니다. |
+
+**처음 보는 분께**　[공개 제품 소개](https://importyuminasyum.github.io/erp-copilot-landing/)에서 예시 화면을 볼 수 있습니다. 로컬에서는 아래 [처음 실행하기](#start-local)를 따라 NIST 실측 자료로 시작하세요. 가상 회사의 제품 이력은 전용 시연 ERP가 필요합니다.
+
+**이번 업데이트**　[포털 로그인과 설치](portal/README.md#배포-페이지-로그인) 화면을 추가했습니다. 서버를 실행한 뒤 [/welcome/](http://127.0.0.1:18350/welcome/)에서 로그인할 수 있습니다. 기존 설치는 실행 명령에 `--setup`을 추가해 다시 빌드하세요. 브라우저 앱을 설치해도 서버가 필요합니다. 관리자가 별도로 준비한 ZIP은 비밀번호로 인증한 세션에서만 받을 수 있습니다.
+
+[기술 설명과 환경 설정](portal/README.md) · [전용 ERP 권한 대조](portal/P2-verification.md) · [팀 개발 방법](CONTRIBUTING.md) · [기존 시연본 dev](https://github.com/importyuminasyum/erp-copliot/tree/dev)
+
+<details>
+<summary>기존 발표 화면과 Windows 실습 자료</summary>
+
+[초기 발표용 ZIP](docs/presentation/ERP-Copilot-Workflow.zip) · [화면 10장과 예시 HTML](docs/presentation/ERP-Copilot-Workflow.html) · [직원 시연 순서](portal/DEMO.md#직원의-업무-흐름-따라가기)
+
+[Windows 전용 승인·등록 녹화 안내](portal/RECORDING.md)를 먼저 읽으세요. 촬영 환경은 전용 ERP에 테스트 문서를 저장합니다. 일반 시연은 ERP 읽기 전용입니다.
+
+</details>
 
 ## ERP Copilot에서 ERPNext로 성적서 직접 업로드
 
