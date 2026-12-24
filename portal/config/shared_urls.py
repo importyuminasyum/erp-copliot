@@ -3,12 +3,12 @@ from django.http import FileResponse, JsonResponse
 from django.urls import include, path, re_path
 from django.views.static import serve
 from django.views.decorators.http import require_safe
-from workspace.login import Session
+from workspace.login import Installer, PasswordSession, Session
 
 
 @require_safe
-def shell(request):
-    index = settings.DIST / "index.html"
+def shell(request, *, page="index.html"):
+    index = settings.DIST / page
     if not index.is_file():
         return JsonResponse({"detail": "web 폴더에서 npm run build를 먼저 실행하세요."}, status=503)
     return FileResponse(index.open("rb"), content_type="text/html")
@@ -40,7 +40,11 @@ def asset(request, path):
 
 urlpatterns = [
     path("ready/", ready),
+    path("welcome/", shell, {"page": "welcome/index.html"}, name="portal-welcome"),
     path("api/session/", Session.as_view()),
+    path("api/session/password/", PasswordSession.as_view()),
+    path("api/downloads/installer/", Installer.as_view(), name="installer"),
+    path("ERP-Copilot.zip", Installer.as_view()),  # Legacy bookmark, same checks.
     path("api/", include("quality.urls")),
     path("api/", include("workspace.urls")),
     path("assets/<str:path>", asset),

@@ -26,6 +26,8 @@ if MODE == "erp" and os.getenv("PORTAL_DATA_ROOT"):
         raise ImproperlyConfigured("PORTAL_DATA_ROOT requires an absolute directory")
     STORE = root / PROFILE
 STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
+# An operator provides a reviewed artifact per profile, outside the static web root.
+INSTALLER = STORE / "downloads" / "ERP-Copilot.zip"
 # Only the dedicated showcase import creates this activation marker.
 NIST_ERP = MODE == "showcase" and not NIST_ONLY and os.getenv(
     "PORTAL_NIST_ERP", "1" if (STORE / "nist-erp-v1").is_file() else "0") == "1"

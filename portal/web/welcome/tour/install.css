@@ -1,0 +1,25 @@
+.install-nav{padding:9px 16px;border-radius:8px;background:#51ead5;font-weight:700;color:#062637;white-space:nowrap;font-size:.95rem;margin-left:auto}
+header nav{flex:1;justify-content:center}header .demo{margin-left:12px;white-space:nowrap}
+.setup{display:grid;grid-template-columns:40% 1fr;gap:8%;padding-block:clamp(52px,7vw,104px);align-items:start}
+.setup img{border-radius:15px;margin-bottom:20px}
+.setup h2{font-size:clamp(1.9rem,3.4vw,2.9rem);line-height:1.25;margin:10px 0 18px;letter-spacing:-.05em}
+.setup p{font-size:1rem;line-height:1.75;color:#486074;margin:8px 0 14px}
+.setup .download,.setup .open-local{display:inline-flex;align-items:center;justify-content:center;gap:15px;padding:14px 22px;background:#073c54;color:white;border-radius:8px;font-weight:700}
+.setup .download{margin:14px 0 4px}
+.setup .download span{font-size:.875rem;color:#9afae7;font-weight:500}
+.setup .subnote{font-size:.925rem;line-height:1.7}
+.setup .local-entry{font-weight:650;color:#006d68;text-decoration:underline;text-underline-offset:4px;display:inline-block;padding:8px 0}
+.setup h3{font-size:1.45rem;margin:4px 0 18px}
+.setup ol{margin:0 0 24px;padding-left:1.4em}
+.setup li{padding:16px 0 10px 6px;border-top:1px solid #d9e4ed}
+.setup li::marker{font-weight:750;color:#177362}
+.setup li b{font-size:1.1rem}
+.setup details{padding:7px 0;margin:0;border:none}
+.setup summary{padding:4px 0;font-size:1rem}
+.setup code{border-radius:7px;background:#edf4f8;display:block;user-select:all;padding:9px 12px;line-height:1.45;font-size:.9rem;word-break:break-all;margin-top:4px}
+.setup .open-local{padding:10px 15px;background:#d8f6f0;color:#08594e}
+.setup .company{padding:20px 24px;background:#f0f5f8;border-left:3px solid #1a7f7e}
+.setup .company p{margin-bottom:0}
+@media(max-width:1160px){header .demo{display:none}header nav{gap:18px}}
+@media(max-width:840px){.setup{grid-template-columns:1fr;gap:28px}.setup .intro-install{max-width:480px}.install-nav{margin-right:15px;padding:7px 12px}header .demo{display:flex;margin-left:0}header .bar{gap:0}.setup h3{margin-bottom:14px}}
+@media(max-width:570px){header .demo{display:none}.setup .download{padding-inline:14px;gap:12px}.setup .open-local{padding:12px 15px}.setup .subnote{font-size:.875rem}}

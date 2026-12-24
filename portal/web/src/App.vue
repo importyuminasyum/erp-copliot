@@ -1,4 +1,6 @@
 <script setup>
+import LoginFields from './LoginFields.vue'
+import InstallApp from './InstallApp.vue'
 import { ref, onMounted, computed, watchPostEffect, defineAsyncComponent } from 'vue'
 import Icon from './Icon.vue'
 import NistFlow from './NistFlow.vue'
@@ -24,13 +26,13 @@ watchPostEffect(()=>{
   if(active&&menu.value.scrollWidth>menu.value.clientWidth)
     menu.value.scrollLeft=active.offsetLeft-menu.value.offsetLeft-(menu.value.clientWidth-active.offsetWidth)/2
 })
-const error=ref(''), busy=ref(false), username=ref(''), password=ref('')
-async function start(action, key) {
+const error=ref(''), busy=ref(false)
+async function start(action, credentials) {
   if (busy.value) return
   busy.value=true
   error.value=''
   try {
-    if (action==='login') await api('session/','POST',key ? {key} : {username:username.value,password:password.value})
+    if (action==='login') await api('session/','POST',credentials)
     if (action==='logout') {
       await api('session/','DELETE')
       session.user=null
@@ -39,7 +41,7 @@ async function start(action, key) {
     await refresh()
     if(session.user && !allowed.value) await router.replace("/home")
   } catch(e) {error.value=e.message}
-  finally {busy.value=false;password.value=''}
+  finally {busy.value=false}
 }
 onMounted(()=>start())
 </script>
@@ -62,22 +64,14 @@ onMounted(()=>start())
           </g>
         </svg>
         <small>{{recording?'전용 시연 ERPNext · 초안 저장':session.mode==='showcase'?'전용 시연 환경 · ERP 읽기 전용':session.mode==='erp'?'ERPNext · 직원 계정':'로컬 작업 환경'}}</small>
+        <InstallApp v-if="!recording"/>
       </div>
       <section class="login">
       <h1 v-if="recording">품질검사 등록 시연</h1>
       <h1 v-else>{{session.mode==='showcase'?'시연 계정 선택':'로그인'}}</h1>
       <p v-if="recording" class="muted">이 PC의 전용 ERPNext에 촬영용 초안과 원본을 저장합니다. 등록 요청 후 계정을 바꿔 승인하세요.</p>
       <p v-else class="muted">{{session.nist_only&&session.mode==='showcase'?'부서별 계정으로 실측 자료와 검토 기록을 확인합니다.':session.mode==='showcase'?'선택한 담당자의 ERP 권한으로 접속합니다.':isERP()?'기존 ERP 계정으로 로그인하세요.':'이 컴퓨터에 등록한 계정으로 로그인하세요.'}}</p>
-      <div v-if="session.roles.length" class="roles">
-        <button v-for="r in session.roles" :key="r.key" :disabled="busy" @click="start('login',r.key)">
-          <strong>{{r.name}}</strong><small>{{r.detail}}</small><Icon name="right"/>
-        </button>
-      </div>
-      <form v-else-if="session.mode" class="stack" @submit.prevent="start('login')">
-        <label>아이디<input v-model="username" autocomplete="username" required></label>
-        <label>비밀번호<input v-model="password" type="password" autocomplete="current-password" required></label>
-        <button class="primary" :disabled="busy">로그인</button>
-      </form>
+      <LoginFields :busy="busy" @login="start('login',$event)"/>
       <p v-if="busy" role="status">연결하는 중입니다…</p>
       <p v-if="error" role="alert">{{error}} <button @click="start()">다시 확인</button></p>
       </section>
@@ -91,7 +85,7 @@ onMounted(()=>start())
         <RouterLink v-for="[path,name,icon] in menus" :key="path" :class="{on:$route.path.startsWith('/'+path)}"
           :to="'/'+path"><Icon :name="icon"/>{{name}}</RouterLink>
       </nav>
-      <div class="account"><Icon name="user"/><span>{{session.user.name}}</span><button :disabled="busy" @click="start('logout')">로그아웃</button></div>
+      <div class="account"><InstallApp/><Icon name="user"/><span>{{session.user.name}}</span><button :disabled="busy" @click="start('logout')">로그아웃</button></div>
     </header>
     <main class="page">
       <p v-if="error" role="alert">{{error}}</p>

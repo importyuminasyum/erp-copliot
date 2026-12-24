@@ -1,0 +1,41 @@
+.entry-actions{display:flex;align-items:center;gap:14px;margin-left:auto;white-space:nowrap;font-size:1rem}
+.entry-actions .install-nav{display:inline-flex;align-items:center;justify-content:center;min-height:42px;font-size:1rem;margin:0}
+.entry-actions .exit,.download-nav{font-size:.95rem;color:#e8f5ff;font-weight:600}
+.session-name a{color:#64eed9;text-decoration:underline;text-underline-offset:.25em}
+.access-modal{background:#fff;width:min(455px,calc(100vw - 28px));max-height:92dvh;color:#102c42;box-shadow:0 16px 80px #00142866;overscroll-behavior:contain}
+.access-modal::backdrop{background:#04192aba;backdrop-filter:blur(5px)}
+.auth-inner{padding:26px 32px 32px}
+.auth-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.auth-top .logo{font-size:1.1rem;color:#102d45}
+.auth-top .logo svg{width:30px;height:30px}
+.close-login{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#34536a;font-size:1.7rem;line-height:1}
+.close-login:hover,.access-modal .roles button:hover{background:#eef8f7;opacity:1}
+.access-modal h2{font-size:1.65rem;line-height:1.4;margin:20px 0 6px;letter-spacing:-.04em}
+.access-modal p,.access-modal .auth-status{margin:0 0 20px;color:#466079;line-height:1.6;font-size:1rem}
+.setup button.download{font:inherit;font-weight:700;min-height:48px}
+.setup button.download:disabled{opacity:.65;cursor:wait}
+.access-modal button.primary{width:100%}
+.access-modal .stack,.access-modal .roles{display:grid;gap:14px}
+.access-modal .roles{gap:8px}
+.access-modal .roles button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:11px 14px;text-align:left;border:1px solid #cfdae1;border-radius:9px;color:#10314a;font-size:1rem;line-height:1.4}
+.access-modal .roles button small{grid-column:1;color:#486270;font-size:.9rem;line-height:1.45}
+.access-modal .roles button svg{grid-column:2;grid-row:1/3;width:18px;height:18px;color:#007666}
+.access-modal label{display:grid;gap:6px;font-size:.95rem;font-weight:650}
+.access-modal input{padding:12px 14px;background:#fff;border-radius:8px;border:1px solid #b9cbd8;min-width:0;line-height:1.4;font:inherit;font-size:1rem;font-weight:400}
+.access-modal .primary{display:flex;justify-content:center;font-size:1rem;text-align:center;font-weight:bold;padding:13px 16px;background:#006d61;border-radius:8px;color:white;margin-top:6px}
+.access-modal :disabled{opacity:.65;cursor:wait}
+.access-modal .board,.access-modal .exit{display:inline-block;margin-top:14px;padding:6px;color:#0d6267;font-weight:650}
+.access-modal .exit{float:right}
+.access-modal .auth-status{margin:12px 0 0}
+.auth-error{padding:12px;margin-top:14px;border-radius:8px;font-size:.95rem;background:#fff0eb;color:#9b321b}
+.auth-error button{text-decoration:underline;font-weight:650}
+.auth-notice{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:16px;padding:12px 20px;background:#08283c;color:#fff;border-radius:10px;min-width:max-content;box-shadow:0 5px 24px #00132630}
+.auth-notice button{font-size:1.4rem}
+.access-modal :focus-visible,.entry-actions :focus-visible{outline:3px solid #15af9b;outline-offset:2px}
+@media(max-width:1000px){.entry-actions{gap:9px}.entry-actions .install-nav{font-size:.93rem;padding-inline:11px}}
+@media(max-width:840px){.entry-actions{margin-right:16px}.entry-actions .install-nav{min-height:36px}.auth-inner{padding:20px 22px 26px}}
+@media(max-width:570px){.entry-actions:has(.exit) .download-nav{display:none}.download-nav,.entry-actions .exit{font-size:.89rem}.entry-actions{margin-right:10px}.auth-notice{width:90%;min-width:0;justify-content:space-between}}
+@media(max-width:390px){.entry-actions .download-nav{display:none}.entry-actions .install-nav{padding-inline:9px}.actions a{padding-inline:9px}}
+
+.phone-install{display:none}
+@media(max-width:570px){.phone-install{display:block}}

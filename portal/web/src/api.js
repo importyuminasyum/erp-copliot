@@ -1,6 +1,6 @@
 import { reactive, ref, onScopeDispose } from 'vue'
 
-export const session = reactive({ user: null, nist_only:false, mode: '', roles: [], csrf: '' })
+export const session = reactive({ user: null, password_verified:false, installer_available:false, nist_only:false, mode: '', roles: [], csrf: '' })
 export const teams = ['설계','생산','구매','품질','영업']
 export const isERP = () => !session.nist_only && session.mode !== 'local'
 export const hasImpact = row => session.mode==='showcase' && !session.nist_only && row.characteristic_status==='FAIL'
@@ -29,7 +29,9 @@ export async function api(path, method='GET', data) {
       await refresh()
     }
     const message = Array.isArray(result) ? result[0] : result?.detail || Object.values(result||{}).flat()[0]
-    throw Error(String(message || '요청을 처리하지 못했습니다. 로그인 상태와 연결을 확인하세요.'))
+    const error=Error(String(message || '요청을 처리하지 못했습니다. 로그인 상태와 연결을 확인하세요.'))
+    error.status=response.status
+    throw error
   }
   return result
 }

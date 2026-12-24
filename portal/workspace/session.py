@@ -91,9 +91,13 @@ def profiles():
     return [role for team in json.loads(file.read_text(encoding="utf8")) for role in team["roles"]]
 
 
-def showcase_account(request):
+def check_showcase_origin(request):
     if not local_only(request) or os.environ["ERP_URL"] != "http://127.0.0.1:18348":
         raise PermissionDenied("전용 시연 주소에서만 로그인할 수 있습니다.")
+
+
+def showcase_account(request):
+    check_showcase_origin(request)
     key = request.data.get("key")
     keys = {item["key"] for item in profiles()}
     if set(request.data) != {"key"} or not isinstance(key, str) or key not in keys:
